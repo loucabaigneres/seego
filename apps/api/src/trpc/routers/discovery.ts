@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { activity, discoveryContent, swipes, trip, tripDay } from '../../lib/tables.js';
+import { requireCallerIdentity } from '../../lib/tripAccess.js';
 import type { Context } from '../context.js';
 import { createTRPCRouter, publicProcedure } from '../init.js';
 
@@ -236,7 +237,7 @@ export const discoveryRouter = {
         });
       }
 
-      const userId = ctx.user?.id ?? 'guest';
+      const userId = requireCallerIdentity(ctx);
 
       // Resolve DB UUIDs for every swiped item in one query (used for both
       // swipe persistence and activity creation).
@@ -277,7 +278,7 @@ export const discoveryRouter = {
 
       let targetTripId = input.tripId ?? undefined;
 
-      if (userId !== 'guest') {
+      if (ctx.user) {
         const pendingGroupTrip = await ctx.db.query.trip.findFirst({
           where: (t, { and, eq, or, isNull }) =>
             and(
