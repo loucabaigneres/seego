@@ -5,8 +5,6 @@ import { admin, emailOTP } from 'better-auth/plugins';
 import { env } from '../env.js';
 import { db } from './db.js';
 import { appleClientSecretProvider } from './apple/clientSecret.js';
-import { resolveAppleEmail } from './apple/email.js';
-import { findUserByAppleSubject, upgradeApplePlaceholder } from './apple/knownUser.js';
 import { sendResetPasswordEmail, sendVerificationCode } from './email.js';
 
 // Origins only reachable while developing the mobile app.
@@ -88,18 +86,6 @@ export const auth = betterAuth({
         },
         appBundleIdentifier: env.APPLE_APP_BUNDLE_IDENTIFIER,
         audience: [env.APPLE_APP_BUNDLE_IDENTIFIER, env.APPLE_CLIENT_ID],
-        // Apple may send a token without e-mail (see `resolveAppleEmail`), and an account created
-        // that way gets the e-mail and name once Apple shares them (`upgradeApplePlaceholder`).
-        mapProfileToUser: async (profile) => {
-          if (typeof profile.sub === 'string' && profile.email) {
-            await upgradeApplePlaceholder(db, profile.sub, {
-              email: profile.email,
-              emailVerified: profile.email_verified,
-              name: profile.name,
-            });
-          }
-          return resolveAppleEmail(profile, (sub) => findUserByAppleSubject(db, sub));
-        },
       };
     },
   },
