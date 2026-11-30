@@ -1,8 +1,9 @@
 import { TRPCError } from '@trpc/server';
 import { userOnboarding } from '@seego/database';
-import { and, count, desc, eq, inArray, isNull, like, or } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { swipes, trip, user } from '../../lib/tables.js';
+import { callerIdentities } from '../../lib/tripAccess.js';
 import { createTRPCRouter, protectedProcedure } from '../init.js';
 
 export const userRouter = createTRPCRouter({
@@ -139,8 +140,10 @@ export const userRouter = createTRPCRouter({
         .where(
           and(
             eq(trip.id, input.tripId),
-            // Your own trip, or one made as a guest: never someone else's (a group's host).
-            or(eq(trip.userId, ctx.user.id), like(trip.userId, 'guest\\_%')),
+            // Your own trip, or one this device made as a guest: never another guest's nor a
+            // group host's. `callerIdentities` never holds an unchecked guest id.
+            inArray(trip.userId, callerIdentities(ctx)),
+            isNull(trip.deletedAt),
           ),
         )
         .returning();

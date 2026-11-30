@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { activity, discoveryContent, swipes, trip, tripDay } from '../../lib/tables.js';
-import { requireCallerIdentity } from '../../lib/tripAccess.js';
+import { getAccessibleTrip, requireCallerIdentity } from '../../lib/tripAccess.js';
 import type { Context } from '../context.js';
 import { createTRPCRouter, publicProcedure } from '../init.js';
 
@@ -219,11 +219,16 @@ export const discoveryRouter = {
   saveTrip: publicProcedure
     .input(
       z.object({
-        tripId: z.string().nullish(),
+        tripId: z.string().uuid().nullish(),
         swipes: z.array(swipeInput),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const userId = requireCallerIdentity(ctx);
+      // Checked before anything is read or written: the swipes go into a trip the caller owns,
+      // or a group trip they belong to (members swipe for the group too).
+      const inputTrip = input.tripId ? await getAccessibleTrip(ctx, input.tripId) : null;
+
       const catalog = await getCatalog(ctx.db);
       const history = buildSwipeHistory(input.swipes, catalog);
 
@@ -236,8 +241,6 @@ export const discoveryRouter = {
           message: 'Aucune destination déterminée / pas assez de swipes.',
         });
       }
-
-      const userId = requireCallerIdentity(ctx);
 
       // Resolve DB UUIDs for every swiped item in one query (used for both
       // swipe persistence and activity creation).
@@ -276,7 +279,7 @@ export const discoveryRouter = {
         .filter((s) => s.liked && s.item.city === top.city)
         .map((s) => s.item);
 
-      let targetTripId = input.tripId ?? undefined;
+      let targetTripId = inputTrip?.trip.id;
 
       if (ctx.user) {
         const pendingGroupTrip = await ctx.db.query.trip.findFirst({
@@ -294,11 +297,19 @@ export const discoveryRouter = {
         });
 
         if (pendingGroupTrip) {
-          if (targetTripId && targetTripId !== pendingGroupTrip.id) {
+          // The draft the caller was swiping in is replaced by their pending group trip. Only
+          // their own solo draft is dropped (soft-deleted: its days would block a hard delete),
+          // never a group trip they are only a member of.
+          if (
+            inputTrip &&
+            inputTrip.trip.id !== pendingGroupTrip.id &&
+            inputTrip.isOwner &&
+            !inputTrip.trip.isGroup
+          ) {
             await ctx.db
-              .delete(trip)
-              .where(eq(trip.id, targetTripId))
-              .catch(() => {});
+              .update(trip)
+              .set({ deletedAt: new Date(), updatedAt: new Date() })
+              .where(eq(trip.id, inputTrip.trip.id));
           }
           targetTripId = pendingGroupTrip.id;
         }
