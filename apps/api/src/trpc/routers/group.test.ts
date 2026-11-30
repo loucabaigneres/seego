@@ -111,20 +111,29 @@ describe('leaveGroupTrip', () => {
 });
 
 describe('saveTripToAccount', () => {
-  it("only takes the caller's own trips or guest trips, never another user's", async () => {
+  const GUEST = 'guest_11111111-2222-4333-8444-555555555555';
+
+  /** The SQL of the update `saveTripToAccount` runs for this caller (it finds no trip). */
+  async function saveTripSql(guestId: string | null) {
     const where = vi.fn().mockReturnValue({ returning: async () => [] });
-    const caller = callerWith({ update: () => ({ set: () => ({ where }) }) });
+    const db = { update: () => ({ set: () => ({ where }) }) };
+    const caller = appRouter.createCaller({ db, user: { id: ME }, session: {}, guestId } as never);
 
     await expect(caller.user.saveTripToAccount({ tripId: TRIP_ID })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
+    return sqlOnly.update(trip).set({ status: 'finalized' }).where(where.mock.calls[0][0]).toSQL();
+  }
 
-    const { sql, params } = sqlOnly
-      .update(trip)
-      .set({ status: 'finalized' })
-      .where(where.mock.calls[0][0])
-      .toSQL();
-    expect(sql).toContain('like');
-    expect(params).toEqual(expect.arrayContaining([TRIP_ID, ME, 'guest\\_%']));
+  it("only takes the caller's own trips, never another guest's", async () => {
+    const { sql, params } = await saveTripSql(null);
+    expect(sql).not.toContain('like');
+    expect(sql).toContain('"deleted_at" is null');
+    expect(params).toEqual(['finalized', TRIP_ID, ME]);
+  });
+
+  it('also takes the trips this device made as a guest', async () => {
+    const { params } = await saveTripSql(GUEST);
+    expect(params).toEqual(expect.arrayContaining([TRIP_ID, ME, GUEST]));
   });
 });
