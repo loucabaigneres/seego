@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { authClient } from '@/lib/auth-client';
-import { trpcClient } from '@/lib/trpc';
+import { queryClient, trpcClient } from '@/lib/trpc';
 
 import {
   type AccountDeletionDeps,
@@ -11,7 +11,6 @@ import {
   DELETE_CONFIRMATION,
   runAccountDeletion,
 } from '../lib/delete-account';
-import { syncQueriesWithSession } from '../lib/query-cache';
 
 const deps: AccountDeletionDeps = {
   hasAppleAccount: async () => {
@@ -39,8 +38,14 @@ const deps: AccountDeletionDeps = {
       appleAuthorizationCode,
     }),
   signOutLocally: async () => {
-    await authClient.signOut();
-    await syncQueriesWithSession('signed-out');
+    try {
+      await authClient.signOut();
+    } finally {
+      // The account is gone: nothing cached may outlive it (trips, places...), even if the
+      // sign-out call failed. Same as the web, which clears its whole cache.
+      await queryClient.cancelQueries();
+      queryClient.clear();
+    }
   },
 };
 

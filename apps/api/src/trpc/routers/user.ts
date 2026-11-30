@@ -8,7 +8,7 @@ import {
   deleteAccount,
   isSessionFresh,
 } from '../../lib/account/deleteAccount.js';
-import { findAppleRefreshToken } from '../../lib/apple/storedToken.js';
+import { findAppleAccount } from '../../lib/apple/storedToken.js';
 import { revokeAppleAccess } from '../../lib/apple/revoke.js';
 import { swipes, trip, user } from '../../lib/tables.js';
 import { createTRPCRouter, protectedProcedure } from '../init.js';
@@ -136,9 +136,11 @@ export const userRouter = createTRPCRouter({
 
       // Before deleting: the Apple account row (and its stored token) goes with the user, and
       // the app's code is single-use. Best effort, the account is erased even if Apple is down.
+      const appleAccount = await findAppleAccount(ctx.db, ctx.user.id);
       const revocation = await revokeAppleAccess({
+        appleSubject: appleAccount?.subject ?? null,
         authorizationCode: input.appleAuthorizationCode,
-        storedRefreshToken: await findAppleRefreshToken(ctx.db, ctx.user.id),
+        storedRefreshToken: appleAccount?.refreshToken,
         bundleId: env.APPLE_APP_BUNDLE_IDENTIFIER,
         servicesId: env.APPLE_CLIENT_ID,
         key: appleKey,

@@ -5,19 +5,19 @@ import type { db as appDb } from '../db.js';
 const { account } = schema;
 
 /**
- * Refresh token Better Auth stored for this user's Apple account, when they signed in through the
- * redirect flow (web), used to revoke their Apple authorization on deletion. Stored as is:
- * `account.encryptOAuthTokens` is not enabled in auth.ts (if it ever is, decrypt it here).
- * `null` for native iOS sign-ins, which keep no Apple token.
+ * The user's Apple account, if any: its Apple ID (`sub`, to check whose authorization a code
+ * is) and the refresh token Better Auth stored when they signed in through the redirect flow
+ * (web). The token is stored as is: `account.encryptOAuthTokens` is not enabled in auth.ts (if it
+ * ever is, decrypt it here); native iOS sign-ins keep none.
  */
-export async function findAppleRefreshToken(
+export async function findAppleAccount(
   db: typeof appDb,
   userId: string,
-): Promise<string | null> {
+): Promise<{ subject: string; refreshToken: string | null } | null> {
   const [row] = await db
-    .select({ refreshToken: account.refreshToken })
+    .select({ subject: account.accountId, refreshToken: account.refreshToken })
     .from(account)
     .where(and(eq(account.userId, userId), eq(account.providerId, 'apple')))
     .limit(1);
-  return row?.refreshToken ?? null;
+  return row ?? null;
 }

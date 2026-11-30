@@ -1,12 +1,14 @@
 import { schema } from '@seego/database';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, like, ne, or, sql } from 'drizzle-orm';
 import type { db as appDb } from '../db.js';
 
 const {
   activity,
   generatedDocument,
   importedInspiration,
+  legacyDiscoveryContent,
   paymentTransaction,
+  placeDetails,
   places,
   swipes,
   trip,
@@ -92,12 +94,41 @@ async function deleteOwnedPlaces(tx: Transaction, userId: string) {
   const toDelete = ownedIds.filter((id) => !stillUsed.has(id));
   if (toDelete.length > 0) await tx.delete(places).where(inArray(places.id, toDelete));
   if (stillUsed.size > 0) {
+    const kept = [...stillUsed];
+    // Nothing left that points to the user: the owner, the source URL (`imported:<userId>:<key>`,
+    // see importedPlaces.ts) and the owner and URL of the migrated original row.
     await tx
       .update(places)
-      .set({ ownerUserId: null })
-      .where(inArray(places.id, [...stillUsed]));
+      .set({ ownerUserId: null, sourceUrl: sql`'deleted-import:' || ${places.id}` })
+      .where(inArray(places.id, kept));
+    await tx
+      .update(placeDetails)
+      .set({ details: sql`${placeDetails.details} #- '{legacy,owner_user_id}' #- '{legacy,url}'` })
+      .where(inArray(placeDetails.placeId, kept));
   }
 }
+
+/** Better Auth's e-mail code types (`emailOTP` plugin), stored as `<type>-otp-<email>`. */
+const OTP_TYPES = ['email-verification', 'sign-in', 'forget-password', 'change-email'] as const;
+
+/**
+ * Pending codes and links: the e-mail codes of this exact address, and the password reset links
+ * (`reset-password:<token>`, the user ID in `value`).
+ */
+async function deleteVerifications(tx: Transaction, userId: string, email: string) {
+  await tx.delete(verification).where(
+    or(
+      inArray(
+        verification.identifier,
+        OTP_TYPES.map((type) => `${type}-otp-${email}`),
+      ),
+      and(like(verification.identifier, 'reset-password:%'), eq(verification.value, userId)),
+    ),
+  );
+}
+
+/** Lock key serialising account deletions (an arbitrary constant, used nowhere else). */
+const ACCOUNT_DELETION_LOCK = 875_000_001;
 
 /** Word the user types to confirm; the API checks it so a stray call cannot erase an account. */
 export const DELETE_CONFIRMATION = 'SUPPRIMER';
@@ -122,6 +153,10 @@ export interface DeleteAccountResult {
  */
 export async function deleteAccount(db: Database, userId: string): Promise<DeleteAccountResult> {
   return db.transaction(async (tx) => {
+    // One deletion at a time: a group trip's heir cannot be erased while the trip is handed to
+    // them (trip.user_id has no foreign key). Deletions are rare, the wait is negligible.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${ACCOUNT_DELETION_LOCK})`);
+
     const [account] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
     if (!account) return { deletedTrips: 0, transferredTrips: 0 };
 
@@ -143,11 +178,14 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
     const plan = planOwnedTrips(owned, otherMembers);
 
     for (const { tripId, newOwnerId } of plan.transfers) {
-      await tx.update(trip).set({ userId: newOwnerId }).where(eq(trip.id, tripId));
-      await tx
+      const promoted = await tx
         .update(tripMembers)
         .set({ role: 'owner' })
-        .where(and(eq(tripMembers.tripId, tripId), eq(tripMembers.userId, newOwnerId)));
+        .where(and(eq(tripMembers.tripId, tripId), eq(tripMembers.userId, newOwnerId)))
+        .returning({ id: tripMembers.id });
+      // Never hand a trip to a member who is gone: the whole deletion rolls back instead.
+      if (promoted.length === 0) throw new Error(`Trip ${tripId}: heir ${newOwnerId} not found`);
+      await tx.update(trip).set({ userId: newOwnerId }).where(eq(trip.id, tripId));
     }
     await deleteTrips(tx, plan.deletions);
 
@@ -155,12 +193,11 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
     await tx.delete(importedInspiration).where(eq(importedInspiration.userId, userId));
     await tx.delete(paymentTransaction).where(eq(paymentTransaction.userId, userId));
     await deleteOwnedPlaces(tx, userId);
-
-    // Pending e-mail codes (verification, password reset) are keyed by an identifier ending with
-    // the address. Exact suffix match: LIKE would treat `_` in the address as a wildcard.
-    await tx
-      .delete(verification)
-      .where(sql`right(${verification.identifier}, length(${account.email})) = ${account.email}`);
+    // Imports archived before the catalogue migration: the archive is read-only, except for
+    // this erasure, which migration 0009 allows for this transaction only.
+    await tx.execute(sql`SET LOCAL seego.legacy_erasure = 'on'`);
+    await tx.delete(legacyDiscoveryContent).where(eq(legacyDiscoveryContent.ownerUserId, userId));
+    await deleteVerifications(tx, userId, account.email);
 
     await tx.delete(user).where(eq(user.id, userId));
 
