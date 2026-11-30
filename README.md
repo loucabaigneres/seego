@@ -248,7 +248,7 @@ Labels show at a glance what each PR is waiting for. Most are set by `.github/wo
 | `statut : à re-review`          | New commits are pushed after "Request changes"       | Reviewer  |
 | `statut : prête à merger`       | A review is submitted with "Approve"                 | Merge     |
 
-Status labels are removed when the PR is closed or merged.
+Status labels are removed when the PR is closed or merged. To label PRs that were opened before the workflow existed (or to resync them all), run it by hand: **Actions > PR labels > Run workflow**, or `gh workflow run pr-labels.yml`. Each open PR then gets its status from its current state (draft, latest verdict of each reviewer, commits pushed after a "Request changes"), its type and its app labels.
 
 **Set by hand:** `bloquée` (waits for another PR, a decision or an access; stays alongside the status) and `urgent` (review first).
 
