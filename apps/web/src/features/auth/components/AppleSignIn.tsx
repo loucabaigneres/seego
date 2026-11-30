@@ -10,8 +10,21 @@ function AppleLogo() {
   );
 }
 
-/** Where Better Auth sends the browser back: absolute, or the API resolves it against its own URL. */
-const toWebURL = (path: string) => new URL(path, window.location.origin).toString();
+/**
+ * Where Better Auth sends the browser back: absolute, or the API resolves it against its own URL.
+ * Only on this site: a path that resolves elsewhere (`/\other.com`) falls back to the home page,
+ * since the API trusts appleid.apple.com and would follow it.
+ */
+const toWebURL = (path: string) => {
+  const home = window.location.origin;
+  try {
+    const url = new URL(path, home);
+    if (url.origin === home) return url.toString();
+  } catch {
+    // Not a URL: home page below.
+  }
+  return new URL('/', home).toString();
+};
 
 /**
  * "Continue with Apple" (redirect flow): the browser goes to Apple, Apple posts back to the API,
@@ -48,6 +61,8 @@ export function AppleSignIn({ redirect }: { redirect: string | undefined }) {
         <div className="h-px flex-1 bg-brand/15" />
       </div>
 
+      {/* Black and white on purpose, not a palette slip: Apple's guidelines require a black, white
+          or outlined button with the Apple logo. Keep these colours (see CLAUDE.md, colours). */}
       <button
         type="button"
         onClick={signIn}

@@ -4,8 +4,9 @@ import { z } from 'zod';
 export const authSearchSchema = z.object({
   redirect: z
     .string()
+    // A backslash counts as a slash for browsers: `/\\evil.com` would leave the site.
     .refine(
-      (val) => val.startsWith('/') && !val.startsWith('//'),
+      (val) => val.startsWith('/') && !val.startsWith('//') && !val.includes('\\'),
       'Redirection interne obligatoire',
     )
     .optional()
