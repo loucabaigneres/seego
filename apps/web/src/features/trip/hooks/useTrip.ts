@@ -1,4 +1,3 @@
-import { useGuestId } from '@/hooks/useGuestId';
 import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { trpc } from '@/lib/trpc';
@@ -17,7 +16,6 @@ export function useTrip(tripId: string, pendingSave?: boolean) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
-  const guestId = useGuestId();
 
   const [showSavedBanner, setShowSavedBanner] = useState(false);
 
@@ -89,9 +87,10 @@ export function useTrip(tripId: string, pendingSave?: boolean) {
 
   const trip = query.data?.trip;
   const isLoggedIn = Boolean(session?.user);
-  const isOwner = Boolean(session?.user && trip && trip.userId === session.user.id);
+  // `trip.isOwner` is computed by the API from the session and this browser's guest id.
+  const isOwner = Boolean(session?.user && trip?.isOwner);
   // A trip created before signing in belongs to this browser's guest id: it can still go back to its form.
-  const canEditConfiguration = isOwner || Boolean(trip && trip.userId === guestId);
+  const canEditConfiguration = Boolean(trip?.isOwner);
 
   const saveTrip = () => {
     track('trip_save_clicked', { is_logged_in: Boolean(session?.user) });

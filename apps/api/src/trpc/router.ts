@@ -2,6 +2,7 @@ import { discoveryContent, swipeDirectionEnum, swipes, trip } from '@seego/datab
 import { TRPCError } from '@trpc/server';
 import { and, eq, notExists } from 'drizzle-orm';
 import * as z from 'zod';
+import { getAccessibleTrip, requireCallerIdentity } from '../lib/tripAccess.js';
 import { createTRPCRouter, protectedProcedure, publicProcedure } from './init.js';
 import { adminRouter } from './routers/admin.js';
 import { discoveryRouter } from './routers/discovery.js';
@@ -92,7 +93,6 @@ export const appRouter = createTRPCRouter({
   submitTripConfiguration: publicProcedure
     .input(tripFormSchema.extend({ tripId: z.uuid().optional() }))
     .mutation(async ({ ctx, input }) => {
-      const userId = ctx.user?.id ?? 'guest';
       const values = {
         destination: input.destination,
         numberOfPeople: input.numberOfPeople,
@@ -123,6 +123,7 @@ export const appRouter = createTRPCRouter({
         return { success: true, tripId: updatedTrip.id };
       }
 
+      const userId = requireCallerIdentity(ctx);
       const [newTrip] = await ctx.db
         .insert(trip)
         .values({ userId, ...values, interests: input.interests ?? [], status: 'draft' })
@@ -141,18 +142,23 @@ export const appRouter = createTRPCRouter({
       }),
     )
     .query(async ({ ctx, input }) => {
-      const currentTrip = await ctx.db.query.trip.findFirst({
-        where: (tripFields, { eq: eqField }) => eqField(tripFields.id, input.tripId),
-      });
+      // The form holds the travellers' personal answers (ages, diet, medical conditions):
+      // only the trip's owner reads them back, not the other members of a group trip.
+      const { trip: currentTrip } = await getAccessibleTrip(ctx, input.tripId, { ownerOnly: true });
 
-      if (!currentTrip) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: "Ce voyage n'existe pas ou vous n'avez pas l'autorisation d'y accéder.",
-        });
-      }
-
-      return currentTrip;
+      return {
+        id: currentTrip.id,
+        destination: currentTrip.destination,
+        startDate: currentTrip.startDate,
+        durationDays: currentTrip.durationDays,
+        numberOfPeople: currentTrip.numberOfPeople,
+        ages: currentTrip.ages,
+        intensity: currentTrip.intensity,
+        averagePrice: currentTrip.averagePrice,
+        interests: currentTrip.interests,
+        dietaryRestrictions: currentTrip.dietaryRestrictions,
+        medicalConditions: currentTrip.medicalConditions,
+      };
     }),
 
   // Feed and itinerary routers (Leo & Raphael)
