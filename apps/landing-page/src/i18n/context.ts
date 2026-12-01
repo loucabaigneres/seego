@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Locale } from './locale';
-import { fr, type Messages } from './messages/fr';
+import { fr, type Messages } from './messages';
 
 export type I18n = {
   locale: Locale;

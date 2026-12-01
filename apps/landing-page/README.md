@@ -86,9 +86,12 @@ agree whichever comes first, while links shared outside the bio stay attributed.
 
 The site is in French (reference) and English, with no i18n library: [`src/i18n/`](src/i18n).
 
-- Copy lives in [`messages/fr.ts`](src/i18n/messages/fr.ts) and
-  [`messages/en.ts`](src/i18n/messages/en.ts). `en` is typed against `fr` (`Messages`), so a
-  missing or misspelt key fails the build. Components read it with `const { t } = useI18n()`.
+- Copy lives in one folder per language, [`messages/fr/`](src/i18n/messages/fr) and
+  [`messages/en/`](src/i18n/messages/en), with one file per theme (`layout`, `intro`, `journey`,
+  `app`, `faq`…). Each export of a theme file is a top-level key (`t.faq`, `t.journey`).
+  [`messages.ts`](src/i18n/messages.ts) assembles them; the English files are typed against the
+  French ones (`Messages['faq']`), so a missing or misspelt key fails the build. Components read
+  the copy with `const { t } = useI18n()`.
 - The language is picked once by [`locale.ts`](src/i18n/locale.ts): `?lang=en|fr` in the URL
   (for campaign links), then the visitor's previous choice (`localStorage`), then the browser
   languages, French otherwise. Crawlers always get French, so the indexed page stays French.
@@ -99,8 +102,10 @@ The site is in French (reference) and English, with no i18n library: [`src/i18n/
 - Analytics: every event carries `lang`, and `faq_opened` always reports the French question
   so the dashboards keep one entry per question.
 
-To add a language, add it to `LOCALES` and `LOCALE_NAMES`, create `messages/<code>.ts` typed
-`Messages`, register it in `I18nProvider`, and add its legal documents.
+To add a text, add its key to the French theme file, then to the English one. To add a theme
+file, create it in both folders and spread it in `messages.ts`. To add a language, add it to
+`LOCALES` and `LOCALE_NAMES`, copy `messages/en/` to `messages/<code>/`, assemble it in
+`messages.ts` (typed `Messages`), register it in `I18nProvider`, and add its legal documents.
 
 ## Legal pages
 

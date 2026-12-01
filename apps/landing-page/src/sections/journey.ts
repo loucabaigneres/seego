@@ -1,5 +1,5 @@
 import type { Place } from '../components/globe/geometry';
-import type { Messages } from '../i18n/messages/fr';
+import type { Messages } from '../i18n/messages';
 
 /** Key into the `journey.stops` copy (name, country, tagline). */
 type StopId = keyof Messages['journey']['stops'];

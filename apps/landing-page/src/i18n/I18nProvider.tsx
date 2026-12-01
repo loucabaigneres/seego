@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { track } from '../lib/analytics';
 import { I18nContext } from './context';
 import { detectLocale, storeLocale, type Locale } from './locale';
-import { en } from './messages/en';
-import { fr, type Messages } from './messages/fr';
+import { en, fr, type Messages } from './messages';
 
 const MESSAGES: Record<Locale, Messages> = { fr, en };
 

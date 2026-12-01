@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n/context';
-import { fr } from '../i18n/messages/fr';
+import { fr } from '../i18n/messages';
 import { track } from '../lib/analytics';
 import { Reveal } from './Reveal';
 

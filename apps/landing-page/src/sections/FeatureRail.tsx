@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { PhoneMockup } from '../components/PhoneMockup';
 import { Reveal } from '../components/Reveal';
 import { useI18n } from '../i18n/context';
-import type { Messages } from '../i18n/messages/fr';
+import type { Messages } from '../i18n/messages';
 import { PHOTOS, unsplash } from '../lib/photos';
 import { useScrub } from '../lib/useScrub';
 import { Cross, LineReveal, SectionLabel } from './ui';

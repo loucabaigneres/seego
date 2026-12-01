@@ -9,7 +9,7 @@ import {
   type MotionValue,
 } from 'motion/react';
 import { useI18n } from '../i18n/context';
-import type { Messages } from '../i18n/messages/fr';
+import type { Messages } from '../i18n/messages';
 import { useScrub } from '../lib/useScrub';
 import { Reveal } from './Reveal';
 
