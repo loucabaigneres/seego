@@ -22,8 +22,9 @@
     "@better-auth/drizzle-adapter": "^1.6.17",
     "@better-auth/expo": "~1.6.23",
     "@fastify/cors": "^11.2.0",
-    "@trpc/server": "^11.19.0",
+    "@fastify/rate-limit": "^11.3.0",
     "@seego/database": "workspace:*",
+    "@trpc/server": "^11.19.0",
     "ai": "^7.0.142",
     "better-auth": "^1.6.17",
     "dotenv": "^17.4.2",
@@ -34,8 +35,8 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@types/node": "^25.6.0",
     "@seego/eslint-config": "workspace:*",
+    "@types/node": "^25.6.0",
     "eslint": "^10.2.1",
     "tsx": "^4.21.0",
     "typescript": "^6.0.3",

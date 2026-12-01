@@ -13,7 +13,7 @@ import {
   rankReplacements,
 } from '../../lib/itinerary/planner.js';
 import type { AveragePrice, GeoPoint, Intensity, ItinItem } from '../../lib/itinerary/planner.js';
-import { publicProcedure } from '../init.js';
+import { publicProcedure, rateLimited } from '../init.js';
 import { getCatalog } from './discovery.js';
 
 /** `trip_day` rows outside the planning itself. */
@@ -293,6 +293,7 @@ export const itineraryRouter = {
     }),
 
   generateItinerary: publicProcedure
+    .use(rateLimited('itinerary-generate', 10))
     .input(z.object({ tripId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const [tripRow] = await ctx.db

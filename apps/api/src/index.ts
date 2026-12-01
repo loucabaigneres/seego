@@ -8,13 +8,19 @@ import Fastify from 'fastify';
 import { auth, isApiOverHttps } from './lib/auth.js';
 import { db } from './lib/db.js';
 import { registerImageProxy } from './routes/image-proxy.js';
+import { registerRateLimit } from './routes/rate-limit.js';
 import { registerResendWebhook } from './routes/resend-webhook.js';
 import { registerTallyWebhook } from './routes/tally-webhook.js';
 import { registerUnsubscribe } from './routes/unsubscribe.js';
 import { createContext } from './trpc/context.js';
 import { AppRouter, appRouter } from './trpc/router.js';
 
-const server = Fastify({ logger: true });
+const server = Fastify({
+  logger: true,
+  // Behind Render's load balancer, request.ip must be the client, not the proxy:
+  // every rate limit is keyed on it.
+  trustProxy: env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === 'production' ? 1 : false),
+});
 
 // Identifies the build actually running (GIT_SHA is baked into the Docker image by the CD).
 const buildInfo = {
@@ -57,6 +63,8 @@ await server.register(cors, {
   allowedHeaders: ['Content-Type', 'Authorization', 'trpc-accept'], // Allow these headers in requests
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], // Allow these HTTP methods
 });
+
+await registerRateLimit(server);
 
 server.get('/health', async (request, reply) => {
   try {
