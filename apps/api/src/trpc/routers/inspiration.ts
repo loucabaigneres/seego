@@ -13,7 +13,7 @@ import {
   stripHashtags,
 } from '../../lib/socialImport/index.js';
 import { importedInspiration, trip } from '../../lib/tables.js';
-import { createTRPCRouter, protectedProcedure } from '../init.js';
+import { createTRPCRouter, protectedProcedure, rateLimited } from '../init.js';
 
 const importUrlInput = z.object({
   url: z.url("L'URL n'est pas valide."),
@@ -22,138 +22,147 @@ const importUrlInput = z.object({
 });
 
 export const inspirationRouter = createTRPCRouter({
-  importFromUrl: protectedProcedure.input(importUrlInput).mutation(async ({ ctx, input }) => {
-    const platform = requireSupportedPlatform(input.url);
+  importFromUrl: protectedProcedure
+    .use(rateLimited('social-import', 10))
+    .input(importUrlInput)
+    .mutation(async ({ ctx, input }) => {
+      const platform = requireSupportedPlatform(input.url);
 
-    let caption = input.caption?.trim();
+      let caption = input.caption?.trim();
 
-    if (!caption) {
-      const result = await fetchCaption(input.url);
+      if (!caption) {
+        const result = await fetchCaption(input.url);
 
-      if (!result.ok) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: CAPTION_UNAVAILABLE });
+        if (!result.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: CAPTION_UNAVAILABLE });
+        }
+
+        caption = result.caption;
       }
 
-      caption = result.caption;
-    }
+      const tags = extractHashtags(caption);
 
-    const tags = extractHashtags(caption);
+      const [inspiration] = await ctx.db
+        .insert(importedInspiration)
+        .values({
+          userId: ctx.user.id,
+          platform,
+          originalUrl: input.url,
+          // Les hashtags vivent dans `extracted_tags` : on ne les garde pas dans la description.
+          description: stripHashtags(caption) || null,
+          // La localisation sera déduite plus tard (géocodage / IA) : la colonne est
+          // NOT NULL sans valeur par défaut, on laisse une chaîne vide en attendant.
+          extracted_location: '',
+          extracted_tags: tags,
+          status: tags.length > 0 ? 'analyzed' : 'failed',
+        })
+        .returning();
 
-    const [inspiration] = await ctx.db
-      .insert(importedInspiration)
-      .values({
-        userId: ctx.user.id,
-        platform,
-        originalUrl: input.url,
-        // Les hashtags vivent dans `extracted_tags` : on ne les garde pas dans la description.
-        description: stripHashtags(caption) || null,
-        // La localisation sera déduite plus tard (géocodage / IA) : la colonne est
-        // NOT NULL sans valeur par défaut, on laisse une chaîne vide en attendant.
-        extracted_location: '',
-        extracted_tags: tags,
-        status: tags.length > 0 ? 'analyzed' : 'failed',
-      })
-      .returning();
-
-    return {
-      success: true,
-      inspiration: {
-        id: inspiration.id,
-        platform: inspiration.platform,
-        originalUrl: inspiration.originalUrl,
-        description: inspiration.description,
-        tags,
-      },
-    };
-  }),
+      return {
+        success: true,
+        inspiration: {
+          id: inspiration.id,
+          platform: inspiration.platform,
+          originalUrl: inspiration.originalUrl,
+          description: inspiration.description,
+          tags,
+        },
+      };
+    }),
 
   /**
    * Analyse par IA (Google Gemini) : on récupère la légende + l'image d'aperçu de la
    * publication, on les soumet au modèle, et on stocke le compte rendu produit ainsi
    * que les lieux détectés (avec leur adresse quand elle est connue).
    */
-  analyzeFromUrl: protectedProcedure.input(importUrlInput).mutation(async ({ ctx, input }) => {
-    const platform = requireSupportedPlatform(input.url);
+  analyzeFromUrl: protectedProcedure
+    .use(rateLimited('social-import', 10))
+    .input(importUrlInput)
+    .mutation(async ({ ctx, input }) => {
+      const platform = requireSupportedPlatform(input.url);
 
-    // Dédup au niveau de la vidéo : si l'utilisateur a déjà analysé ce lien, on renvoie
-    // l'analyse existante sans refaire d'appel IA ni créer un doublon.
-    const normalizedUrl = normalizeContentUrl(input.url);
-    const mine = await ctx.db
-      .select({
-        id: importedInspiration.id,
-        platform: importedInspiration.platform,
-        originalUrl: importedInspiration.originalUrl,
-        description: importedInspiration.description,
-        aiReport: importedInspiration.aiReport,
-        type: importedInspiration.type,
-        city: importedInspiration.city,
-        extractedPlaces: importedInspiration.extractedPlaces,
-        tags: importedInspiration.extracted_tags,
-      })
-      .from(importedInspiration)
-      .where(eq(importedInspiration.userId, ctx.user.id));
+      // Dédup au niveau de la vidéo : si l'utilisateur a déjà analysé ce lien, on renvoie
+      // l'analyse existante sans refaire d'appel IA ni créer un doublon.
+      const normalizedUrl = normalizeContentUrl(input.url);
+      const mine = await ctx.db
+        .select({
+          id: importedInspiration.id,
+          platform: importedInspiration.platform,
+          originalUrl: importedInspiration.originalUrl,
+          description: importedInspiration.description,
+          aiReport: importedInspiration.aiReport,
+          type: importedInspiration.type,
+          city: importedInspiration.city,
+          extractedPlaces: importedInspiration.extractedPlaces,
+          tags: importedInspiration.extracted_tags,
+        })
+        .from(importedInspiration)
+        .where(eq(importedInspiration.userId, ctx.user.id));
 
-    const existing = mine.find((row) => normalizeContentUrl(row.originalUrl) === normalizedUrl);
-    if (existing) {
+      const existing = mine.find((row) => normalizeContentUrl(row.originalUrl) === normalizedUrl);
+      if (existing) {
+        return {
+          success: true,
+          alreadyImported: true,
+          inspiration: {
+            id: existing.id,
+            platform: existing.platform,
+            originalUrl: existing.originalUrl,
+            description: existing.description,
+            aiReport: existing.aiReport,
+            type: existing.type,
+            city: existing.city,
+            extractedPlaces: asPlaces(existing.extractedPlaces),
+            tags: asTags(existing.tags),
+          },
+        };
+      }
+
+      const { analysis, caption, tags, previewImageUrl } = await analyzeUrl(
+        input.url,
+        input.caption,
+      );
+
+      // Chaque lieu détecté devient un « élément lieu » réutilisable (dédupliqué), que
+      // l'on pourra sélectionner plus tard dans le remplacement d'activités. Séquentiel :
+      // l'upsert géocode l'adresse (OpenStreetMap), qui tolère mal les requêtes en rafale.
+      for (const place of analysis.places) {
+        await upsertImportedPlace(ctx.db, ctx.user.id, place, previewImageUrl);
+      }
+
+      const [inspiration] = await ctx.db
+        .insert(importedInspiration)
+        .values({
+          userId: ctx.user.id,
+          platform,
+          originalUrl: input.url,
+          description: caption ? stripHashtags(caption) || null : null,
+          extracted_location: summariseLocation(analysis.places),
+          extracted_tags: tags,
+          aiReport: analysis.summary || null,
+          type: analysis.type,
+          city: analysis.city,
+          extractedPlaces: analysis.places,
+          status: 'analyzed',
+        })
+        .returning();
+
       return {
         success: true,
-        alreadyImported: true,
+        alreadyImported: false,
         inspiration: {
-          id: existing.id,
-          platform: existing.platform,
-          originalUrl: existing.originalUrl,
-          description: existing.description,
-          aiReport: existing.aiReport,
-          type: existing.type,
-          city: existing.city,
-          extractedPlaces: asPlaces(existing.extractedPlaces),
-          tags: asTags(existing.tags),
+          id: inspiration.id,
+          platform: inspiration.platform,
+          originalUrl: inspiration.originalUrl,
+          description: inspiration.description,
+          aiReport: inspiration.aiReport,
+          type: inspiration.type,
+          city: inspiration.city,
+          extractedPlaces: analysis.places,
+          tags,
         },
       };
-    }
-
-    const { analysis, caption, tags, previewImageUrl } = await analyzeUrl(input.url, input.caption);
-
-    // Chaque lieu détecté devient un « élément lieu » réutilisable (dédupliqué), que
-    // l'on pourra sélectionner plus tard dans le remplacement d'activités. Séquentiel :
-    // l'upsert géocode l'adresse (OpenStreetMap), qui tolère mal les requêtes en rafale.
-    for (const place of analysis.places) {
-      await upsertImportedPlace(ctx.db, ctx.user.id, place, previewImageUrl);
-    }
-
-    const [inspiration] = await ctx.db
-      .insert(importedInspiration)
-      .values({
-        userId: ctx.user.id,
-        platform,
-        originalUrl: input.url,
-        description: caption ? stripHashtags(caption) || null : null,
-        extracted_location: summariseLocation(analysis.places),
-        extracted_tags: tags,
-        aiReport: analysis.summary || null,
-        type: analysis.type,
-        city: analysis.city,
-        extractedPlaces: analysis.places,
-        status: 'analyzed',
-      })
-      .returning();
-
-    return {
-      success: true,
-      alreadyImported: false,
-      inspiration: {
-        id: inspiration.id,
-        platform: inspiration.platform,
-        originalUrl: inspiration.originalUrl,
-        description: inspiration.description,
-        aiReport: inspiration.aiReport,
-        type: inspiration.type,
-        city: inspiration.city,
-        extractedPlaces: analysis.places,
-        tags,
-      },
-    };
-  }),
+    }),
 
   /**
    * Ajoute les lieux des inspirations sélectionnées au bucket « lieux likés » (jour 0)

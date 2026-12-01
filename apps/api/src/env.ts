@@ -7,6 +7,14 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number(),
 
+  // Number of reverse proxies in front of the API (Render's load balancer in production).
+  // Fastify reads the client IP that many hops from the right of X-Forwarded-For; the
+  // rate limits are keyed on it. Defaults to 1 in production, 0 (no proxy) otherwise.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
+  // Shared with the Vercel edge proxies (web, admin): proves that their
+  // X-Seego-Client-IP header is genuine. When absent, that header is ignored.
+  API_PROXY_SECRET: z.string().min(32).optional(),
+
   // Database configuration
   DATABASE_URL: z.url(),
 

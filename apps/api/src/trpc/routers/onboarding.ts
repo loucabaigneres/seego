@@ -1,10 +1,11 @@
 import { trip, userOnboarding } from '@seego/database';
 import { z } from 'zod';
-import { createTRPCRouter, publicProcedure } from '../init.js';
+import { createTRPCRouter, publicProcedure, rateLimited } from '../init.js';
 import { submitOnboardingSchema } from '../schemas/onboarding.js';
 
 export const onboardingRouter = createTRPCRouter({
   startDirectTrip: publicProcedure
+    .use(rateLimited('trip-write', 20))
     .input(
       z
         .object({
@@ -28,30 +29,33 @@ export const onboardingRouter = createTRPCRouter({
       };
     }),
 
-  submit: publicProcedure.input(submitOnboardingSchema).mutation(async ({ ctx, input }) => {
-    const targetUserId = ctx.user?.id ?? input.guestId ?? 'guest';
+  submit: publicProcedure
+    .use(rateLimited('trip-write', 20))
+    .input(submitOnboardingSchema)
+    .mutation(async ({ ctx, input }) => {
+      const targetUserId = ctx.user?.id ?? input.guestId ?? 'guest';
 
-    const [newTrip] = await ctx.db
-      .insert(trip)
-      .values({
-        userId: targetUserId,
-        status: 'draft',
-        interests: input.vibes,
-      })
-      .returning({ id: trip.id });
+      const [newTrip] = await ctx.db
+        .insert(trip)
+        .values({
+          userId: targetUserId,
+          status: 'draft',
+          interests: input.vibes,
+        })
+        .returning({ id: trip.id });
 
-    await ctx.db.insert(userOnboarding).values({
-      tripId: newTrip.id,
-      userId: ctx.user?.id ?? null,
-      landscapes: input.landscapes,
-      vibes: input.vibes,
-      travelWith: input.travelWith,
-      climates: input.climates,
-    });
+      await ctx.db.insert(userOnboarding).values({
+        tripId: newTrip.id,
+        userId: ctx.user?.id ?? null,
+        landscapes: input.landscapes,
+        vibes: input.vibes,
+        travelWith: input.travelWith,
+        climates: input.climates,
+      });
 
-    return {
-      success: true,
-      tripId: newTrip.id,
-    };
-  }),
+      return {
+        success: true,
+        tripId: newTrip.id,
+      };
+    }),
 });

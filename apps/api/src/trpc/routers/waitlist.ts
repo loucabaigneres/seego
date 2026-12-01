@@ -3,7 +3,7 @@ import { isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { sendWaitlistConfirmation } from '../../lib/email.js';
 import { upsertNewsletterContact } from '../../lib/newsletter.js';
-import { createTRPCRouter, publicProcedure } from '../init.js';
+import { createTRPCRouter, publicProcedure, rateLimited } from '../init.js';
 
 // Marketing attribution captured from the landing page. Everything but the
 // e-mail is optional (a visitor may arrive without any UTM parameter).
@@ -26,34 +26,37 @@ export const waitlistRouter = createTRPCRouter({
    * (we keep the row as a soft opt-out rather than deleting it) and re-sends the
    * confirmation e-mail.
    */
-  join: publicProcedure.input(joinInput).mutation(async ({ ctx, input }) => {
-    const email = input.email.trim().toLowerCase();
+  join: publicProcedure
+    .use(rateLimited('waitlist', 5))
+    .input(joinInput)
+    .mutation(async ({ ctx, input }) => {
+      const email = input.email.trim().toLowerCase();
 
-    const inserted = await ctx.db
-      .insert(waitlistLeads)
-      .values({
-        email,
-        utmSource: input.utmSource,
-        utmMedium: input.utmMedium,
-        utmCampaign: input.utmCampaign,
-        utmTerm: input.utmTerm,
-        utmContent: input.utmContent,
-        referrer: input.referrer,
-        landingPageUrl: input.landingPageUrl,
-      })
-      .onConflictDoUpdate({
-        target: waitlistLeads.email,
-        set: { unsubscribedAt: null },
-        // Only touch rows that opted out; an active lead stays untouched (no row returned).
-        setWhere: isNotNull(waitlistLeads.unsubscribedAt),
-      })
-      .returning({ id: waitlistLeads.id });
+      const inserted = await ctx.db
+        .insert(waitlistLeads)
+        .values({
+          email,
+          utmSource: input.utmSource,
+          utmMedium: input.utmMedium,
+          utmCampaign: input.utmCampaign,
+          utmTerm: input.utmTerm,
+          utmContent: input.utmContent,
+          referrer: input.referrer,
+          landingPageUrl: input.landingPageUrl,
+        })
+        .onConflictDoUpdate({
+          target: waitlistLeads.email,
+          set: { unsubscribedAt: null },
+          // Only touch rows that opted out; an active lead stays untouched (no row returned).
+          setWhere: isNotNull(waitlistLeads.unsubscribedAt),
+        })
+        .returning({ id: waitlistLeads.id });
 
-    if (inserted.length > 0) {
-      void sendWaitlistConfirmation(email);
-      void upsertNewsletterContact(email);
-    }
+      if (inserted.length > 0) {
+        void sendWaitlistConfirmation(email);
+        void upsertNewsletterContact(email);
+      }
 
-    return { success: true };
-  }),
+      return { success: true };
+    }),
 });

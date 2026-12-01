@@ -4,6 +4,9 @@
 //
 // Variable d'environnement requise (côté Vercel, pas VITE_) : API_PROXY_TARGET
 // ex. https://api.seego.fr (sans slash final).
+// Variable recommandée : API_PROXY_SECRET (même valeur que sur l'API). Derrière ce proxy,
+// l'API ne voit que l'IP de Vercel : le proxy lui transmet la vraie IP du client, signée
+// par ce secret, pour que les limites de débit restent par client.
 export const config = { runtime: 'edge' };
 
 // Headers qui ne doivent pas être relayés tels quels.
@@ -37,6 +40,18 @@ export default async function handler(request: Request): Promise<Response> {
   for (const name of HOP_BY_HOP) headers.delete(name);
   headers.set('x-forwarded-host', url.host);
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
+  // Jamais relayés tels quels : seul ce proxy a le droit de les poser.
+  headers.delete('x-seego-proxy-secret');
+  headers.delete('x-seego-client-ip');
+  const proxySecret = process.env.API_PROXY_SECRET;
+  // Vercel écrase x-real-ip / x-forwarded-for avec l'IP du client : on peut s'y fier ici.
+  const clientIp =
+    request.headers.get('x-real-ip') ??
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  if (proxySecret && clientIp) {
+    headers.set('x-seego-proxy-secret', proxySecret);
+    headers.set('x-seego-client-ip', clientIp);
+  }
 
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   const init: RequestInit & { duplex?: 'half' } = {

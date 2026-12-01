@@ -7,7 +7,7 @@ import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algori
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { activity, discoveryContent, swipes, trip, tripDay } from '../../lib/tables.js';
 import type { Context } from '../context.js';
-import { createTRPCRouter, publicProcedure } from '../init.js';
+import { createTRPCRouter, publicProcedure, rateLimited } from '../init.js';
 
 // ─── Catalog ────────────────────────────────────────────────────────────────────
 
@@ -216,6 +216,7 @@ export const discoveryRouter = {
    * places in that city saved as activities. Requires a running, seeded DB.
    */
   saveTrip: publicProcedure
+    .use(rateLimited('trip-write', 20))
     .input(
       z.object({
         tripId: z.string().nullish(),
