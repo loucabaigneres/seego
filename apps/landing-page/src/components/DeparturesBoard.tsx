@@ -8,37 +8,26 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react';
+import { useI18n } from '../i18n/context';
+import type { Messages } from '../i18n/messages/fr';
 import { useScrub } from '../lib/useScrub';
 import { Reveal } from './Reveal';
 
 type Departure = {
   flight: string;
-  city: string;
-  country: string;
+  /** Key into the `departures` copy (city and country). */
+  place: keyof Messages['departures']['cities'];
   time: string;
-  status: string;
+  status: keyof Messages['departures']['statuses'];
   live?: boolean;
 };
 
 const DEPARTURES: Departure[] = [
-  {
-    flight: 'SG 128',
-    city: 'LISBONNE',
-    country: 'Portugal',
-    time: '07:45',
-    status: 'EMBARQUEMENT',
-    live: true,
-  },
-  { flight: 'SG 342', city: 'ROME', country: 'Italie', time: '09:10', status: 'À L’HEURE' },
-  { flight: 'SG 507', city: 'BARCELONE', country: 'Espagne', time: '11:30', status: 'À L’HEURE' },
-  {
-    flight: 'SG 219',
-    city: 'REYKJAVIK',
-    country: 'Islande',
-    time: '14:05',
-    status: 'COUP DE CŒUR',
-  },
-  { flight: 'SG 664', city: 'PRAGUE', country: 'Tchéquie', time: '16:50', status: 'TENDANCE' },
+  { flight: 'SG 128', place: 'lisbon', time: '07:45', status: 'boarding', live: true },
+  { flight: 'SG 342', place: 'rome', time: '09:10', status: 'onTime' },
+  { flight: 'SG 507', place: 'barcelona', time: '11:30', status: 'onTime' },
+  { flight: 'SG 219', place: 'reykjavik', time: '14:05', status: 'favourite' },
+  { flight: 'SG 664', place: 'prague', time: '16:50', status: 'trending' },
 ];
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -119,6 +108,7 @@ function ScrollRow({
 
 /** Departures board whose entrance follows the scroll: a plane takes off, the board tilts up, rows slide in. */
 export function DeparturesBoard() {
+  const { t } = useI18n();
   const sectionRef = useRef<HTMLElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const inView = useInView(boardRef, { once: true, margin: '0px 0px -20% 0px' });
@@ -147,9 +137,9 @@ export function DeparturesBoard() {
         <FlapText text={d.flight} run={inView} delay={row * 140} />
       </span>
       <span className="min-w-0 truncate">
-        <FlapText text={d.city} run={inView} delay={row * 140 + 80} />
+        <FlapText text={t.departures.cities[d.place]} run={inView} delay={row * 140 + 80} />
         <span className="ml-2 hidden font-sans text-xs font-medium tracking-normal text-ink-inverse/60 md:inline">
-          {d.country}
+          {t.departures.countries[d.place]}
         </span>
       </span>
       <span className="hidden text-cta sm:block">
@@ -160,7 +150,7 @@ export function DeparturesBoard() {
           d.live ? 'animate-blink text-cta' : 'text-ink-inverse/60'
         }`}
       >
-        <FlapText text={d.status} run={inView} delay={row * 140 + 240} />
+        <FlapText text={t.departures.statuses[d.status]} run={inView} delay={row * 140 + 240} />
       </span>
     </>
   ));
@@ -171,10 +161,10 @@ export function DeparturesBoard() {
       className="overflow-hidden rounded-3xl bg-ink p-2 shadow-2xl shadow-ink/20 sm:p-3"
     >
       <div className="grid grid-cols-[4.5rem_1fr_auto] gap-x-3 px-3 pb-2 pt-1 tabular-nums text-[0.6rem] font-bold uppercase tracking-[0.2em] text-ink-inverse/60 sm:grid-cols-[6rem_1fr_5rem_9rem] sm:px-4">
-        <span>Vol</span>
-        <span>Destination</span>
-        <span className="hidden sm:block">Heure</span>
-        <span className="text-right sm:text-left">Statut</span>
+        <span>{t.departures.columns.flight}</span>
+        <span>{t.departures.columns.destination}</span>
+        <span className="hidden sm:block">{t.departures.columns.time}</span>
+        <span className="text-right sm:text-left">{t.departures.columns.status}</span>
       </div>
 
       <ul className="space-y-1.5">
@@ -193,14 +183,12 @@ export function DeparturesBoard() {
         <Reveal className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold text-ink-muted">
             <PlaneTakeoff className="h-3.5 w-3.5 text-brand" />
-            Inspirations du moment
+            {t.departures.badge}
           </span>
           <h2 className="mt-4 text-3xl font-display font-normal tracking-tight text-ink sm:text-4xl">
-            Prochains départs.
+            {t.departures.title}
           </h2>
-          <p className="mt-3 text-base text-ink-muted">
-            Les destinations qui font swiper la communauté en ce moment.
-          </p>
+          <p className="mt-3 text-base text-ink-muted">{t.departures.subtitle}</p>
         </Reveal>
 
         {/* Runway with a plane taking off as you scroll */}

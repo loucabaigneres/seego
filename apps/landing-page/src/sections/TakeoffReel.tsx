@@ -1,5 +1,6 @@
 import { motion, useMotionValue, useScroll, useTransform } from 'motion/react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useI18n } from '../i18n/context';
 import { PHOTOS, unsplash } from '../lib/photos';
 import { useScrub } from '../lib/useScrub';
 
@@ -41,6 +42,7 @@ type TakeoffReelProps = {
  * then `children` scroll up over the sky while it stays pinned behind them.
  */
 export function TakeoffReel({ children }: TakeoffReelProps) {
+  const { t } = useI18n();
   const trackRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // The window animation only spans the first part of the section (the track); the rest is the overlay.
@@ -105,7 +107,7 @@ export function TakeoffReel({ children }: TakeoffReelProps) {
         <motion.div style={{ clipPath }} className="absolute inset-0">
           <motion.img
             src={unsplash(PHOTOS.wing, 1800, 0.6)}
-            alt="Aile d’avion au-dessus d’une mer de nuages, vue d’un hublot"
+            alt={t.takeoff.alt}
             loading="lazy"
             draggable={false}
             style={{ scale: imageScale }}
@@ -140,8 +142,8 @@ export function TakeoffReel({ children }: TakeoffReelProps) {
           style={{ opacity: wordsOpacity }}
           className="pointer-events-none relative mt-18 flex w-full justify-center gap-[3vw] text-[clamp(2.8rem,10vw,10rem)] font-extrabold leading-none tracking-tight text-ink-inverse mix-blend-difference"
         >
-          <motion.span style={{ x: leftX }}>Prêt à</motion.span>
-          <motion.span style={{ x: rightX }}>partir ?</motion.span>
+          <motion.span style={{ x: leftX }}>{t.takeoff.left}</motion.span>
+          <motion.span style={{ x: rightX }}>{t.takeoff.right}</motion.span>
         </motion.h2>
       </div>
 

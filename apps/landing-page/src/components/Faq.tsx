@@ -1,39 +1,13 @@
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { useI18n } from '../i18n/context';
+import { fr } from '../i18n/messages/fr';
 import { track } from '../lib/analytics';
 import { Reveal } from './Reveal';
 
-type QA = { question: string; answer: string };
-
-const FAQS: QA[] = [
-  {
-    question: 'Quand sort l’application ?',
-    answer:
-      'On vise un lancement très bientôt sur iOS et Android. Inscris-toi avec ton e-mail pour être prévenu en premier le jour du lancement.',
-  },
-  {
-    question: 'Combien coûte Seego ?',
-    answer:
-      'L’application sera gratuite au lancement : tu pourras découvrir des destinations et composer ton itinéraire sans rien payer.',
-  },
-  {
-    question: 'Comment fonctionne le swipe ?',
-    answer:
-      'Tu swipes à droite les lieux et activités qui te plaisent, à gauche le reste. À partir de tes coups de cœur, Seego assemble automatiquement un itinéraire jour par jour.',
-  },
-  {
-    question: 'Sur quelles plateformes sera-t-elle disponible ?',
-    answer: 'Seego arrive sur iOS et Android dès le lancement.',
-  },
-  {
-    question: 'Que faites-vous de mon e-mail ?',
-    answer:
-      'On l’utilise uniquement pour te prévenir du lancement et te tenir au courant des nouveautés. Pas de spam, et tu peux te désinscrire à tout moment.',
-  },
-];
-
 /** FAQ with frosted cards, made to scroll over the sky photo of the take-off section. */
 export function Faq() {
+  const { t } = useI18n();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
@@ -41,17 +15,17 @@ export function Faq() {
       <div className="mx-auto max-w-3xl px-5 py-20 sm:px-6 lg:py-24">
         <Reveal className="mx-auto w-fit rounded-3xl bg-background/70 px-8 py-6 text-center shadow-lg shadow-ink/10 backdrop-blur-md">
           <h2 className="text-3xl font-display font-normal tracking-tight text-ink sm:text-4xl">
-            Questions fréquentes
+            {t.faq.title}
           </h2>
-          <p className="mt-3 text-base text-ink-muted">Tout ce qu’il faut savoir avant le lancement.</p>
+          <p className="mt-3 text-base text-ink-muted">{t.faq.subtitle}</p>
         </Reveal>
 
         <div className="mt-10 space-y-3">
-          {FAQS.map((item, index) => {
+          {t.faq.items.map((item, index) => {
             const open = openIndex === index;
             return (
               <Reveal
-                key={item.question}
+                key={index}
                 delay={index * 70}
                 className={`overflow-hidden rounded-2xl border bg-background/80 shadow-lg shadow-ink/10 backdrop-blur-md ${
                   open ? 'border-cta/30' : 'border-background/60'
@@ -60,7 +34,9 @@ export function Faq() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!open) track('faq_opened', { question: item.question, index: index + 1 });
+                    // Reported in French whatever the language, so the dashboards keep one entry per question.
+                    const question = fr.faq.items[index]?.question ?? item.question;
+                    if (!open) track('faq_opened', { question, index: index + 1 });
                     setOpenIndex(open ? null : index);
                   }}
                   aria-expanded={open}
@@ -80,7 +56,9 @@ export function Faq() {
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <p className="px-5 pb-4 text-sm leading-relaxed text-ink-muted">{item.answer}</p>
+                    <p className="px-5 pb-4 text-sm leading-relaxed text-ink-muted">
+                      {item.answer}
+                    </p>
                   </div>
                 </div>
               </Reveal>
