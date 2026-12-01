@@ -73,9 +73,10 @@ export function TripMap({ days, height }: TripMapProps) {
             if (event.nativeEvent.action !== 'marker-press') map.clearSelection();
           }}
         >
-          {map.routes.map((route) => (
+          {map.routes.map((route, index) => (
             <Polyline
-              key={route.map((c) => `${c.latitude},${c.longitude}`).join(';')}
+              // Two days can walk the same places in the same order: the index keeps keys unique.
+              key={`${index}:${route.map((c) => `${c.latitude},${c.longitude}`).join(';')}`}
               coordinates={route}
               strokeColor={colors.brand}
               strokeWidth={2}

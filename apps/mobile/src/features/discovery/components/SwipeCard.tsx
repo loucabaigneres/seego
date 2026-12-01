@@ -240,6 +240,15 @@ export function SwipeCard({
   const photoStyle = useAnimatedStyle(() => ({
     bottom: expansion.get() * cardHeight.get() * (1 - EXPANDED_PHOTO_RATIO),
   }));
+  // Android reloads an expo-image each time its size changes, so a resized photo stays blank
+  // while the details move: it keeps the card's size, clipped and kept centred, instead.
+  const imageStyle = useAnimatedStyle(() => {
+    const height = cardHeight.get();
+    return {
+      height: height > 0 ? height : '100%',
+      transform: [{ translateY: (-expansion.get() * height * (1 - EXPANDED_PHOTO_RATIO)) / 2 }],
+    };
+  });
   const detailsStyle = useAnimatedStyle(() => {
     const height = cardHeight.get() * (1 - EXPANDED_PHOTO_RATIO);
     return { height, transform: [{ translateY: (1 - expansion.get()) * height }] };
@@ -277,15 +286,17 @@ export function SwipeCard({
                 <ImageIcon size={64} color={colors.ink.muted} />
               </View>
             )}
-            <Image
-              source={photo}
-              onError={() => setFailedPhoto(photo ?? null)}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              transition={150}
-              priority={isTop ? 'high' : 'normal'}
-              accessibilityIgnoresInvertColors
-            />
+            <Animated.View style={[styles.image, imageStyle]}>
+              <Image
+                source={photo}
+                onError={() => setFailedPhoto(photo ?? null)}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                transition={150}
+                priority={isTop ? 'high' : 'normal'}
+                accessibilityIgnoresInvertColors
+              />
+            </Animated.View>
             <PhotoScrim edge="top" className="h-28" />
 
             <Animated.View style={[StyleSheet.absoluteFill, overlayStyle]} pointerEvents="none">
@@ -299,7 +310,7 @@ export function SwipeCard({
                     </Text>
                   </View>
                 ) : null}
-                <Text variant="title" tone="inverse" numberOfLines={2}>
+                <Text variant="title" tone="inverse">
                   {place.locationName}
                 </Text>
                 {description ? (
@@ -387,7 +398,8 @@ export function SwipeCard({
 }
 
 const styles = StyleSheet.create({
-  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
+  image: { position: 'absolute', top: 0, left: 0, right: 0 },
   details: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // Under the photo progress bars.
   close: { position: 'absolute', top: 24, right: 12 },

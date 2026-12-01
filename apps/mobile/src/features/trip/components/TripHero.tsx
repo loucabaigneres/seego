@@ -131,7 +131,7 @@ export function TripHero({
             </Text>
           </View>
         )}
-        <Text variant="title" tone="inverse" role="heading" numberOfLines={2}>
+        <Text variant="title" tone="inverse" role="heading">
           {tripDisplayTitle(trip)}
         </Text>
         {facts.length > 0 && (
