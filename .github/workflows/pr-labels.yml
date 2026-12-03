@@ -1,7 +1,8 @@
 # Pose les labels des pull requests (voir "Pull request labels" dans le README) :
 # - statut, selon le cycle de vie de la PR et les reviews ;
 # - type, d'après le titre (Conventional Commits) ou, à défaut, le préfixe de la branche ;
-# - apps / packages touchés, migration BDD et variables d'env, d'après les fichiers modifiés.
+# - apps / packages touchés, migration BDD (destructive si elle contient DROP / TRUNCATE /
+#   DELETE FROM) et variables d'env, d'après les fichiers modifiés.
 # Les labels posés à la main restent possibles : le workflow ne retire que les labels de statut
 # quand il en pose un autre, et n'enlève jamais un label d'app, de type ou d'alerte ajouté à la main.
 # Lancé à la main (Actions > PR labels > Run workflow), il étiquette toutes les PR ouvertes
@@ -56,6 +57,19 @@ jobs:
               style: 'type : CI / outillage',
             };
             const TYPE_LABELS = [...new Set(Object.values(TYPES))];
+            const MIGRATION = /^packages\/database\/drizzle\/.*\.sql$/;
+            const DESTRUCTIVE = 'migration destructive';
+            // DROP TABLE / COLUMN / VIEW..., ALTER ... DROP, TRUNCATE, DELETE FROM: data can be lost.
+            const DESTRUCTIVE_SQL = /\b(DROP|TRUNCATE)\b|\bDELETE\s+FROM\b/i;
+
+            /** True when a line added by the patch can delete data. Without a patch (diff too big), assume it can. */
+            function destroysData(patch) {
+              if (patch === undefined) return true;
+              return patch
+                .split('\n')
+                .some((line) => line.startsWith('+') && !line.startsWith('+++') && DESTRUCTIVE_SQL.test(line));
+            }
+
             const PATHS = [
               [/^apps\/api\//, 'app : api'],
               [/^apps\/web\//, 'app : web'],
@@ -64,7 +78,7 @@ jobs:
               [/^apps\/landing-page\//, 'app : landing'],
               [/^packages\/database\//, 'pkg : database'],
               [/^packages\/ui\//, 'pkg : ui'],
-              [/^packages\/database\/drizzle\/.*\.sql$/, 'migration BDD'],
+              [MIGRATION, 'migration BDD'],
               [/^apps\/api\/src\/env\.ts$/, "variables d'env"],
               [/(^|\/)\.env\.example$/, "variables d'env"],
             ];
@@ -119,10 +133,11 @@ jobs:
                   per_page: 100,
                 });
                 const labels = new Set();
-                for (const { filename } of files) {
+                for (const { filename, patch } of files) {
                   for (const [pattern, label] of PATHS) {
                     if (pattern.test(filename)) labels.add(label);
                   }
+                  if (MIGRATION.test(filename) && destroysData(patch)) labels.add(DESTRUCTIVE);
                 }
                 await add([...labels]);
               }
