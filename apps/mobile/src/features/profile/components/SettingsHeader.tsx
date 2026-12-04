@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { IconButton, Text } from '@/ui';
 import { ArrowLeftIcon } from '@/ui/icons';
 
-export function SettingsHeader() {
+export function SettingsHeader({ title = 'Réglages' }: { title?: string }) {
   return (
     <View className="gap-4">
       <IconButton
@@ -14,7 +14,7 @@ export function SettingsHeader() {
         className="-ml-2.5"
       />
       <Text variant="title" role="heading" className="text-[42px] leading-[44px]">
-        Réglages
+        {title}
       </Text>
     </View>
   );
