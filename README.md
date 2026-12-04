@@ -241,6 +241,31 @@ Web, admin and mobile share the same rules, enforced by ESLint (`featureBoundari
 - **CD** (`.github/workflows/cd.yml`): `main` deploys to production and `develop` to staging. It builds and pushes the API Docker image, applies the Drizzle migrations, triggers the Render deploy, then deploys web and admin to Vercel.
 - The landing page is deployed with its own manual workflow (`deploy-landing-page.yml`).
 
+### 5. Pull request labels
+
+Labels show at a glance what each PR is waiting for. Most are set by `.github/workflows/pr-labels.yml`; any label can also be changed by hand.
+
+**Status** (one at a time, set automatically):
+
+| Label                           | Set when                                             | Next move |
+| ------------------------------- | ---------------------------------------------------- | --------- |
+| `statut : en cours`             | The PR is opened as a draft, or converted to draft   | Author    |
+| `statut : à review`             | The PR is opened ready, or marked "Ready for review" | Reviewer  |
+| `statut : changements demandés` | A review is submitted with "Request changes"         | Author    |
+| `statut : à re-review`          | New commits are pushed after "Request changes"       | Reviewer  |
+| `statut : prête à merger`       | A review is submitted with "Approve"                 | Merge     |
+
+Status labels are removed when the PR is closed or merged. To label PRs that were opened before the workflow existed (or to resync them all), run it by hand: **Actions > PR labels > Run workflow**, or `gh workflow run pr-labels.yml`. Each open PR then gets its status from its current state (draft, latest verdict of each reviewer, commits pushed after a "Request changes"), its type and its app labels.
+
+**Set by hand:** `bloquée` (waits for another PR, a decision or an access; stays alongside the status) and `urgent` (review first).
+
+**Set automatically from the PR, never removed by the workflow:**
+
+- Type, from the title (`feat(api): ...`) or else the branch prefix (`feat/123`): `type : feature`, `type : bug`, `type : refacto`, `type : docs`, `type : CI / outillage`.
+- Touched apps and packages: `app : api`, `app : web`, `app : mobile`, `app : admin`, `app : landing`, `pkg : database`, `pkg : ui`.
+- `migration BDD` when a Drizzle migration (`packages/database/drizzle/*.sql`) is added: review it carefully, the CD applies it on deploy.
+- `variables d'env` when `apps/api/src/env.ts` or an `.env.example` changes: add the variables on Render / Vercel before merging.
+
 ---
 
 ## 📝 Useful Commands

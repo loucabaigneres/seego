@@ -1,0 +1,225 @@
+# Pose les labels des pull requests (voir "Pull request labels" dans le README) :
+# - statut, selon le cycle de vie de la PR et les reviews ;
+# - type, d'après le titre (Conventional Commits) ou, à défaut, le préfixe de la branche ;
+# - apps / packages touchés, migration BDD et variables d'env, d'après les fichiers modifiés.
+# Les labels posés à la main restent possibles : le workflow ne retire que les labels de statut
+# quand il en pose un autre, et n'enlève jamais un label d'app, de type ou d'alerte ajouté à la main.
+# Lancé à la main (Actions > PR labels > Run workflow), il étiquette toutes les PR ouvertes
+# d'après leur état actuel : utile pour les PR créées avant ce workflow.
+name: PR labels
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, converted_to_draft, synchronize, edited, closed]
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-labels-${{ github.event.pull_request.number || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  labels:
+    name: Labels
+    runs-on: ubuntu-latest
+    # Les PR venant d'un fork n'ont pas le droit d'écrire les labels.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const STATUS = {
+              wip: 'statut : en cours',
+              review: 'statut : à review',
+              changes: 'statut : changements demandés',
+              rereview: 'statut : à re-review',
+              ready: 'statut : prête à merger',
+            };
+            const STATUS_LABELS = Object.values(STATUS);
+            const TYPES = {
+              feat: 'type : feature',
+              fix: 'type : bug',
+              hotfix: 'type : bug',
+              refactor: 'type : refacto',
+              perf: 'type : refacto',
+              docs: 'type : docs',
+              chore: 'type : CI / outillage',
+              ci: 'type : CI / outillage',
+              build: 'type : CI / outillage',
+              test: 'type : CI / outillage',
+              style: 'type : CI / outillage',
+            };
+            const TYPE_LABELS = [...new Set(Object.values(TYPES))];
+            const PATHS = [
+              [/^apps\/api\//, 'app : api'],
+              [/^apps\/web\//, 'app : web'],
+              [/^apps\/mobile\//, 'app : mobile'],
+              [/^apps\/admin\//, 'app : admin'],
+              [/^apps\/landing-page\//, 'app : landing'],
+              [/^packages\/database\//, 'pkg : database'],
+              [/^packages\/ui\//, 'pkg : ui'],
+              [/^packages\/database\/drizzle\/.*\.sql$/, 'migration BDD'],
+              [/^apps\/api\/src\/env\.ts$/, "variables d'env"],
+              [/(^|\/)\.env\.example$/, "variables d'env"],
+            ];
+
+            const { owner, repo } = context.repo;
+
+            /** Label helpers bound to one PR; `current` mirrors its labels as they change. */
+            function forPr(pr) {
+              const issue_number = pr.number;
+              const current = new Set(pr.labels.map((label) => label.name));
+
+              async function add(labels) {
+                const missing = labels.filter((label) => !current.has(label));
+                if (missing.length === 0) return;
+                await github.rest.issues.addLabels({ owner, repo, issue_number, labels: missing });
+                missing.forEach((label) => current.add(label));
+              }
+
+              async function remove(labels) {
+                for (const name of labels.filter((label) => current.has(label))) {
+                  try {
+                    await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
+                  } catch (error) {
+                    if (error.status !== 404) throw error;
+                  }
+                  current.delete(name);
+                }
+              }
+
+              /** One status at a time: the new one replaces the others. */
+              async function setStatus(label) {
+                await remove(STATUS_LABELS.filter((other) => other !== label));
+                await add([label]);
+              }
+
+              /** `feat(api): ...` in the title, else `feat/123` as the branch name. */
+              async function labelType() {
+                const fromTitle = pr.title.match(/^\s*([a-z]+)(\([^)]*\))?!?:/i);
+                const fromBranch = pr.head.ref.match(/^([a-z]+)\//i);
+                const type = TYPES[(fromTitle?.[1] ?? fromBranch?.[1] ?? '').toLowerCase()];
+                if (!type) return;
+                await remove(TYPE_LABELS.filter((other) => other !== type));
+                await add([type]);
+              }
+
+              /** Adds the labels of the touched apps and packages; never removes one. */
+              async function labelPaths() {
+                const files = await github.paginate(github.rest.pulls.listFiles, {
+                  owner,
+                  repo,
+                  pull_number: issue_number,
+                  per_page: 100,
+                });
+                const labels = new Set();
+                for (const { filename } of files) {
+                  for (const [pattern, label] of PATHS) {
+                    if (pattern.test(filename)) labels.add(label);
+                  }
+                }
+                await add([...labels]);
+              }
+
+              return { current, add, remove, setStatus, labelType, labelPaths };
+            }
+
+            /**
+             * Status of a PR from its current state, for PRs opened before this workflow: each
+             * reviewer's latest verdict counts, and commits pushed after a "request changes" mean
+             * the PR waits for a new review.
+             */
+            async function statusFromState(pr) {
+              if (pr.draft) return STATUS.wip;
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner,
+                repo,
+                pull_number: pr.number,
+                per_page: 100,
+              });
+              const latest = new Map();
+              for (const review of reviews) {
+                if (!['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) continue;
+                latest.set(review.user.login, review);
+              }
+              const verdicts = [...latest.values()].filter((review) => review.state !== 'DISMISSED');
+              const changes = verdicts.filter((review) => review.state === 'CHANGES_REQUESTED');
+              if (changes.length > 0) {
+                const lastRequest = Math.max(...changes.map((r) => Date.parse(r.submitted_at)));
+                const commits = await github.paginate(github.rest.pulls.listCommits, {
+                  owner,
+                  repo,
+                  pull_number: pr.number,
+                  per_page: 100,
+                });
+                const lastCommit = Math.max(
+                  0,
+                  ...commits.map((c) => Date.parse(c.commit.committer?.date ?? 0)),
+                );
+                return lastCommit > lastRequest ? STATUS.rereview : STATUS.changes;
+              }
+              if (verdicts.some((review) => review.state === 'APPROVED')) return STATUS.ready;
+              return STATUS.review;
+            }
+
+            const event = context.eventName;
+            const action = context.payload.action;
+
+            if (event === 'workflow_dispatch') {
+              const prs = await github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: 'open',
+                per_page: 100,
+              });
+              for (const pr of prs) {
+                const labels = forPr(pr);
+                const status = await statusFromState(pr);
+                await labels.setStatus(status);
+                await labels.labelType();
+                await labels.labelPaths();
+                core.info(`#${pr.number} ${pr.title}: ${[...labels.current].join(', ')}`);
+              }
+            } else {
+              const pr = context.payload.pull_request;
+              const labels = forPr(pr);
+
+              if (event === 'pull_request') {
+                switch (action) {
+                  case 'opened':
+                  case 'reopened':
+                    await labels.setStatus(pr.draft ? STATUS.wip : STATUS.review);
+                    await labels.labelType();
+                    await labels.labelPaths();
+                    break;
+                  case 'ready_for_review':
+                    await labels.setStatus(STATUS.review);
+                    break;
+                  case 'converted_to_draft':
+                    await labels.setStatus(STATUS.wip);
+                    break;
+                  case 'synchronize':
+                    // New commits after a "request changes": back to the reviewer.
+                    if (labels.current.has(STATUS.changes)) await labels.setStatus(STATUS.rereview);
+                    await labels.labelPaths();
+                    break;
+                  case 'edited':
+                    if (context.payload.changes?.title) await labels.labelType();
+                    break;
+                  case 'closed':
+                    // Merged or abandoned: nothing left to wait for.
+                    await labels.remove([...STATUS_LABELS, 'bloquée', 'urgent']);
+                    break;
+                }
+              } else if (event === 'pull_request_review' && pr.state === 'open') {
+                const state = context.payload.review.state.toLowerCase();
+                if (state === 'changes_requested') await labels.setStatus(STATUS.changes);
+                else if (state === 'approved' && !pr.draft) await labels.setStatus(STATUS.ready);
+              }
+            }
