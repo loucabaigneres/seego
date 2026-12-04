@@ -231,7 +231,8 @@ Web, admin and mobile share the same rules, enforced by ESLint (`featureBoundari
 ### 4. CI / CD
 
 - **CI** (`.github/workflows/ci.yml`) runs on every branch except `main`: `format lint build typecheck test` through Turbo.
-- **CD** (`.github/workflows/cd.yml`): `main` deploys to production and `develop` to staging. It builds and pushes the API Docker image, applies the Drizzle migrations, triggers the Render deploy, then deploys web and admin to Vercel.
+- **CD** (`.github/workflows/cd.yml`): `main` deploys to production and `develop` to staging. It builds and pushes the API Docker image, backs up the database (production only), applies the Drizzle migrations, triggers the Render deploy, then deploys web and admin to Vercel. If the backup fails, nothing is migrated or deployed.
+- **Database backups** (`.github/workflows/db-backup.yml`): encrypted `pg_dump` of production every day and before each production migration (staging is not backed up), kept 30 days in Supabase Storage. Setup and restore procedure: "Backups and restore" in `packages/database/README.md`.
 - The landing page is deployed with its own manual workflow (`deploy-landing-page.yml`).
 
 ### 5. Pull request labels
@@ -257,6 +258,7 @@ Status labels are removed when the PR is closed or merged. To label PRs that wer
 - Type, from the title (`feat(api): ...`) or else the branch prefix (`feat/123`): `type : feature`, `type : bug`, `type : refacto`, `type : docs`, `type : CI / outillage`.
 - Touched apps and packages: `app : api`, `app : web`, `app : mobile`, `app : admin`, `app : landing`, `pkg : database`, `pkg : ui`.
 - `migration BDD` when a Drizzle migration (`packages/database/drizzle/*.sql`) is added: review it carefully, the CD applies it on deploy.
+- `migration destructive` when a line added to a migration contains `DROP`, `TRUNCATE` or `DELETE FROM`: data can be lost, so a second person reviews it, and the merger checks that the `Backup Database` job of the CD is green before the migration runs.
 - `variables d'env` when `apps/api/src/env.ts` or an `.env.example` changes: add the variables on Render / Vercel before merging.
 
 ---
