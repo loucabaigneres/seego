@@ -1,6 +1,7 @@
 /**
  * Publisher details shown on the legal pages (mentions légales / politique de confidentialité).
  * Values wrapped in [brackets] still have to be filled in before going live.
+ * `lastUpdated` is an ISO date, formatted in the visitor's language by LegalLayout.
  * Keep in sync with apps/web/src/features/legal/lib/legal.ts (same publisher).
  */
 export const LEGAL = {
@@ -13,7 +14,7 @@ export const LEGAL = {
   registration: '[RCS / SIREN, ou « Non immatriculé »]',
   publicationDirector: '[Nom du directeur de la publication]',
   contactEmail: 'contact@seego.fr',
-  lastUpdated: '20 novembre 2026',
+  lastUpdated: '2026-12-01',
 } as const;
 
 export const ROUTES = {
