@@ -37,10 +37,14 @@ export default function RootLayout() {
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="discovery" options={{ gestureEnabled: false }} />
             <Stack.Screen name="trip/configure" />
-            <Stack.Screen name="trip/[tripId]" />
+            <Stack.Screen name="trip/[tripId]/index" />
+            <Stack.Screen name="trip/[tripId]/participants" />
+            <Stack.Screen name="group/create" />
             <Stack.Screen name="settings" />
             <Stack.Screen name="delete-account" />
             <Stack.Screen name="inspiration/import" />
+            <Stack.Screen name="trip/[tripId]/welcome" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="join/index" />
             <Stack.Screen name="join/[inviteCode]" />
             <Stack.Screen name="auth/sign-in" options={{ presentation: 'modal' }} />
             <Stack.Screen name="auth/sign-up" options={{ presentation: 'modal' }} />

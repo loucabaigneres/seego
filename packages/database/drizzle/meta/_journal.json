@@ -68,8 +68,15 @@
     {
       "idx": 9,
       "version": "7",
+      "when": 1795858879300,
+      "tag": "0009_pending_destination_null",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
       "when": 1796064192704,
-      "tag": "0009_legacy_archive_erasure",
+      "tag": "0010_legacy_archive_erasure",
       "breakpoints": true
     }
   ]

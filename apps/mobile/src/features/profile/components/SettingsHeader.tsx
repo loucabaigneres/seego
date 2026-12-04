@@ -4,16 +4,16 @@ import { View } from 'react-native';
 import { IconButton, Text } from '@/ui';
 import { ArrowLeftIcon } from '@/ui/icons';
 
-export function SettingsHeader({ title = 'Paramètres' }: { title?: string }) {
+export function SettingsHeader({ title = 'Réglages' }: { title?: string }) {
   return (
-    <View className="flex-row items-center gap-2">
+    <View className="gap-4">
       <IconButton
         label="Retour"
         icon={ArrowLeftIcon}
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
-        className="-ml-2"
+        className="-ml-2.5"
       />
-      <Text variant="section" role="heading">
+      <Text variant="title" role="heading" className="text-[42px] leading-[44px]">
         {title}
       </Text>
     </View>

@@ -194,7 +194,7 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
     await tx.delete(paymentTransaction).where(eq(paymentTransaction.userId, userId));
     await deleteOwnedPlaces(tx, userId);
     // Imports archived before the catalogue migration: the archive is read-only, except for
-    // this erasure, which migration 0009 allows for this transaction only.
+    // this erasure, which migration 0010 allows for this transaction only.
     await tx.execute(sql`SET LOCAL seego.legacy_erasure = 'on'`);
     await tx.delete(legacyDiscoveryContent).where(eq(legacyDiscoveryContent.ownerUserId, userId));
     await deleteVerifications(tx, userId, account.email);
