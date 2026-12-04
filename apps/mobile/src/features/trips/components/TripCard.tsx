@@ -6,7 +6,7 @@ import { formatDate } from '@/domain/date';
 import { groupRowCaption, isDestinationPending } from '@/domain/group';
 import { tripDisplayTitle, tripMonogram, tripStatusMeta } from '@/domain/trip-summary';
 import { colors } from '@seego/ui';
-import { AvatarStack, Badge, cn, IconButton, Tag, Text } from '@/ui';
+import { AvatarStack, Badge, cn, IconButton, PhotoScrim, Tag, Text } from '@/ui';
 import { CompassIcon, SuitcaseRollingIcon, TrashIcon } from '@/ui/icons';
 
 import type { TripListItem } from '../lib/merge-trips';
@@ -62,16 +62,23 @@ export function TripFeatureCard(props: TripCardProps) {
   const title = tripDisplayTitle(trip);
 
   return (
-    <View className="h-[180px] overflow-hidden rounded-card bg-brand">
+    // min-h: a long title grows the card instead of being cut.
+    <View className="min-h-[180px] overflow-hidden rounded-card bg-brand">
+      {trip.coverImage && (
+        <>
+          <Image source={trip.coverImage} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <PhotoScrim edge="bottom" className="h-[70%]" />
+        </>
+      )}
       <Pressable
         role="link"
         aria-label={`${title}, ${status.label}`}
         onPress={() => openTrip(trip.id)}
-        className="flex-1 justify-between p-4 active:opacity-80"
+        className="min-h-[180px] flex-1 justify-between gap-4 p-4 active:opacity-80"
       >
         <Badge label={status.label} tone={status.tone === 'success' ? 'success' : 'accent'} />
         <View className="gap-1">
-          <Text variant="title" tone="inverse" numberOfLines={2} className="text-[34px] leading-9">
+          <Text variant="title" tone="inverse" className="text-[34px] leading-9">
             {title}
           </Text>
           <Text variant="caption" tone="accent" numberOfLines={1}>
