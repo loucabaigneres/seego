@@ -29,6 +29,13 @@
         }
       ],
       [
+        "@sentry/react-native",
+        {
+          "organization": "seegofrance",
+          "project": "mobile"
+        }
+      ],
+      [
         "expo-font",
         {
           "fonts": [

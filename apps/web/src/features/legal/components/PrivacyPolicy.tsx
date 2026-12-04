@@ -71,6 +71,14 @@ export function PrivacyPolicy() {
           enregistrement de navigation. Nous utilisons aussi Vercel Web Analytics, qui fournit des
           statistiques de fréquentation agrégées sans déposer de cookie.
         </p>
+        <p>
+          <strong>Erreurs techniques.</strong> Quand une erreur survient dans l’application,
+          nous enregistrons un rapport technique : description de l’erreur, page ou écran concerné
+          (sans les paramètres de l’adresse), navigateur ou appareil, système d’exploitation et
+          version de l’application. Si tu es connecté, il est rattaché à l’identifiant technique
+          de ton compte, jamais à ton nom ni à ton adresse e-mail. Ton adresse IP n’est pas
+          conservée.
+        </p>
       </LegalSection>
 
       <LegalSection title="3. Finalités et bases légales">
@@ -94,6 +102,10 @@ export function PrivacyPolicy() {
               <strong>Compter les visites de façon anonyme et sans cookie</strong> (avant ou sans
               ton consentement) : intérêt légitime à connaître la fréquentation de Seego et les
               canaux qui le font connaître.
+            </>,
+            <>
+              <strong>Détecter et corriger les erreurs techniques</strong> avec Sentry : intérêt
+              légitime à assurer le bon fonctionnement de Seego.
             </>,
           ]}
         />
@@ -130,6 +142,10 @@ export function PrivacyPolicy() {
               l’Union européenne : mesure détaillée si tu y as consenti, sinon comptage anonyme
               des visites sans cookie.
             </>,
+            <>
+              <strong>Functional Software, Inc. (Sentry)</strong> (États-Unis) : suivi des
+              erreurs techniques, avec un hébergement des données dans l’Union européenne.
+            </>,
           ]}
         />
         <p>
@@ -153,6 +169,7 @@ export function PrivacyPolicy() {
             'Session de connexion : elle expire après 7 jours sans utilisation.',
             'Codes de confirmation envoyés par e-mail : 10 minutes.',
             'Données de mesure d’audience PostHog : 13 mois maximum.',
+            'Rapports d’erreurs techniques (Sentry) : 90 jours maximum.',
             'Ton choix concernant les cookies : 6 mois, après quoi nous te le redemanderons.',
           ]}
         />

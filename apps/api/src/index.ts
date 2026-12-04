@@ -1,6 +1,7 @@
 import { env } from './env.js';
 
 import cors from '@fastify/cors';
+import * as Sentry from '@sentry/node';
 import { fastifyTRPCPlugin, FastifyTRPCPluginOptions } from '@trpc/server/adapters/fastify';
 import { fromNodeHeaders } from 'better-auth/node';
 import { sql } from 'drizzle-orm';
@@ -9,6 +10,7 @@ import { auth, isApiOverHttps } from './lib/auth.js';
 import { db } from './lib/db.js';
 import { registerImageProxy } from './routes/image-proxy.js';
 import { registerResendWebhook } from './routes/resend-webhook.js';
+import { registerSentryTunnel } from './routes/sentry-tunnel.js';
 import { registerTallyWebhook } from './routes/tally-webhook.js';
 import { registerUnsubscribe } from './routes/unsubscribe.js';
 import { createContext } from './trpc/context.js';
@@ -104,6 +106,9 @@ registerUnsubscribe(server);
 // Resend events (opt-outs made through Resend's own unsubscribe link).
 registerResendWebhook(server);
 
+// Error reports of the web and admin apps, relayed to Sentry (see the route for why).
+registerSentryTunnel(server);
+
 // Tally survey submissions (e-mail left at the end of the survey → waitlist lead).
 registerTallyWebhook(server);
 
@@ -113,8 +118,20 @@ await server.register(fastifyTRPCPlugin, {
   trpcOptions: {
     router: appRouter,
     createContext,
-    onError({ path, error }) {
+    onError({ path, type, error, ctx }) {
       console.error(`Error in tRPC handler on path '${path}':`, error);
+
+      // Expected errors (NOT_FOUND, UNAUTHORIZED, TOO_MANY_REQUESTS…) are thrown on purpose:
+      // only unexpected crashes, which tRPC always maps to INTERNAL_SERVER_ERROR, go to Sentry.
+      if (error.code !== 'INTERNAL_SERVER_ERROR') return;
+
+      Sentry.withScope((scope) => {
+        scope.setTag('trpc.path', path ?? 'unknown');
+        scope.setTag('trpc.type', type);
+        // Id only: never e-mail or name (see dataCollection in instrument.ts).
+        if (ctx?.user) scope.setUser({ id: ctx.user.id });
+        Sentry.captureException(error.cause ?? error);
+      });
     },
   } satisfies FastifyTRPCPluginOptions<AppRouter>['trpcOptions'],
 });

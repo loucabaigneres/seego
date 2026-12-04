@@ -9,15 +9,19 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ClipboardLinkBanner } from '@/features/inspirations/components/ClipboardLinkBanner';
 import { ShareIntentRedirect } from '@/features/inspirations/components/ShareIntentRedirect';
+import { useErrorTrackingUser } from '@/hooks/useErrorTrackingUser';
+import { initErrorTracking } from '@/lib/error-tracking';
 import { setupReactQueryForNative } from '@/lib/react-query-native';
 import { queryClient } from '@/lib/trpc';
 import { colors } from '@seego/ui';
 
 // shortcut: NativeWind 4's css-interop touches ImageBackground on load (RN 0.88 deprecation); we never use it. Remove when NativeWind ships a fix.
 LogBox.ignoreLogs(['ImageBackground is deprecated']);
+initErrorTracking();
 setupReactQueryForNative();
 
 export default function RootLayout() {
+  useErrorTrackingUser();
   // Fonts are embedded in the native build by the `expo-font` config plugin (app.json), so they are
   // available from the first frame: nothing to load or wait for here.
   return (
