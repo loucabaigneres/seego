@@ -48,6 +48,14 @@
       "expo-status-bar",
       "expo-web-browser",
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }"
+          }
+        }
+      ],
+      [
         "@react-native-community/datetimepicker",
         {
           "android": {
