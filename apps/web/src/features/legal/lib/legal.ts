@@ -12,5 +12,5 @@ export const LEGAL = {
   registration: '[RCS / SIREN, ou « Non immatriculé »]',
   publicationDirector: '[Nom du directeur de la publication]',
   contactEmail: 'contact@seego.fr',
-  lastUpdated: '20 novembre 2026',
+  lastUpdated: '4 décembre 2026',
 } as const;
