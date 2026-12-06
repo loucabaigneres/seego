@@ -105,6 +105,8 @@ export const auth = betterAuth({
     : {}),
   trustedOrigins: [
     'https://app.seego.fr',
+    // Web staging: stable alias set by the CD on each develop deploy.
+    'https://app-staging.seego.fr',
     'https://seego-app.vercel.app',
     'https://seego-*-arthurgramonts-projects.vercel.app',
     // Back-office (apps/admin): production and the stable staging alias set by the CD.

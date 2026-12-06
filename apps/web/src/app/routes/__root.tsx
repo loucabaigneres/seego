@@ -4,6 +4,7 @@ import { Navbar } from '@/components/layout/Navbar';
 import { GroupTripPopover } from '@/features/group-trip/components/GroupTripPopover';
 import { useAnalyticsIdentity } from '@/hooks/useAnalyticsIdentity';
 import { useClaimGuestTrips } from '@/hooks/useClaimGuestTrips';
+import { useErrorTrackingUser } from '@/hooks/useErrorTrackingUser';
 import { DEFAULT_DESCRIPTION, seo } from '@/lib/seo';
 import { createRootRoute, HeadContent, Outlet, useLocation } from '@tanstack/react-router';
 
@@ -22,6 +23,7 @@ export const Route = createRootRoute({
 function RootLayout() {
   useClaimGuestTrips();
   useAnalyticsIdentity();
+  useErrorTrackingUser();
   // The swipe deck fills the viewport exactly, a footer would only add a useless scroll.
   const showFooter = useLocation().pathname !== '/discovery';
 

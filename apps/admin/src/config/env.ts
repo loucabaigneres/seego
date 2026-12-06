@@ -7,6 +7,11 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+
+  // Sentry is optional: without a DSN (local dev, previews) errors are not reported.
+  VITE_SENTRY_DSN: z.url().optional(),
+  // production / staging: Vercel builds both in production mode, so MODE can't tell them apart.
+  VITE_SENTRY_ENVIRONMENT: z.string().default('development'),
 });
 
 const parsedEnv = envSchema.safeParse(import.meta.env);

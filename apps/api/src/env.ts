@@ -57,6 +57,11 @@ const envSchema = z.object({
   // Signing secret of the Tally webhook pointing at POST /webhooks/tally (survey e-mails →
   // waitlist leads). When absent, the route answers 503.
   TALLY_SIGNING_SECRET: z.string().min(16).optional(),
+
+  // Sentry error tracking. Optional: without a DSN the SDK is a no-op (local dev, tests).
+  SENTRY_DSN: z.url().optional(),
+  // production / staging: the same Docker image runs both, so NODE_ENV can't tell them apart.
+  SENTRY_ENVIRONMENT: z.string().default('development'),
 });
 
 // Parse and validate environment variables
