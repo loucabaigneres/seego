@@ -2,6 +2,7 @@ import { trip, userOnboarding } from '@seego/database';
 import { TRPCError } from '@trpc/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { parseGuestId, requireCallerIdentity } from '../../lib/tripAccess.js';
 import { createTRPCRouter, publicProcedure } from '../init.js';
 import { submitOnboardingSchema } from '../schemas/onboarding.js';
 
@@ -15,7 +16,10 @@ export const onboardingRouter = createTRPCRouter({
         .optional(),
     )
     .mutation(async ({ ctx, input }) => {
-      const targetUserId = ctx.user?.id ?? input?.guestId ?? 'guest';
+      const targetUserId = requireCallerIdentity({
+        user: ctx.user,
+        guestId: parseGuestId(input?.guestId) ?? ctx.guestId,
+      });
 
       const [newTrip] = await ctx.db
         .insert(trip)
@@ -31,7 +35,10 @@ export const onboardingRouter = createTRPCRouter({
     }),
 
   submit: publicProcedure.input(submitOnboardingSchema).mutation(async ({ ctx, input }) => {
-    const targetUserId = ctx.user?.id ?? input.guestId ?? 'guest';
+    const targetUserId = requireCallerIdentity({
+      user: ctx.user,
+      guestId: parseGuestId(input.guestId) ?? ctx.guestId,
+    });
 
     let tripId: string;
     if (input.tripId) {

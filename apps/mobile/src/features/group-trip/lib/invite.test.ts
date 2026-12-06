@@ -47,24 +47,24 @@ describe('parseInviteCode', () => {
 });
 
 describe('groupCardState', () => {
-  const solo = { isGroup: false, userId: 'me' };
-  const group = { isGroup: true, userId: 'host' };
+  const solo = { isGroup: false, isOwner: true };
+  const group = { isGroup: true, isOwner: false };
 
   it('offers the owner to invite friends', () => {
-    expect(groupCardState(solo, 'me')).toBe('invite');
+    expect(groupCardState(solo, true)).toBe('invite');
   });
 
   it('hides the offer on someone else’s trip', () => {
-    expect(groupCardState(solo, 'other')).toBe('hidden');
+    expect(groupCardState({ ...solo, isOwner: false }, true)).toBe('hidden');
   });
 
   it('asks a guest to sign in', () => {
-    expect(groupCardState(solo, null)).toBe('sign-in');
-    expect(groupCardState(group, null)).toBe('sign-in');
+    expect(groupCardState(solo, false)).toBe('sign-in');
+    expect(groupCardState(group, false)).toBe('sign-in');
   });
 
   it('shows the group to any signed-in viewer', () => {
-    expect(groupCardState(group, 'member')).toBe('active');
+    expect(groupCardState(group, true)).toBe('active');
   });
 });
 

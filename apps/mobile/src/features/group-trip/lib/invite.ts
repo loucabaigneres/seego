@@ -26,12 +26,12 @@ export type GroupCardState = 'hidden' | 'sign-in' | 'invite' | 'active';
  * make it one, which only the owner may accept (and a guest must sign in for).
  */
 export function groupCardState(
-  trip: { isGroup: boolean; userId: string },
-  userId: string | null | undefined,
+  trip: { isGroup: boolean; isOwner: boolean },
+  isSignedIn: boolean,
 ): GroupCardState {
-  if (trip.isGroup) return userId ? 'active' : 'sign-in';
-  if (!userId) return 'sign-in';
-  return trip.userId === userId ? 'invite' : 'hidden';
+  if (trip.isGroup) return isSignedIn ? 'active' : 'sign-in';
+  if (!isSignedIn) return 'sign-in';
+  return trip.isOwner ? 'invite' : 'hidden';
 }
 
 /** Welcome screen: "Léa, Tom et Inès t’attendent." — the other members, three named at most. */

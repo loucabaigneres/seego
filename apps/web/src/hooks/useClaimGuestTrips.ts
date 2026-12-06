@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { authClient } from '../lib/auth-client';
 import { trpc } from '../lib/trpc.js';
-import { GUEST_ID_KEY } from './useGuestId';
+import { GUEST_ID_KEY } from '@/lib/guest-id';
 
 /** Once logged in, moves the trips created as a guest on this device to the account. */
 export function useClaimGuestTrips() {

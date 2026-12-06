@@ -30,8 +30,8 @@ export function useGroupTrip(tripId: string, trip: Trip | null) {
   const [destinationDraft, setDestinationDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const state = trip ? groupCardState(trip, user?.id) : 'hidden';
-  const isHost = !!user && trip?.userId === user.id;
+  const state = trip ? groupCardState(trip, !!user) : 'hidden';
+  const isHost = !!user && !!trip?.isOwner;
   const code = trip?.inviteCode ?? null;
   const membersKey = trpc.group.getGroupMembers.queryKey({ tripId });
 

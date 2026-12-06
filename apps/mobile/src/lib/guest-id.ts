@@ -3,6 +3,9 @@ import { randomUUID } from 'expo-crypto';
 
 import { STORAGE_KEYS, storage } from './storage';
 
+/** Header the API reads to know which guest trips this device owns (see `apps/api/src/lib/tripAccess.ts`). */
+export const GUEST_ID_HEADER = 'x-seego-guest-id';
+
 /** Anonymous identity used by the API until the user signs in. */
 export async function getOrCreateGuestId(): Promise<string> {
   const stored = await storage.get(STORAGE_KEYS.guestId);

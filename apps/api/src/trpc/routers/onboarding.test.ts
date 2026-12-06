@@ -22,6 +22,7 @@ const { appRouter } = await import('../router.js');
 
 const TRIP_ID = '00000000-0000-4000-8000-000000000001';
 const ME = 'user-me';
+const GUEST = 'guest_00000000-0000-4000-8000-000000000002';
 const ANSWERS: SubmitOnboardingInput = {
   landscapes: ['city'],
   vibes: ['food'],
@@ -74,7 +75,7 @@ describe('onboarding.submit with a tripId', () => {
   it('refuses a guest', async () => {
     const { db } = dbWithTrip(ME);
     await expect(
-      callerAs(db, null).onboarding.submit({ ...ANSWERS, tripId: TRIP_ID, guestId: ME }),
+      callerAs(db, null).onboarding.submit({ ...ANSWERS, tripId: TRIP_ID, guestId: GUEST }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 

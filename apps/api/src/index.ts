@@ -60,7 +60,7 @@ await server.register(cors, {
     return callback(null, false);
   },
   credentials: true, // Allow cookies to be sent in cross-origin requests
-  allowedHeaders: ['Content-Type', 'Authorization', 'trpc-accept'], // Allow these headers in requests
+  allowedHeaders: ['Content-Type', 'Authorization', 'trpc-accept', 'x-seego-guest-id'], // Allow these headers in requests
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], // Allow these HTTP methods
 });
 
