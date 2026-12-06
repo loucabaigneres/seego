@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "tsx watch --import ./src/instrument.ts src/index.ts",
     "build": "tsc",
-    "start": "node --import ./src/instrument.js dist/index.js",
+    "start": "node --import ./dist/instrument.js dist/index.js",
     "test": "vitest run"
   },
   "keywords": [],
