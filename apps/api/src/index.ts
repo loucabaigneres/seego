@@ -1,6 +1,7 @@
 import { env } from './env.js';
 
 import cors from '@fastify/cors';
+import * as Sentry from '@sentry/node';
 import { fastifyTRPCPlugin, FastifyTRPCPluginOptions } from '@trpc/server/adapters/fastify';
 import { fromNodeHeaders } from 'better-auth/node';
 import { sql } from 'drizzle-orm';
@@ -10,6 +11,7 @@ import { db } from './lib/db.js';
 import { registerImageProxy } from './routes/image-proxy.js';
 import { registerRateLimit } from './routes/rate-limit.js';
 import { registerResendWebhook } from './routes/resend-webhook.js';
+import { registerSentryTunnel } from './routes/sentry-tunnel.js';
 import { registerTallyWebhook } from './routes/tally-webhook.js';
 import { registerUnsubscribe } from './routes/unsubscribe.js';
 import { createContext } from './trpc/context.js';
@@ -40,7 +42,11 @@ await server.register(cors, {
       return callback(null, true);
     }
 
-    if (origin === 'https://app.seego.fr' || origin === 'https://seego-app.vercel.app') {
+    if (
+      origin === 'https://app.seego.fr' ||
+      origin === 'https://app-staging.seego.fr' ||
+      origin === 'https://seego-app.vercel.app'
+    ) {
       return callback(null, true);
     }
 
@@ -60,7 +66,7 @@ await server.register(cors, {
     return callback(null, false);
   },
   credentials: true, // Allow cookies to be sent in cross-origin requests
-  allowedHeaders: ['Content-Type', 'Authorization', 'trpc-accept'], // Allow these headers in requests
+  allowedHeaders: ['Content-Type', 'Authorization', 'trpc-accept', 'x-seego-guest-id'], // Allow these headers in requests
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], // Allow these HTTP methods
 });
 
@@ -88,7 +94,13 @@ server.route({
       const req = new Request(url.toString(), {
         method: request.method,
         headers,
-        ...(request.body ? { body: JSON.stringify(request.body) } : {}),
+        // Form posts (Apple's `form_post` callback) arrive as the raw string (parser registered in
+        // routes/unsubscribe.ts): forward them as is, JSON-encoding them would break Better Auth.
+        ...(request.body
+          ? {
+              body: typeof request.body === 'string' ? request.body : JSON.stringify(request.body),
+            }
+          : {}),
       });
 
       const response = await auth.handler(req);
@@ -112,6 +124,9 @@ registerUnsubscribe(server);
 // Resend events (opt-outs made through Resend's own unsubscribe link).
 registerResendWebhook(server);
 
+// Error reports of the web and admin apps, relayed to Sentry (see the route for why).
+registerSentryTunnel(server);
+
 // Tally survey submissions (e-mail left at the end of the survey → waitlist lead).
 registerTallyWebhook(server);
 
@@ -121,8 +136,20 @@ await server.register(fastifyTRPCPlugin, {
   trpcOptions: {
     router: appRouter,
     createContext,
-    onError({ path, error }) {
+    onError({ path, type, error, ctx }) {
       console.error(`Error in tRPC handler on path '${path}':`, error);
+
+      // Expected errors (NOT_FOUND, UNAUTHORIZED, TOO_MANY_REQUESTS…) are thrown on purpose:
+      // only unexpected crashes, which tRPC always maps to INTERNAL_SERVER_ERROR, go to Sentry.
+      if (error.code !== 'INTERNAL_SERVER_ERROR') return;
+
+      Sentry.withScope((scope) => {
+        scope.setTag('trpc.path', path ?? 'unknown');
+        scope.setTag('trpc.type', type);
+        // Id only: never e-mail or name (see dataCollection in instrument.ts).
+        if (ctx?.user) scope.setUser({ id: ctx.user.id });
+        Sentry.captureException(error.cause ?? error);
+      });
     },
   } satisfies FastifyTRPCPluginOptions<AppRouter>['trpcOptions'],
 });

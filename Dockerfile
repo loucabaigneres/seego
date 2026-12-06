@@ -31,4 +31,4 @@ USER nodejs
 
 EXPOSE 3000
 
-CMD ["node", "apps/api/dist/index.js"]
+CMD ["node", "--import", "./apps/api/src/instrument.js", "apps/api/dist/index.js"]

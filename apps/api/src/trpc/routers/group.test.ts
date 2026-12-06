@@ -19,7 +19,7 @@ vi.mock('../../env.js', () => ({
 }));
 
 const { appRouter } = await import('../router.js');
-const { generateInvitePayload, INVITE_CODE_LENGTH } = await import('./group.js');
+const { generateInvitePayload, INVITE_CODE_LENGTH, summarizeMembers } = await import('./group.js');
 
 const TRIP_ID = '00000000-0000-4000-8000-000000000001';
 const ME = 'user-me';
@@ -56,6 +56,34 @@ describe('generateInvitePayload', () => {
       expect(inviteCode).toMatch(new RegExp(`^[A-HJ-NP-Z2-9]{${INVITE_CODE_LENGTH}}$`));
       expect(inviteCodeExpiresAt.getTime() - Date.now()).toBeGreaterThan(23.9 * 3600 * 1000);
     }
+  });
+});
+
+describe('summarizeMembers', () => {
+  it('counts members and keeps the owner first, then the earliest 3 by join date', () => {
+    const at = (d: number) => new Date(2026, 10, d);
+    const rows = [
+      { tripId: 'a', id: 'u3', name: 'Inès', role: 'member' as const, joinedAt: at(3) },
+      { tripId: 'a', id: 'u4', name: 'Hugo', role: 'member' as const, joinedAt: at(4) },
+      { tripId: 'a', id: 'u2', name: 'Tom', role: 'member' as const, joinedAt: at(2) },
+      { tripId: 'a', id: 'u1', name: 'Léa', role: 'owner' as const, joinedAt: at(5) },
+      { tripId: 'b', id: 'u2', name: 'Tom', role: 'owner' as const, joinedAt: at(1) },
+    ];
+    const byTrip = summarizeMembers(rows);
+    expect(byTrip.get('a')).toEqual({
+      memberCount: 4,
+      ownerName: 'Léa',
+      members: [
+        { id: 'u1', name: 'Léa' },
+        { id: 'u2', name: 'Tom' },
+        { id: 'u3', name: 'Inès' },
+      ],
+    });
+    expect(byTrip.get('b')).toEqual({
+      memberCount: 1,
+      ownerName: 'Tom',
+      members: [{ id: 'u2', name: 'Tom' }],
+    });
   });
 });
 
@@ -111,20 +139,29 @@ describe('leaveGroupTrip', () => {
 });
 
 describe('saveTripToAccount', () => {
-  it("only takes the caller's own trips or guest trips, never another user's", async () => {
+  const GUEST = 'guest_11111111-2222-4333-8444-555555555555';
+
+  /** The SQL of the update `saveTripToAccount` runs for this caller (it finds no trip). */
+  async function saveTripSql(guestId: string | null) {
     const where = vi.fn().mockReturnValue({ returning: async () => [] });
-    const caller = callerWith({ update: () => ({ set: () => ({ where }) }) });
+    const db = { update: () => ({ set: () => ({ where }) }) };
+    const caller = appRouter.createCaller({ db, user: { id: ME }, session: {}, guestId } as never);
 
     await expect(caller.user.saveTripToAccount({ tripId: TRIP_ID })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
+    return sqlOnly.update(trip).set({ status: 'finalized' }).where(where.mock.calls[0][0]).toSQL();
+  }
 
-    const { sql, params } = sqlOnly
-      .update(trip)
-      .set({ status: 'finalized' })
-      .where(where.mock.calls[0][0])
-      .toSQL();
-    expect(sql).toContain('like');
-    expect(params).toEqual(expect.arrayContaining([TRIP_ID, ME, 'guest\\_%']));
+  it("only takes the caller's own trips, never another guest's", async () => {
+    const { sql, params } = await saveTripSql(null);
+    expect(sql).not.toContain('like');
+    expect(sql).toContain('"deleted_at" is null');
+    expect(params).toEqual(['finalized', TRIP_ID, ME]);
+  });
+
+  it('also takes the trips this device made as a guest', async () => {
+    const { params } = await saveTripSql(GUEST);
+    expect(params).toEqual(expect.arrayContaining([TRIP_ID, ME, GUEST]));
   });
 });

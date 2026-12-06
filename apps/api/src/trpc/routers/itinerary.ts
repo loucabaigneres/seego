@@ -1,10 +1,10 @@
 import type { TRPCRouterRecord } from '@trpc/server';
 import { TRPCError } from '@trpc/server';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Context } from '../context.js';
 
-import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
+import type { AveragePrice, GeoPoint, Intensity, ItinItem } from '../../lib/itinerary/planner.js';
 import {
   calcNumDays,
   geoDistItem,
@@ -12,7 +12,8 @@ import {
   planItinerary,
   rankReplacements,
 } from '../../lib/itinerary/planner.js';
-import type { AveragePrice, GeoPoint, Intensity, ItinItem } from '../../lib/itinerary/planner.js';
+import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
+import { getAccessibleTrip } from '../../lib/tripAccess.js';
 import { publicProcedure, rateLimited } from '../init.js';
 import { getCatalog } from './discovery.js';
 
@@ -178,13 +179,33 @@ async function loadPlanningActivity(db: Context['db'], tripId: string, activityI
   return { ...row, category: row.category };
 }
 
-async function getTripOrThrow(db: Context['db'], tripId: string) {
-  const [tripRow] = await db
-    .select()
-    .from(trip)
-    .where(and(eq(trip.id, tripId), isNull(trip.deletedAt)));
-  if (!tripRow) throw new TRPCError({ code: 'NOT_FOUND', message: 'Trip introuvable.' });
-  return tripRow;
+/**
+ * What `getTrip` sends about the trip itself, as an allowlist so a new column never leaks by
+ * default. Leaves out who owns it (`isOwner` instead of the owner's id) and the travellers'
+ * personal answers (ages, diet, medical conditions), only read back by the owner through
+ * `getTripConfiguration`. The invite code stays: every member of a group trip may share it.
+ */
+function toTripView(tripRow: typeof trip.$inferSelect, isOwner: boolean) {
+  return {
+    id: tripRow.id,
+    title: tripRow.title,
+    destination: tripRow.destination,
+    numberOfPeople: tripRow.numberOfPeople,
+    intensity: tripRow.intensity,
+    averagePrice: tripRow.averagePrice,
+    startDate: tripRow.startDate,
+    durationDays: tripRow.durationDays,
+    interests: tripRow.interests,
+    status: tripRow.status,
+    isPremium: tripRow.isPremium,
+    confirmed: tripRow.confirmed,
+    createdAt: tripRow.createdAt,
+    updatedAt: tripRow.updatedAt,
+    isGroup: tripRow.isGroup,
+    inviteCode: tripRow.inviteCode,
+    inviteCodeExpiresAt: tripRow.inviteCodeExpiresAt,
+    isOwner,
+  };
 }
 
 // ─── Pool builder ─────────────────────────────────────────────────────────────
@@ -209,11 +230,7 @@ export const itineraryRouter = {
   getTrip: publicProcedure
     .input(z.object({ tripId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      const [tripRow] = await ctx.db
-        .select()
-        .from(trip)
-        .where(and(eq(trip.id, input.tripId), isNull(trip.deletedAt)));
-      if (!tripRow) throw new TRPCError({ code: 'NOT_FOUND', message: 'Trip introuvable.' });
+      const { trip: tripRow, isOwner } = await getAccessibleTrip(ctx, input.tripId);
 
       const rows = await ctx.db
         .select({
@@ -286,7 +303,7 @@ export const itineraryRouter = {
 
       const days = [...dayMap.values()].sort((a, b) => a.dayIndex - b.dayIndex);
       return {
-        trip: tripRow,
+        trip: toTripView(tripRow, isOwner),
         days,
         isGenerated: days.some((d) => d.dayIndex > 0),
       };
@@ -296,11 +313,8 @@ export const itineraryRouter = {
     .use(rateLimited('itinerary-generate', 10))
     .input(z.object({ tripId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const [tripRow] = await ctx.db
-        .select()
-        .from(trip)
-        .where(and(eq(trip.id, input.tripId), isNull(trip.deletedAt)));
-      if (!tripRow) throw new TRPCError({ code: 'NOT_FOUND', message: 'Trip introuvable.' });
+      // Any member of a group trip may (re)generate it, like its owner.
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
 
       // Only day 0 holds the places the user actually liked while swiping. Days
       // 1..N are a previous generation and must not be mistaken for preferences.
@@ -531,7 +545,7 @@ export const itineraryRouter = {
   getReplacementCandidates: publicProcedure
     .input(z.object({ tripId: z.string().uuid(), activityId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      const tripRow = await getTripOrThrow(ctx.db, input.tripId);
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
       const current = await loadPlanningActivity(ctx.db, input.tripId, input.activityId);
 
       const [catalogPool, importedPool, planned] = await Promise.all([
@@ -642,7 +656,7 @@ export const itineraryRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const tripRow = await getTripOrThrow(ctx.db, input.tripId);
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
       const current = await loadPlanningActivity(ctx.db, input.tripId, input.activityId);
 
       const [content] = await ctx.db
@@ -762,6 +776,9 @@ export const itineraryRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Any member of a group trip may edit the planning, like its owner.
+      await getAccessibleTrip(ctx, input.tripId);
+
       const planningDays = await ctx.db
         .select({ id: tripDay.id })
         .from(tripDay)

@@ -82,6 +82,31 @@ exact values Instagram appends to bio links: keep them identical, so the duplica
 agree whichever comes first, while links shared outside the bio stay attributed. Only
 `utm_campaign` is ours. The web app has the same `/ig` redirect (`app.seego.fr/ig`).
 
+## Languages (i18n)
+
+The site is in French (reference) and English, with no i18n library: [`src/i18n/`](src/i18n).
+
+- Copy lives in one folder per language, [`messages/fr/`](src/i18n/messages/fr) and
+  [`messages/en/`](src/i18n/messages/en), with one file per theme (`layout`, `intro`, `journey`,
+  `app`, `faq`…). Each export of a theme file is a top-level key (`t.faq`, `t.journey`).
+  [`messages.ts`](src/i18n/messages.ts) assembles them; the English files are typed against the
+  French ones (`Messages['faq']`), so a missing or misspelt key fails the build. Components read
+  the copy with `const { t } = useI18n()`.
+- The language is picked once by [`locale.ts`](src/i18n/locale.ts): `?lang=en|fr` in the URL
+  (for campaign links), then the visitor's previous choice (`localStorage`), then the browser
+  languages, French otherwise. Crawlers always get French, so the indexed page stays French.
+- The FR / EN switch is in the header (`LanguageSwitcher`). `I18nProvider` keeps `<html lang>`
+  and the meta description in sync; `index.html` (Open Graph, JSON-LD) stays French.
+- The legal pages are full documents per language (`src/pages/legal/*Fr.tsx`, `*En.tsx`); the
+  English ones state that the French version prevails.
+- Analytics: every event carries `lang`, and `faq_opened` always reports the French question
+  so the dashboards keep one entry per question.
+
+To add a text, add its key to the French theme file, then to the English one. To add a theme
+file, create it in both folders and spread it in `messages.ts`. To add a language, add it to
+`LOCALES` and `LOCALE_NAMES`, copy `messages/en/` to `messages/<code>/`, assemble it in
+`messages.ts` (typed `Messages`), register it in `I18nProvider`, and add its legal documents.
+
 ## Legal pages
 
 `/mentions-legales` and `/confidentialite` read the publisher details from
@@ -93,6 +118,7 @@ before going live; keep them in sync with `apps/web/src/features/legal/lib/legal
 ```text
 src/
 ├── App.tsx                 # Header, section list, page selection (home / legal)
+├── i18n/                   # Locale detection, I18nProvider / useI18n, FR + EN messages
 ├── main.tsx                # Entry point
 ├── env.ts                  # Validated VITE_* variables
 ├── index.css               # Tailwind + @seego/ui tokens and fonts, animations
@@ -102,7 +128,8 @@ src/
 │   │                       # SectionNav, PhoneMockup, Reveal, ScrollToTop, Footer
 │   ├── globe/              # Three.js globe (geometry, land dots, scene)
 │   └── legal/              # Layout of the legal pages
-├── pages/                  # LegalNotice, PrivacyPolicy
+├── pages/                  # LegalNotice, PrivacyPolicy (pick the document for the language)
+│   └── legal/              # The legal documents, one file per language
 └── lib/                    # waitlist, trpc, analytics, legal, photos (Unsplash), useScrub
 ```
 

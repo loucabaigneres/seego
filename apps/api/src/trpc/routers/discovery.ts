@@ -6,8 +6,25 @@ import { z } from 'zod';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { activity, discoveryContent, swipes, trip, tripDay } from '../../lib/tables.js';
+import { getAccessibleTrip, requireCallerIdentity } from '../../lib/tripAccess.js';
 import type { Context } from '../context.js';
 import { createTRPCRouter, publicProcedure, rateLimited } from '../init.js';
+import { DEFAULT_GROUP_TRIP_TITLE } from './group.js';
+
+/**
+ * Title of a trip regenerated from swipes: "Voyage à <city>", unless the user named it.
+ * A title is ours (so replaceable) when empty, the unnamed group default, or the
+ * "Voyage à <destination>" we wrote last time.
+ */
+export function regeneratedTripTitle(
+  current: { title: string | null; destination: string | null },
+  city: string,
+): string {
+  const title = current.title?.trim();
+  const isAuto =
+    !title || title === DEFAULT_GROUP_TRIP_TITLE || title === `Voyage à ${current.destination}`;
+  return isAuto ? `Voyage à ${city}` : title;
+}
 
 // ─── Catalog ────────────────────────────────────────────────────────────────────
 
@@ -219,11 +236,16 @@ export const discoveryRouter = {
     .use(rateLimited('trip-write', 20))
     .input(
       z.object({
-        tripId: z.string().nullish(),
+        tripId: z.string().uuid().nullish(),
         swipes: z.array(swipeInput),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const userId = requireCallerIdentity(ctx);
+      // Checked before anything is read or written: the swipes go into a trip the caller owns,
+      // or a group trip they belong to (members swipe for the group too).
+      const inputTrip = input.tripId ? await getAccessibleTrip(ctx, input.tripId) : null;
+
       const catalog = await getCatalog(ctx.db);
       const history = buildSwipeHistory(input.swipes, catalog);
 
@@ -236,8 +258,6 @@ export const discoveryRouter = {
           message: 'Aucune destination déterminée / pas assez de swipes.',
         });
       }
-
-      const userId = ctx.user?.id ?? 'guest';
 
       // Resolve DB UUIDs for every swiped item in one query (used for both
       // swipe persistence and activity creation).
@@ -276,33 +296,8 @@ export const discoveryRouter = {
         .filter((s) => s.liked && s.item.city === top.city)
         .map((s) => s.item);
 
-      let targetTripId = input.tripId ?? undefined;
-
-      if (userId !== 'guest') {
-        const pendingGroupTrip = await ctx.db.query.trip.findFirst({
-          where: (t, { and, eq, or, isNull }) =>
-            and(
-              eq(t.userId, userId),
-              eq(t.isGroup, true),
-              or(
-                isNull(t.destination),
-                eq(t.destination, 'Destination à définir'),
-                eq(t.destination, 'Nouvelle aventure'),
-              ),
-            ),
-          orderBy: (t, { desc }) => [desc(t.createdAt)],
-        });
-
-        if (pendingGroupTrip) {
-          if (targetTripId && targetTripId !== pendingGroupTrip.id) {
-            await ctx.db
-              .delete(trip)
-              .where(eq(trip.id, targetTripId))
-              .catch(() => {});
-          }
-          targetTripId = pendingGroupTrip.id;
-        }
-      }
+      // Only the trip the client names (access checked above): a group trip comes through the quiz with its id.
+      const targetTripId = inputTrip?.trip.id;
 
       // Steps 2 to 4 run in one transaction: a crash midway must not leave the
       // trip without its liked places (old day 0 deleted, new one not created).
@@ -310,11 +305,15 @@ export const discoveryRouter = {
         let tripId = targetTripId;
 
         if (tripId) {
-          // Mise à jour du voyage (conserve isGroup et inviteCode existants)
+          const current = await tx.query.trip.findFirst({
+            where: (t, { eq }) => eq(t.id, tripId!),
+            columns: { title: true, destination: true },
+          });
+          // Mise à jour du voyage (conserve isGroup, inviteCode et un titre choisi)
           await tx
             .update(trip)
             .set({
-              title: `Voyage à ${top.city}`,
+              title: regeneratedTripTitle(current ?? { title: null, destination: null }, top.city),
               destination: top.city,
               status: 'draft',
               updatedAt: new Date(),

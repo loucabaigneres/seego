@@ -4,15 +4,17 @@ import { motion, useScroll, type MotionValue } from 'motion/react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { PhoneMockup } from '../components/PhoneMockup';
 import { Reveal } from '../components/Reveal';
+import { useI18n } from '../i18n/context';
+import type { Messages } from '../i18n/messages';
 import { PHOTOS, unsplash } from '../lib/photos';
 import { useScrub } from '../lib/useScrub';
 import { Cross, LineReveal, SectionLabel } from './ui';
 
 type Feature = {
+  /** Key of the card's title and description in `features`. */
+  copy: 'swipe' | 'itinerary' | 'pocket';
   icon: LucideIcon;
-  title: string;
-  description: string;
-  visual: (drift: MotionValue<string>) => ReactNode;
+  visual: (drift: MotionValue<string>, t: Messages) => ReactNode;
 };
 
 function Photo({ id, alt, drift }: { id: string; alt: string; drift: MotionValue<string> }) {
@@ -34,10 +36,8 @@ function Photo({ id, alt, drift }: { id: string; alt: string; drift: MotionValue
 
 const FEATURES: Feature[] = [
   {
+    copy: 'swipe',
     icon: Layers,
-    title: 'Swipe & découvre',
-    description:
-      'Oublie les 30 onglets ouverts. Swipe à droite les destinations et activités qui te font envie, à gauche le reste.',
     visual: () => (
       <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-brand">
         {/* Soft glow + dot grid behind the device */}
@@ -56,22 +56,14 @@ const FEATURES: Feature[] = [
     ),
   },
   {
+    copy: 'itinerary',
     icon: Map,
-    title: 'Itinéraire personalisé',
-    description:
-      'À partir de tes coups de cœur, Seego assemble un itinéraire jour par jour, optimisé et prêt à partir.',
-    visual: (drift) => (
-      <Photo id={PHOTOS.rome} alt="Le Colisée à Rome au crépuscule" drift={drift} />
-    ),
+    visual: (drift, t) => <Photo id={PHOTOS.rome} alt={t.features.itinerary.alt} drift={drift} />,
   },
   {
+    copy: 'pocket',
     icon: CloudOff,
-    title: 'Dans ta poche',
-    description:
-      'Carte, planning et inspirations hors-ligne. Tout ton voyage t’accompagne, où que tu sois.',
-    visual: (drift) => (
-      <Photo id={PHOTOS.lisbon} alt="Deux tramways jaunes dans une rue de Lisbonne" drift={drift} />
-    ),
+    visual: (drift, t) => <Photo id={PHOTOS.lisbon} alt={t.features.pocket.alt} drift={drift} />,
   },
 ];
 
@@ -91,6 +83,7 @@ const useWide = () =>
 
 /** Pinned section: vertical scroll slides the cards sideways (stacked vertically on phones). */
 export function FeatureRail() {
+  const { t } = useI18n();
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [distance, setDistance] = useState(0);
@@ -116,24 +109,24 @@ export function FeatureRail() {
 
   const intro = (
     <>
-      <SectionLabel index="02">L’app</SectionLabel>
+      <SectionLabel index="02">{t.features.label}</SectionLabel>
       <h2 className="mt-6 text-[clamp(2.4rem,5vw,4.5rem)] font-display font-normal leading-[0.95] tracking-tight text-ink">
-        <LineReveal lines={['Trois escales,', 'un voyage.']} />
+        <LineReveal lines={t.features.title} />
       </h2>
-      <p className="mt-5 max-w-sm text-base text-ink-muted">
-        Ce qui t’attend sur l’app, du premier swipe jusqu’à l’arrivée.
-      </p>
+      <p className="mt-5 max-w-sm text-base text-ink-muted">{t.features.intro}</p>
     </>
   );
 
-  const cards = FEATURES.map(({ icon: Icon, title, description, visual }, i) => (
+  const cards = FEATURES.map(({ copy, icon: Icon, visual }, i) => (
     <article
-      key={title}
+      key={copy}
       className={`relative flex shrink-0 flex-col overflow-hidden rounded-4xl bg-surface shadow-sm ${
         wide ? 'h-[72svh] w-[56vw] lg:w-[40vw]' : 'w-full'
       }`}
     >
-      <div className={`relative overflow-hidden ${wide ? 'flex-1' : 'h-72'}`}>{visual(drift)}</div>
+      <div className={`relative overflow-hidden ${wide ? 'flex-1' : 'h-72'}`}>
+        {visual(drift, t)}
+      </div>
       <div className="relative p-6 sm:p-8">
         <Cross className="right-6 top-6 text-ink-muted/60" />
         <div className="flex items-center gap-3">
@@ -141,13 +134,16 @@ export function FeatureRail() {
             <Icon className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="tabular-nums text-[0.65rem] font-bold uppercase tracking-[0.25em] text-ink-muted">
-            Escale {String(i + 1).padStart(2, '0')} / {String(FEATURES.length).padStart(2, '0')}
+            {t.features.stop} {String(i + 1).padStart(2, '0')} /{' '}
+            {String(FEATURES.length).padStart(2, '0')}
           </span>
         </div>
         <h3 className="mt-4 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-          {title}
+          {t.features[copy].title}
         </h3>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-ink-muted">{description}</p>
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-ink-muted">
+          {t.features[copy].description}
+        </p>
       </div>
     </article>
   ));

@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/context';
 import { analyticsEnabled, resetConsent } from '../lib/analytics';
 import { ROUTES } from '../lib/legal';
 
@@ -5,6 +6,7 @@ const linkClass =
   'text-xs text-ink-muted underline-offset-2 transition hover:text-ink hover:underline';
 
 export function Footer() {
+  const { t } = useI18n();
   const year = new Date().getFullYear();
 
   return (
@@ -16,17 +18,26 @@ export function Footer() {
         </a>
 
         <div className="flex flex-col items-center gap-1 sm:items-end">
-          <p className="text-xs text-ink-muted">© {year} Seego. Fait avec ❤ pour les voyageurs.</p>
-          <nav aria-label="Informations légales" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+          <p className="text-xs text-ink-muted">
+            © {year} Seego. {t.footer.madeWith}
+          </p>
+          <nav
+            aria-label={t.footer.legalNav}
+            className="flex flex-wrap justify-center gap-x-4 gap-y-1"
+          >
             <a href={ROUTES.legalNotice} className={linkClass}>
-              Mentions légales
+              {t.footer.legalNotice}
             </a>
             <a href={ROUTES.privacy} className={linkClass}>
-              Confidentialité
+              {t.footer.privacy}
             </a>
             {analyticsEnabled && (
-              <button type="button" onClick={resetConsent} className={`cursor-pointer ${linkClass}`}>
-                Gérer mes cookies
+              <button
+                type="button"
+                onClick={resetConsent}
+                className={`cursor-pointer ${linkClass}`}
+              >
+                {t.footer.cookies}
               </button>
             )}
           </nav>

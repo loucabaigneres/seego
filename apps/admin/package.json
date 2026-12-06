@@ -13,6 +13,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@seego/ui": "workspace:*",
+    "@sentry/react": "^11.23.0",
     "@tailwindcss/vite": "^4.3.0",
     "@tanstack/react-query": "^5.101.2",
     "@tanstack/react-router": "^1.170.17",
@@ -35,6 +36,7 @@
     "@seego/api": "workspace:*",
     "@seego/database": "workspace:*",
     "@seego/eslint-config": "workspace:*",
+    "@sentry/vite-plugin": "^11.23.0",
     "@tanstack/router-plugin": "^1.168.18",
     "@types/node": "^24.13.2",
     "@types/react": "^19.3.0",
