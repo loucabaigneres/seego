@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "tsx watch --import ./src/instrument.ts src/index.ts",
     "build": "tsc",
-    "start": "node --import ./src/instrument.js dist/index.js",
+    "start": "node --import ./dist/instrument.js dist/index.js",
     "test": "vitest run"
   },
   "keywords": [],
@@ -22,6 +22,7 @@
     "@better-auth/drizzle-adapter": "^1.6.17",
     "@better-auth/expo": "~1.6.23",
     "@fastify/cors": "^11.2.0",
+    "@fastify/rate-limit": "^11.3.0",
     "@seego/database": "workspace:*",
     "@sentry/node": "^11.23.0",
     "@trpc/server": "^11.19.0",

@@ -3,7 +3,7 @@ import { TRPCError } from '@trpc/server';
 import { and, eq, notExists } from 'drizzle-orm';
 import * as z from 'zod';
 import { getAccessibleTrip, requireCallerIdentity } from '../lib/tripAccess.js';
-import { createTRPCRouter, protectedProcedure, publicProcedure } from './init.js';
+import { createTRPCRouter, protectedProcedure, publicProcedure, rateLimited } from './init.js';
 import { adminRouter } from './routers/admin.js';
 import { discoveryRouter } from './routers/discovery.js';
 import { groupRouter } from './routers/group.js';
@@ -91,6 +91,7 @@ export const appRouter = createTRPCRouter({
 
   // Form routes (Arthur)
   submitTripConfiguration: publicProcedure
+    .use(rateLimited('trip-write', 20))
     .input(tripFormSchema.extend({ tripId: z.uuid().optional() }))
     .mutation(async ({ ctx, input }) => {
       const values = {

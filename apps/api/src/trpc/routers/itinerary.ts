@@ -4,7 +4,7 @@ import { and, asc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Context } from '../context.js';
 
-import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
+import type { AveragePrice, GeoPoint, Intensity, ItinItem } from '../../lib/itinerary/planner.js';
 import {
   calcNumDays,
   geoDistItem,
@@ -12,9 +12,9 @@ import {
   planItinerary,
   rankReplacements,
 } from '../../lib/itinerary/planner.js';
-import type { AveragePrice, GeoPoint, Intensity, ItinItem } from '../../lib/itinerary/planner.js';
+import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip } from '../../lib/tripAccess.js';
-import { publicProcedure } from '../init.js';
+import { publicProcedure, rateLimited } from '../init.js';
 import { getCatalog } from './discovery.js';
 
 /** `trip_day` rows outside the planning itself. */
@@ -310,6 +310,7 @@ export const itineraryRouter = {
     }),
 
   generateItinerary: publicProcedure
+    .use(rateLimited('itinerary-generate', 10))
     .input(z.object({ tripId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       // Any member of a group trip may (re)generate it, like its owner.

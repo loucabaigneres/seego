@@ -63,3 +63,26 @@ describe('submitTripConfiguration', () => {
     expect(values.interests).toEqual(['culture']);
   });
 });
+
+describe('rate-limited procedures', () => {
+  it('rejects waitlist.join past 5 calls a minute from the same IP, before touching the DB', async () => {
+    const insert = vi.fn(() => ({
+      values: () => ({ onConflictDoUpdate: () => ({ returning: async () => [] }) }),
+    }));
+    const caller = (clientIp: string) =>
+      appRouter.createCaller({ db: { insert }, user: null, session: null, clientIp } as never);
+
+    for (let i = 0; i < 5; i++) {
+      await caller('192.0.2.10').waitlist.join({ email: `a${i}@example.com` });
+    }
+    await expect(
+      caller('192.0.2.10').waitlist.join({ email: 'b@example.com' }),
+    ).rejects.toMatchObject({
+      code: 'TOO_MANY_REQUESTS',
+    });
+    expect(insert).toHaveBeenCalledTimes(5);
+
+    // Another client is not affected.
+    await caller('192.0.2.11').waitlist.join({ email: 'c@example.com' });
+  });
+});
