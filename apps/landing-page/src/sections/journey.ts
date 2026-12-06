@@ -1,37 +1,16 @@
 import type { Place } from '../components/globe/geometry';
+import type { Messages } from '../i18n/messages';
 
-type Stop = Place & { country: string; tagline: string };
+/** Key into the `journey.stops` copy (name, country, tagline). */
+type StopId = keyof Messages['journey']['stops'];
+type Stop = Place & { id: StopId };
 
 /** The trip the hero flies through, in scroll order. */
 export const STOPS: Stop[] = [
-  {
-    name: 'Paris',
-    country: 'France',
-    lat: 48.86,
-    lon: 2.35,
-    tagline: 'Point de départ. Tu swipes, on trace la route.',
-  },
-  {
-    name: 'Lisbonne',
-    country: 'Portugal',
-    lat: 38.72,
-    lon: -9.14,
-    tagline: 'Tramway 28, miradouros et pastéis de nata.',
-  },
-  {
-    name: 'Reykjavik',
-    country: 'Islande',
-    lat: 64.15,
-    lon: -21.94,
-    tagline: 'Aurores boréales et lagons qui fument.',
-  },
-  {
-    name: 'Rome',
-    country: 'Italie',
-    lat: 41.9,
-    lon: 12.5,
-    tagline: 'Colisée, ruelles du Trastevere et gelato.',
-  },
+  { id: 'paris', lat: 48.86, lon: 2.35 },
+  { id: 'lisbon', lat: 38.72, lon: -9.14 },
+  { id: 'reykjavik', lat: 64.15, lon: -21.94 },
+  { id: 'rome', lat: 41.9, lon: 12.5 },
 ];
 
 /** Each leg flies from one stop to the next. */
@@ -57,8 +36,9 @@ export function journeyAt(progress: number) {
   return { intro, leg, travel, current: travel < 0.5 ? leg : leg + 1 };
 }
 
-export function formatCoords({ lat, lon }: Place) {
+/** `west` is the compass letter for west in the current language ("O" in French, "W" in English). */
+export function formatCoords({ lat, lon }: Place, west: string) {
   const ns = lat >= 0 ? 'N' : 'S';
-  const ew = lon >= 0 ? 'E' : 'O';
+  const ew = lon >= 0 ? 'E' : west;
   return `${Math.abs(lat).toFixed(2)}° ${ns}  ${Math.abs(lon).toFixed(2)}° ${ew}`;
 }

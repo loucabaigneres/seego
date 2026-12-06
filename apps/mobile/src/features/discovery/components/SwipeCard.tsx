@@ -19,7 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { categoryMeta, cleanDescription, placePhotos } from '@/domain/place';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { colors } from '@seego/ui';
-import { Badge, cn, IconButton, PhotoScrim, Tag, Text } from '@/ui';
+import { cn, IconButton, PhotoScrim, Tag, Text } from '@/ui';
 import { ImageIcon, MapPinIcon, XIcon } from '@/ui/icons';
 
 import { placeCategory, placeSubcategories, type DiscoveryPlace } from '../lib/discovery-place';
@@ -73,14 +73,26 @@ export interface SwipeCardProps {
   /** Horizontal drag of the top card, shared with the action buttons. */
   dragX: SharedValue<number>;
   onDecide: (liked: boolean) => void;
+  /** Whether the details are open; owned by the deck, so it is reset when the card changes. */
+  isExpanded?: boolean;
+  /** Asks to open or close the details (drag, ⓘ, back button, screen reader). */
+  onExpandedChange?: (expanded: boolean) => void;
   ref?: Ref<SwipeCardHandle>;
 }
 
-export function SwipeCard({ place, position, isLeaving, dragX, onDecide, ref }: SwipeCardProps) {
+export function SwipeCard({
+  place,
+  position,
+  isLeaving,
+  dragX,
+  onDecide,
+  isExpanded = false,
+  onExpandedChange,
+  ref,
+}: SwipeCardProps) {
   const { width: screenWidth } = useWindowDimensions();
   const [cardWidth, setCardWidth] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
-  const [isExpanded, setIsExpanded] = useState(false);
   // Each card owns its motion: the card that leaves is unmounted, nothing has to be reset.
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
@@ -120,7 +132,7 @@ export function SwipeCard({ place, position, isLeaving, dragX, onDecide, ref }: 
 
   const settleDetails = (expanded: boolean) => {
     expansion.set(withTiming(expanded ? 1 : 0, SETTLE_TIMING));
-    setIsExpanded(expanded);
+    onExpandedChange?.(expanded);
   };
 
   useHardwareBack(() => {
@@ -175,7 +187,7 @@ export function SwipeCard({ place, position, isLeaving, dragX, onDecide, ref }: 
           const expanded = settlesExpanded(expansion.get(), event.velocityY);
           expansion.set(withTiming(expanded ? 1 : 0, SETTLE_TIMING));
           lift.set(withSpring(0));
-          scheduleOnRN(setIsExpanded, expanded);
+          if (onExpandedChange) scheduleOnRN(onExpandedChange, expanded);
           return;
         }
         const outcome = swipeOutcome(event.translationX, event.velocityX);
@@ -228,6 +240,15 @@ export function SwipeCard({ place, position, isLeaving, dragX, onDecide, ref }: 
   const photoStyle = useAnimatedStyle(() => ({
     bottom: expansion.get() * cardHeight.get() * (1 - EXPANDED_PHOTO_RATIO),
   }));
+  // Android reloads an expo-image each time its size changes, so a resized photo stays blank
+  // while the details move: it keeps the card's size, clipped and kept centred, instead.
+  const imageStyle = useAnimatedStyle(() => {
+    const height = cardHeight.get();
+    return {
+      height: height > 0 ? height : '100%',
+      transform: [{ translateY: (-expansion.get() * height * (1 - EXPANDED_PHOTO_RATIO)) / 2 }],
+    };
+  });
   const detailsStyle = useAnimatedStyle(() => {
     const height = cardHeight.get() * (1 - EXPANDED_PHOTO_RATIO);
     return { height, transform: [{ translateY: (1 - expansion.get()) * height }] };
@@ -265,15 +286,17 @@ export function SwipeCard({ place, position, isLeaving, dragX, onDecide, ref }: 
                 <ImageIcon size={64} color={colors.ink.muted} />
               </View>
             )}
-            <Image
-              source={photo}
-              onError={() => setFailedPhoto(photo ?? null)}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              transition={150}
-              priority={isTop ? 'high' : 'normal'}
-              accessibilityIgnoresInvertColors
-            />
+            <Animated.View style={[styles.image, imageStyle]}>
+              <Image
+                source={photo}
+                onError={() => setFailedPhoto(photo ?? null)}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                transition={150}
+                priority={isTop ? 'high' : 'normal'}
+                accessibilityIgnoresInvertColors
+              />
+            </Animated.View>
             <PhotoScrim edge="top" className="h-28" />
 
             <Animated.View style={[StyleSheet.absoluteFill, overlayStyle]} pointerEvents="none">
@@ -287,39 +310,50 @@ export function SwipeCard({ place, position, isLeaving, dragX, onDecide, ref }: 
                     </Text>
                   </View>
                 ) : null}
-                <Text variant="section" tone="inverse" numberOfLines={2}>
+                <Text variant="title" tone="inverse">
                   {place.locationName}
                 </Text>
                 {description ? (
-                  <Text tone="inverse" numberOfLines={2} className="opacity-80">
+                  <Text tone="inverse" numberOfLines={2} className="text-control opacity-80">
                     {description}
                   </Text>
                 ) : null}
                 {tags.length > 0 && (
                   <View className="flex-row flex-wrap gap-1.5 pt-1">
                     {tags.map((tag) => (
-                      <Tag key={tag} label={tag} tone="photo" />
+                      <Tag
+                        key={tag}
+                        label={tag}
+                        tone="photo"
+                        className="border border-ink-inverse/35 bg-ink-inverse/15"
+                      />
                     ))}
                   </View>
                 )}
               </View>
             </Animated.View>
 
-            <View className="absolute inset-x-0 top-0 gap-2.5 p-3">
+            <View className="absolute inset-x-0 top-0 gap-3 p-3">
               {photos.length > 1 && (
                 <View className="flex-row gap-1">
                   {photos.map((url, index) => (
                     <View
                       key={url}
                       className={cn(
-                        'h-1 flex-1 rounded-full',
+                        'h-[3px] flex-1 rounded-full',
                         index === photoIndex ? 'bg-ink-inverse' : 'bg-ink-inverse/35',
                       )}
                     />
                   ))}
                 </View>
               )}
-              {category && <Badge label={categoryMeta(category).label} tone="accent" />}
+              {category && (
+                <View className="self-start rounded-full bg-accent px-3 py-1">
+                  <Text variant="caption" tone="brand" className="font-sans-semibold">
+                    {categoryMeta(category).label}
+                  </Text>
+                </View>
+              )}
             </View>
           </Animated.View>
         </GestureDetector>
@@ -364,7 +398,8 @@ export function SwipeCard({ place, position, isLeaving, dragX, onDecide, ref }: 
 }
 
 const styles = StyleSheet.create({
-  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
+  image: { position: 'absolute', top: 0, left: 0, right: 0 },
   details: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // Under the photo progress bars.
   close: { position: 'absolute', top: 24, right: 12 },

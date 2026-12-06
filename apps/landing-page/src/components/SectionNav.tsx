@@ -1,11 +1,13 @@
 import { Plane } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useI18n } from '../i18n/context';
 import { track } from '../lib/analytics';
 
 type Section = { id: string; label: string };
 
 /** Side navigation drawn as a route: one stop per section, the plane marks where you are. */
 export function SectionNav({ sections }: { sections: Section[] }) {
+  const { t } = useI18n();
   const [active, setActive] = useState(sections[0].id);
   const ids = sections.map((s) => s.id).join(',');
 
@@ -46,7 +48,7 @@ export function SectionNav({ sections }: { sections: Section[] }) {
 
   return (
     <nav
-      aria-label="Sections de la page"
+      aria-label={t.sectionNav.label}
       className="fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 lg:block"
     >
       <span

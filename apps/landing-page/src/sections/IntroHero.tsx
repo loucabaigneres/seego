@@ -2,21 +2,18 @@ import { useEffect, useState } from 'react';
 import { ArrowDown, Heart } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { WaitlistForm } from '../components/WaitlistForm';
+import { useI18n } from '../i18n/context';
 import { PHOTOS, unsplash } from '../lib/photos';
 import { Cross, LineReveal } from './ui';
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
+// `copy` is the key of each card's texts in `intro.cards`.
 const CARDS = [
-  {
-    id: PHOTOS.lisbon,
-    country: 'Portugal',
-    city: 'Lisbonne',
-    alt: 'Deux tramways jaunes dans une rue de Lisbonne',
-  },
-  { id: PHOTOS.rome, country: 'Italie', city: 'Rome', alt: 'Le Colisée de Rome au crépuscule' },
-  { id: PHOTOS.santorini, country: 'Grèce', city: 'Santorin', alt: 'Oia, Santorin, au crépuscule' },
-];
+  { id: PHOTOS.lisbon, copy: 'lisbon' },
+  { id: PHOTOS.rome, copy: 'rome' },
+  { id: PHOTOS.santorini, copy: 'santorini' },
+] as const;
 
 // Fan slots, from the back of the pile to the top card.
 const SLOTS = [
@@ -31,6 +28,7 @@ const SWIPE_MS = 550;
 
 /** Destination cards that swipe themselves "right" one after the other, like in the app. */
 function SwipeDeck() {
+  const { t } = useI18n();
   const reduced = useReducedMotion();
   // order[i] = card shown in slot i (last = top card).
   const [order, setOrder] = useState([2, 1, 0]);
@@ -65,6 +63,7 @@ function SwipeDeck() {
       aria-hidden="true"
     >
       {CARDS.map((card, index) => {
+        const copy = t.intro.cards[card.copy];
         const slot = order.indexOf(index);
         const isTop = slot === SLOTS.length - 1;
         return (
@@ -78,7 +77,7 @@ function SwipeDeck() {
           >
             <img
               src={unsplash(card.id, 520, 1.33)}
-              alt={card.alt}
+              alt={copy.alt}
               loading={index === 0 ? 'eager' : 'lazy'}
               draggable={false}
               className="h-full w-full object-cover"
@@ -87,9 +86,9 @@ function SwipeDeck() {
             <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-5 text-white">
               <div>
                 <p className="text-[0.6rem] font-bold uppercase tracking-[0.25em] text-white/70">
-                  {card.country}
+                  {copy.country}
                 </p>
-                <p className="mt-1 text-2xl font-display">{card.city}</p>
+                <p className="mt-1 text-2xl font-display">{copy.city}</p>
               </div>
               {/* The heart beats just as the card gets liked */}
               <motion.span
@@ -114,6 +113,7 @@ type IntroHeroProps = {
 
 /** Opening screen: the promise, the waitlist form and a swipe deck of destinations. */
 export function IntroHero({ joinedEmail, onJoined }: IntroHeroProps) {
+  const { t } = useI18n();
   return (
     <section
       id="top"
@@ -125,11 +125,16 @@ export function IntroHero({ joinedEmail, onJoined }: IntroHeroProps) {
       <div className="mx-auto grid w-full max-w-6xl items-center gap-12 lg:grid-cols-[1.15fr_0.85fr]">
         <div>
           <p className="tabular-nums text-[0.65rem] font-bold uppercase tracking-[0.25em] text-brand">
-            L’application mobile arrive bientôt
+            {t.intro.eyebrow}
           </p>
           <h1 className="mt-4 text-[clamp(2.75rem,6.5vw,6.5rem)] font-display font-normal leading-[0.95] tracking-tight text-ink">
-            <LineReveal trigger="mount" delay={0.2} lines={['Ton prochain', 'voyage, en un']} />
-            <LineReveal trigger="mount" delay={0.38} lines={['swipe.']} className="text-brand" />
+            <LineReveal trigger="mount" delay={0.2} lines={t.intro.title} />
+            <LineReveal
+              trigger="mount"
+              delay={0.38}
+              lines={[t.intro.titleAccent]}
+              className="text-brand"
+            />
           </h1>
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -153,7 +158,7 @@ export function IntroHero({ joinedEmail, onJoined }: IntroHeroProps) {
         href="#manifeste"
         className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-1.5 tabular-nums text-[0.6rem] font-bold uppercase tracking-[0.25em] text-ink/70 transition hover:text-ink"
       >
-        Scroll pour décoller
+        {t.intro.scroll}
         <ArrowDown className="h-3 w-3 animate-bounce" aria-hidden="true" />
       </a>
     </section>

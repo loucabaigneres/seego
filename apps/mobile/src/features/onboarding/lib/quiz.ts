@@ -1,7 +1,7 @@
 import type { RouterInputs } from '@/lib/trpc';
 
-/** The quiz answers, exactly as `onboarding.submit` expects them (minus the guest id). */
-export type QuizAnswers = Omit<RouterInputs['onboarding']['submit'], 'guestId'>;
+/** The quiz answers, exactly as `onboarding.submit` expects them (minus the guest and trip ids). */
+export type QuizAnswers = Omit<RouterInputs['onboarding']['submit'], 'guestId' | 'tripId'>;
 export type QuizQuestion = keyof QuizAnswers;
 export type QuizOption<Q extends QuizQuestion> = QuizAnswers[Q][number];
 
@@ -42,9 +42,9 @@ export function isLastStep(state: QuizState): boolean {
   return state.stepIndex === LAST_STEP_INDEX;
 }
 
-/** Share of the quiz reached, counting the current step (1/4 on the first one). */
+/** Share of the quiz completed: 0 on the first question, 1 only once the answers are submitted. */
 export function quizProgress(state: QuizState): number {
-  return (state.stepIndex + 1) / QUIZ_QUESTIONS.length;
+  return state.stepIndex / QUIZ_QUESTIONS.length;
 }
 
 function toggle<T>(list: readonly T[], value: T): T[] {
