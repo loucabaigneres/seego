@@ -110,6 +110,10 @@ export const appRouter = createTRPCRouter({
       // A tripId means this trip was already created by the swipe flow
       // (with liked places attached) — fill in the rest instead of forking a new one.
       if (input.tripId) {
+        // The form holds the travellers' personal answers: only the owner fills it in,
+        // not the other members of a group trip (same rule as `getTripConfiguration`).
+        await getAccessibleTrip(ctx, input.tripId, { ownerOnly: true });
+
         const [updatedTrip] = await ctx.db
           .update(trip)
           .set(values)

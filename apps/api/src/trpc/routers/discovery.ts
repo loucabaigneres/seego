@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { activity, discoveryContent, swipes, trip, tripDay } from '../../lib/tables.js';
-import { requireCallerIdentity } from '../../lib/tripAccess.js';
+import { getAccessibleTrip, requireCallerIdentity } from '../../lib/tripAccess.js';
 import type { Context } from '../context.js';
 import { createTRPCRouter, publicProcedure } from '../init.js';
 import { DEFAULT_GROUP_TRIP_TITLE } from './group.js';
@@ -235,11 +235,16 @@ export const discoveryRouter = {
   saveTrip: publicProcedure
     .input(
       z.object({
-        tripId: z.string().nullish(),
+        tripId: z.string().uuid().nullish(),
         swipes: z.array(swipeInput),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const userId = requireCallerIdentity(ctx);
+      // Checked before anything is read or written: the swipes go into a trip the caller owns,
+      // or a group trip they belong to (members swipe for the group too).
+      const inputTrip = input.tripId ? await getAccessibleTrip(ctx, input.tripId) : null;
+
       const catalog = await getCatalog(ctx.db);
       const history = buildSwipeHistory(input.swipes, catalog);
 
@@ -252,8 +257,6 @@ export const discoveryRouter = {
           message: 'Aucune destination déterminée / pas assez de swipes.',
         });
       }
-
-      const userId = requireCallerIdentity(ctx);
 
       // Resolve DB UUIDs for every swiped item in one query (used for both
       // swipe persistence and activity creation).
@@ -292,8 +295,8 @@ export const discoveryRouter = {
         .filter((s) => s.liked && s.item.city === top.city)
         .map((s) => s.item);
 
-      // Only the trip the client names: a group trip comes through the quiz with its id.
-      const targetTripId = input.tripId ?? undefined;
+      // Only the trip the client names (access checked above): a group trip comes through the quiz with its id.
+      const targetTripId = inputTrip?.trip.id;
 
       // Steps 2 to 4 run in one transaction: a crash midway must not leave the
       // trip without its liked places (old day 0 deleted, new one not created).

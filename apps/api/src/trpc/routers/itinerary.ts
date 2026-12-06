@@ -1,6 +1,6 @@
 import type { TRPCRouterRecord } from '@trpc/server';
 import { TRPCError } from '@trpc/server';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Context } from '../context.js';
 
@@ -312,11 +312,8 @@ export const itineraryRouter = {
   generateItinerary: publicProcedure
     .input(z.object({ tripId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const [tripRow] = await ctx.db
-        .select()
-        .from(trip)
-        .where(and(eq(trip.id, input.tripId), isNull(trip.deletedAt)));
-      if (!tripRow) throw new TRPCError({ code: 'NOT_FOUND', message: 'Trip introuvable.' });
+      // Any member of a group trip may (re)generate it, like its owner.
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
 
       // Only day 0 holds the places the user actually liked while swiping. Days
       // 1..N are a previous generation and must not be mistaken for preferences.
@@ -778,6 +775,9 @@ export const itineraryRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Any member of a group trip may edit the planning, like its owner.
+      await getAccessibleTrip(ctx, input.tripId);
+
       const planningDays = await ctx.db
         .select({ id: tripDay.id })
         .from(tripDay)

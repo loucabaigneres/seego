@@ -1,19 +1,6 @@
-import { TRPCError } from '@trpc/server';
 import { userOnboarding } from '@seego/database';
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gt,
-  gte,
-  inArray,
-  isNull,
-  like,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { TRPCError } from '@trpc/server';
+import { and, count, desc, eq, gt, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { env } from '../../env.js';
 import {
@@ -21,9 +8,10 @@ import {
   deleteAccount,
   isSessionFresh,
 } from '../../lib/account/deleteAccount.js';
-import { findAppleAccount } from '../../lib/apple/storedToken.js';
 import { revokeAppleAccess } from '../../lib/apple/revoke.js';
+import { findAppleAccount } from '../../lib/apple/storedToken.js';
 import { activity, discoveryContent, swipes, trip, tripDay, user } from '../../lib/tables.js';
+import { callerIdentities } from '../../lib/tripAccess.js';
 import { createTRPCRouter, protectedProcedure } from '../init.js';
 import { tripTitleSchema } from '../schemas/trip.js';
 
@@ -235,8 +223,10 @@ export const userRouter = createTRPCRouter({
         .where(
           and(
             eq(trip.id, input.tripId),
-            // Your own trip, or one made as a guest: never someone else's (a group's host).
-            or(eq(trip.userId, ctx.user.id), like(trip.userId, 'guest\\_%')),
+            // Your own trip, or one this device made as a guest: never another guest's nor a
+            // group host's. `callerIdentities` never holds an unchecked guest id.
+            inArray(trip.userId, callerIdentities(ctx)),
+            isNull(trip.deletedAt),
           ),
         )
         .returning();

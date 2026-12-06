@@ -37,8 +37,12 @@ async function submitUpdate(input: Record<string, unknown>) {
   const set = vi.fn().mockReturnValue({
     where: () => ({ returning: async () => [{ id: TRIP_ID }] }),
   });
-  const db = { update: () => ({ set }) };
-  const caller = appRouter.createCaller({ db, user: null, session: null } as never);
+  const owner = 'guest_11111111-2222-4333-8444-555555555555';
+  const db = {
+    query: { trip: { findFirst: async () => ({ id: TRIP_ID, userId: owner, deletedAt: null }) } },
+    update: () => ({ set }),
+  };
+  const caller = appRouter.createCaller({ db, user: null, session: null, guestId: owner } as never);
   await caller.submitTripConfiguration({ ...form, tripId: TRIP_ID, ...input } as never);
   return set.mock.calls[0][0] as Record<string, unknown>;
 }
