@@ -1,0 +1,9 @@
+{
+  "name": "@seego/deploy",
+  "version": "1.0.0",
+  "description": "Deployment tooling for the CD (Vercel CLI pinned by the lockfile). Kept out of the root so `turbo prune @seego/api` leaves it out of the API Docker image.",
+  "private": true,
+  "devDependencies": {
+    "vercel": "68.0.0"
+  }
+}
