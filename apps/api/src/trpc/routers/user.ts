@@ -1,10 +1,26 @@
-import { TRPCError } from '@trpc/server';
 import { userOnboarding } from '@seego/database';
-import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { TRPCError } from '@trpc/server';
+import { and, count, desc, eq, gt, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { swipes, trip, user } from '../../lib/tables.js';
+import { env } from '../../env.js';
+import {
+  DELETE_CONFIRMATION,
+  deleteAccount,
+  isSessionFresh,
+} from '../../lib/account/deleteAccount.js';
+import { revokeAppleAccess } from '../../lib/apple/revoke.js';
+import { findAppleAccount } from '../../lib/apple/storedToken.js';
+import { activity, discoveryContent, swipes, trip, tripDay, user } from '../../lib/tables.js';
 import { callerIdentities } from '../../lib/tripAccess.js';
 import { createTRPCRouter, protectedProcedure } from '../init.js';
+import { tripTitleSchema } from '../schemas/trip.js';
+
+/** Sign in with Apple key, to revoke the user's Apple authorization on deletion. */
+const appleKey = {
+  teamId: env.APPLE_TEAM_ID,
+  keyId: env.APPLE_KEY_ID,
+  privateKey: env.APPLE_PRIVATE_KEY,
+};
 
 export const userRouter = createTRPCRouter({
   getProfile: protectedProcedure.query(async ({ ctx }) => {
@@ -39,6 +55,28 @@ export const userRouter = createTRPCRouter({
   }),
 
   getTrips: protectedProcedure.query(async ({ ctx }) => {
+    // Correlated subqueries built with Drizzle so `trip.id` renders qualified ("trip"."id").
+    // Day 0 holds the liked places, day -1 the alternative hotels, day 1+ the itinerary.
+    const tripDayIds = (dayFilter: SQL) =>
+      ctx.db
+        .select({ id: tripDay.id })
+        .from(tripDay)
+        .where(and(eq(tripDay.tripId, trip.id), dayFilter));
+    const activityCount = (dayFilter: SQL) =>
+      ctx.db.$count(
+        activity,
+        and(isNull(activity.deletedAt), inArray(activity.tripDayId, tripDayIds(dayFilter))),
+      );
+    // Same rule as the trip page: the first itinerary photo, else a liked place's.
+    const coverImage = ctx.db
+      .select({ url: discoveryContent.mainMediaUrl })
+      .from(activity)
+      .innerJoin(tripDay, eq(tripDay.id, activity.tripDayId))
+      .innerJoin(discoveryContent, eq(discoveryContent.id, activity.discoveryContentId))
+      .where(and(eq(tripDay.tripId, trip.id), gte(tripDay.dayIndex, 0), isNull(activity.deletedAt)))
+      .orderBy(sql`${tripDay.dayIndex} = 0`, tripDay.dayIndex, activity.orderIndex)
+      .limit(1);
+
     return await ctx.db
       .select({
         id: trip.id,
@@ -46,6 +84,15 @@ export const userRouter = createTRPCRouter({
         destination: trip.destination,
         status: trip.status,
         createdAt: trip.createdAt,
+        startDate: trip.startDate,
+        durationDays: trip.durationDays,
+        daysCount: ctx.db.$count(
+          tripDay,
+          and(eq(tripDay.tripId, trip.id), gt(tripDay.dayIndex, 0)),
+        ),
+        stepsCount: activityCount(gt(tripDay.dayIndex, 0)),
+        likedCount: activityCount(eq(tripDay.dayIndex, 0)),
+        coverImage: sql<string | null>`(${coverImage})`,
       })
       .from(trip)
       .where(and(eq(trip.userId, ctx.user.id), isNull(trip.deletedAt)))
@@ -76,11 +123,7 @@ export const userRouter = createTRPCRouter({
     .input(
       z.object({
         tripId: z.string().uuid(),
-        title: z
-          .string()
-          .trim()
-          .min(1, 'Le titre ne peut pas être vide.')
-          .max(80, 'Le titre doit comporter au plus 80 caractères.'),
+        title: tripTitleSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -98,6 +141,46 @@ export const userRouter = createTRPCRouter({
       }
 
       return { success: true, trip: updatedTrip };
+    }),
+
+  /**
+   * Deletes the account and its data for good (GDPR, App Store guideline 5.1.1(v)).
+   * Needs a recent sign-in, and for an Apple account a fresh authorization code from the device
+   * so the Apple token can be revoked. Owned group trips go to another member.
+   */
+  deleteAccount: protectedProcedure
+    .input(
+      z.object({
+        confirmation: z.literal(DELETE_CONFIRMATION),
+        appleAuthorizationCode: z.string().min(1).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (!isSessionFresh(new Date(ctx.session.session.createdAt))) {
+        throw new TRPCError({
+          code: 'PRECONDITION_FAILED',
+          message: 'Reconnecte-toi avant de supprimer ton compte.',
+        });
+      }
+
+      // Before deleting: the Apple account row (and its stored token) goes with the user, and
+      // the app's code is single-use. Best effort, the account is erased even if Apple is down.
+      const appleAccount = await findAppleAccount(ctx.db, ctx.user.id);
+      const revocation = await revokeAppleAccess({
+        appleSubject: appleAccount?.subject ?? null,
+        authorizationCode: input.appleAuthorizationCode,
+        storedRefreshToken: appleAccount?.refreshToken,
+        bundleId: env.APPLE_APP_BUNDLE_IDENTIFIER,
+        servicesId: env.APPLE_CLIENT_ID,
+        key: appleKey,
+      });
+      // Only trace of whether Apple was told (App Store 5.1.1(v)).
+      if (revocation.status === 'failed') {
+        console.error('[deleteAccount] Apple revocation failed:', revocation);
+      }
+
+      const result = await deleteAccount(ctx.db, ctx.user.id);
+      return { ...result, appleRevoked: revocation.status === 'revoked' };
     }),
 
   deleteTrip: protectedProcedure

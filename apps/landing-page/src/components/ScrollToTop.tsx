@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plane } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 
 type ScrollToTopProps = {
   /** Custom scroll (e.g. through a smooth-scroll library); defaults to a native smooth scroll. */
@@ -7,6 +8,7 @@ type ScrollToTopProps = {
 };
 
 export function ScrollToTop({ onScrollTop }: ScrollToTopProps) {
+  const { t } = useI18n();
   const [visible, setVisible] = useState(false);
   const [launching, setLaunching] = useState(false);
 
@@ -25,7 +27,7 @@ export function ScrollToTop({ onScrollTop }: ScrollToTopProps) {
   return (
     <button
       type="button"
-      aria-label="Remonter en haut de la page"
+      aria-label={t.scrollToTop}
       onClick={() => {
         setLaunching(true);
         if (onScrollTop) onScrollTop();

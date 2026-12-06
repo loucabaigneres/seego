@@ -1,13 +1,16 @@
 import { Analytics } from '@vercel/analytics/react';
 import { ArrowRight } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
+import { useEffect } from 'react';
 import { BoardingPass } from './components/BoardingPass';
 import { ConsentBanner } from './components/ConsentBanner';
 import { DeparturesBoard } from './components/DeparturesBoard';
 import { Faq } from './components/Faq';
 import { Footer } from './components/Footer';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { ScrollToTop } from './components/ScrollToTop';
 import { SectionNav } from './components/SectionNav';
+import { useI18n } from './i18n/context';
 import { track } from './lib/analytics';
 import { ROUTES } from './lib/legal';
 import { useWaitlistStatus } from './lib/waitlist';
@@ -22,18 +25,19 @@ import { TakeoffReel } from './sections/TakeoffReel';
 import { WebAppSection } from './sections/WebAppSection';
 import { useSmoothScroll } from './sections/useSmoothScroll';
 
-const SECTIONS = [
-  { id: 'top', label: 'Accueil' },
-  { id: 'manifeste', label: 'Manifeste' },
-  { id: 'voyage', label: 'Le voyage' },
-  { id: 'escales', label: 'L’app' },
-  { id: 'webapp', label: 'La webapp' },
-  { id: 'departs', label: 'Départs' },
-  { id: 'avis', label: 'Ton avis' },
-  { id: 'decollage', label: 'Décollage' },
-  { id: 'faq', label: 'FAQ' },
-  { id: 'embarquement', label: 'Embarquement' },
-];
+// Anchor ids stay in French whatever the language: they are in shared links and analytics.
+const SECTION_IDS = [
+  'top',
+  'manifeste',
+  'voyage',
+  'escales',
+  'webapp',
+  'departs',
+  'avis',
+  'decollage',
+  'faq',
+  'embarquement',
+] as const;
 
 // No router: the site has only a handful of pages, and Vercel rewrites every path to
 // index.html, so the current pathname is enough to pick the page (links do a full load).
@@ -43,19 +47,21 @@ const isHome = path === ROUTES.home;
 const anchor = (id: string) => (isHome ? `#${id}` : `${ROUTES.home}#${id}`);
 
 function Header() {
+  const { t } = useI18n();
   return (
     <header className="fixed inset-x-0 top-0 z-50 flex h-18 items-center justify-center bg-background/80 px-5 backdrop-blur-md sm:px-8">
+      <LanguageSwitcher className="absolute left-4 sm:left-8" />
       <a href={anchor('top')} className="group flex items-center gap-1.5">
         <span className="text-xl font-extrabold tracking-tight text-ink">Seego</span>
         <span className="h-2 w-2 rounded-full bg-cta transition group-hover:scale-125" />
       </a>
-      {/* The logo stays centred; the call to action sits on the right */}
+      {/* The logo stays centred; the language on the left, the call to action on the right */}
       <a
         href={anchor('embarquement')}
         onClick={() => track('header_cta_clicked')}
         className="group absolute right-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-xs font-bold text-ink-inverse transition hover:bg-cta hover:text-ink sm:right-8 sm:px-4 sm:py-2.5"
       >
-        Me prévenir
+        {t.header.cta}
         <ArrowRight
           className="hidden h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 sm:block"
           aria-hidden="true"
@@ -70,8 +76,15 @@ function Header() {
  * sideways rail, web app, departures board, survey, plane window and boarding pass.
  */
 function Home() {
+  const { t } = useI18n();
   const { joinedEmail, markJoined } = useWaitlistStatus();
   const lenis = useSmoothScroll();
+
+  useEffect(() => {
+    document.title = t.meta.title;
+  }, [t]);
+
+  const sections = SECTION_IDS.map((id) => ({ id, label: t.sections[id] }));
 
   return (
     <>
@@ -89,7 +102,7 @@ function Home() {
         <BoardingPass joinedEmail={joinedEmail} onJoined={markJoined} />
       </main>
       <Footer />
-      <SectionNav sections={SECTIONS} />
+      <SectionNav sections={sections} />
       <ScrollToTop
         onScrollTop={() =>
           lenis.current
