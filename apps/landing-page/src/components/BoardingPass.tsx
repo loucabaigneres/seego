@@ -1,6 +1,7 @@
 import { useRef, type PointerEvent } from 'react';
 import { Plane } from 'lucide-react';
 import { useInView } from 'motion/react';
+import { useI18n } from '../i18n/context';
 import { Reveal } from './Reveal';
 import { WaitlistForm } from './WaitlistForm';
 
@@ -9,15 +10,9 @@ type BoardingPassProps = {
   onJoined: (email: string) => void;
 };
 
-const PASS_FIELDS = [
-  { label: 'Passager', value: 'Toi' },
-  { label: 'Vol', value: 'SG 001' },
-  { label: 'Porte', value: 'Mobile' },
-  { label: 'Siège', value: '1A' },
-];
-
 /** Final call to action, styled as a boarding pass with a silver foil sheen on hover. */
 export function BoardingPass({ joinedEmail, onJoined }: BoardingPassProps) {
+  const { t } = useI18n();
   const passRef = useRef<HTMLDivElement>(null);
   const stamped = useInView(passRef, { once: true, margin: '0px 0px -25% 0px' });
 
@@ -50,10 +45,10 @@ export function BoardingPass({ joinedEmail, onJoined }: BoardingPassProps) {
           <div className="relative px-6 pb-7 pt-7 text-left text-ink-inverse sm:px-10">
             <div className="flex items-center justify-between gap-4">
               <span className="tabular-nums text-xs font-bold uppercase tracking-[0.25em]">
-                Carte d’embarquement
+                {t.boardingPass.title}
               </span>
               <span className="tabular-nums text-[0.6rem] font-bold uppercase tracking-[0.25em] text-ink-inverse/60">
-                Seego Air
+                {t.boardingPass.airline}
               </span>
             </div>
 
@@ -64,7 +59,7 @@ export function BoardingPass({ joinedEmail, onJoined }: BoardingPassProps) {
                   PAR
                 </p>
                 <p className="mt-1 tabular-nums text-[0.6rem] font-bold uppercase tracking-[0.2em] text-ink-inverse/60">
-                  Paris
+                  {t.boardingPass.from}
                 </p>
               </div>
               <div className="flex flex-1 items-center gap-2 text-cta" aria-hidden="true">
@@ -79,18 +74,20 @@ export function BoardingPass({ joinedEmail, onJoined }: BoardingPassProps) {
                   ???
                 </p>
                 <p className="mt-1 tabular-nums text-[0.6rem] font-bold uppercase tracking-[0.2em] text-ink-inverse/60">
-                  Ton prochain swipe
+                  {t.boardingPass.to}
                 </p>
               </div>
             </div>
 
             <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-              {PASS_FIELDS.map(({ label, value }) => (
+              {t.boardingPass.fields.map(({ label, value }) => (
                 <div key={label}>
                   <dt className="tabular-nums text-[0.55rem] font-bold uppercase tracking-[0.2em] text-ink-inverse/60">
                     {label}
                   </dt>
-                  <dd className="mt-0.5 tabular-nums text-sm font-bold text-ink-inverse">{value}</dd>
+                  <dd className="mt-0.5 tabular-nums text-sm font-bold text-ink-inverse">
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -112,16 +109,18 @@ export function BoardingPass({ joinedEmail, onJoined }: BoardingPassProps) {
               aria-hidden="true"
             >
               <p className="tabular-nums text-[0.55rem] font-bold uppercase tracking-[0.2em]">
-                Départ
+                {t.boardingPass.stampLabel}
               </p>
-              <p className="text-sm font-black uppercase leading-none tracking-wider">Bientôt</p>
+              <p className="text-sm font-black uppercase leading-none tracking-wider">
+                {t.boardingPass.stampValue}
+              </p>
             </div>
 
             <h2 className="mx-auto max-w-2xl text-3xl font-display font-normal leading-tight tracking-tight text-ink-inverse sm:text-4xl">
-              Le voyage spontané débarque sur mobile.
+              {t.boardingPass.heading}
             </h2>
             <p className="mx-auto mt-3 max-w-md text-sm text-ink-inverse/70">
-              Laisse ton e-mail et reçois une notification dès l’ouverture des téléchargements.
+              {t.boardingPass.body}
             </p>
 
             <div className="relative z-20 mt-7">

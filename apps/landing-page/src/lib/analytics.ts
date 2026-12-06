@@ -20,6 +20,7 @@ export interface AnalyticsEvents {
   waitlist_joined: { position: string };
   survey_clicked: Record<string, never>;
   faq_opened: { question: string; index: number };
+  language_changed: { locale: string };
 }
 
 /** Tracking only exists in production builds that were given a PostHog key. */
@@ -40,9 +41,16 @@ export function initAnalytics(): void {
     defaults: '2026-01-30', // pageviews, autocapture and anonymous-profile defaults
     opt_out_capturing_by_default: true,
     // Tags every event (pageviews and autocapture included) so the web app and the landing
-    // page can share one PostHog project and still be told apart reliably.
+    // page can share one PostHog project and still be told apart reliably, with the language
+    // the page was shown in (<html lang>, kept in sync by the I18nProvider).
     before_send: (event) => {
-      if (event) event.properties = { ...event.properties, app: 'landing' };
+      if (event) {
+        event.properties = {
+          ...event.properties,
+          app: 'landing',
+          lang: document.documentElement.lang,
+        };
+      }
       return event;
     },
   });

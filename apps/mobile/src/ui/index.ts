@@ -3,6 +3,7 @@
  * Built on NativeWind classes mapped to the `@seego/ui` tokens, `cn()` (clsx + tailwind-merge)
  * and Phosphor icons.
  */
+export { Avatar, AvatarStack } from './Avatar';
 export { Badge } from './Badge';
 export { Button } from './Button';
 export { Card } from './Card';
@@ -16,7 +17,7 @@ export { NumberStepper } from './NumberStepper';
 export { PhotoScrim } from './PhotoScrim';
 export { ProgressBar } from './ProgressBar';
 export { Reveal } from './Reveal';
-export { Screen } from './Screen';
+export { SCREEN_PADDING, Screen } from './Screen';
 export { SearchField } from './SearchField';
 export { SegmentedControl, type Segment } from './SegmentedControl';
 export { Sheet } from './Sheet';

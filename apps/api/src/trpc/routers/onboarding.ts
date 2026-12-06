@@ -1,4 +1,6 @@
 import { trip, userOnboarding } from '@seego/database';
+import { TRPCError } from '@trpc/server';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { parseGuestId, requireCallerIdentity } from '../../lib/tripAccess.js';
 import { createTRPCRouter, publicProcedure } from '../init.js';
@@ -38,17 +40,37 @@ export const onboardingRouter = createTRPCRouter({
       guestId: parseGuestId(input.guestId) ?? ctx.guestId,
     });
 
-    const [newTrip] = await ctx.db
-      .insert(trip)
-      .values({
-        userId: targetUserId,
-        status: 'draft',
-        interests: input.vibes,
-      })
-      .returning({ id: trip.id });
+    let tripId: string;
+    if (input.tripId) {
+      const existing = await ctx.db.query.trip.findFirst({
+        where: (t, { eq }) => eq(t.id, input.tripId!),
+        columns: { userId: true },
+      });
+      if (!existing) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Voyage introuvable.' });
+      }
+      if (!ctx.user || existing.userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Action non autorisée.' });
+      }
+      await ctx.db
+        .update(trip)
+        .set({ interests: input.vibes, updatedAt: new Date() })
+        .where(eq(trip.id, input.tripId));
+      tripId = input.tripId;
+    } else {
+      const [newTrip] = await ctx.db
+        .insert(trip)
+        .values({
+          userId: targetUserId,
+          status: 'draft',
+          interests: input.vibes,
+        })
+        .returning({ id: trip.id });
+      tripId = newTrip.id;
+    }
 
     await ctx.db.insert(userOnboarding).values({
-      tripId: newTrip.id,
+      tripId,
       userId: ctx.user?.id ?? null,
       landscapes: input.landscapes,
       vibes: input.vibes,
@@ -58,7 +80,7 @@ export const onboardingRouter = createTRPCRouter({
 
     return {
       success: true,
-      tripId: newTrip.id,
+      tripId,
     };
   }),
 });

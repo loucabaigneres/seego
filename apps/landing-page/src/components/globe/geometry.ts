@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 // Brand tokens, mirrored from index.css (WebGL can't read CSS variables).
 /** A point on the globe. */
-export type Place = { name: string; lat: number; lon: number };
+export type Place = { lat: number; lon: number };
 
 export const ACCENT: string = colors.cta;
 export const INK: string = colors.ink.DEFAULT;

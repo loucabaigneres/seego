@@ -2,9 +2,11 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { FadeInLeft, FadeInRight, LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { isDestinationPending } from '@/domain/group';
 import { plannedCount, tripCoverImage } from '@/domain/trip';
+import { tripDisplayTitle } from '@/domain/trip-summary';
+import { GroupDestination } from '@/features/group-trip/components/GroupDestination';
 import { GroupTripCard } from '@/features/group-trip/components/GroupTripCard';
-import { GroupTripSheet } from '@/features/group-trip/components/GroupTripSheet';
 import { useGroupTrip } from '@/features/group-trip/hooks/useGroupTrip';
 import { DayTimeline } from '@/features/trip/components/DayTimeline';
 import { EditPlanningBar } from '@/features/trip/components/EditPlanningBar';
@@ -19,7 +21,7 @@ import { SaveTripCard } from '@/features/trip/components/SaveTripCard';
 import { TripHero } from '@/features/trip/components/TripHero';
 import { TripMap } from '@/features/trip/components/TripMap';
 import { useTrip } from '@/features/trip/hooks/useTrip';
-import { EmptyState, ErrorState, LoadingState, Screen } from '@/ui';
+import { EmptyState, ErrorState, LoadingState, Notice, Screen } from '@/ui';
 import { SuitcaseRollingIcon } from '@/ui/icons';
 
 export default function TripScreen() {
@@ -48,6 +50,7 @@ function TripPage({ tripId }: { tripId: string }) {
   } = useTrip(tripId);
   const group = useGroupTrip(tripId, trip);
   const showMap = isGenerated && itineraryView.view === 'map';
+  const coverImage = tripCoverImage(days.itinerary, days.likedPlaces);
 
   if (!trip) {
     return (
@@ -68,6 +71,10 @@ function TripPage({ tripId }: { tripId: string }) {
     );
   }
 
+  if (trip.isGroup && isDestinationPending(trip.destination)) {
+    return <GroupDestination trip={trip} group={group} />;
+  }
+
   return (
     <>
       <Screen
@@ -84,6 +91,7 @@ function TripPage({ tripId }: { tripId: string }) {
           edit.isEditing && (
             <EditPlanningBar
               isSaving={edit.isSaving}
+              isDirty={edit.isDirty}
               errorMessage={edit.errorMessage}
               onCancel={edit.cancel}
               onSave={edit.save}
@@ -93,19 +101,33 @@ function TripPage({ tripId }: { tripId: string }) {
       >
         <TripHero
           trip={trip}
-          coverImage={tripCoverImage(days.itinerary, days.likedPlaces)}
+          coverImage={coverImage}
           plannedCount={plannedCount(days.itinerary)}
           onRename={rename.canRename && !edit.isEditing ? rename.open : undefined}
+          participants={
+            group.state === 'active' && !edit.isEditing
+              ? { count: group.members.list.length, onPress: group.openParticipants }
+              : undefined
+          }
+          pdf={
+            isGenerated && !edit.isEditing
+              ? { onExport: pdf.choose, isExporting: pdf.isExporting }
+              : undefined
+          }
         />
         {/* Its bottom is where the sticky day picker starts. One child, so the toolbar stays child 2. */}
         <View onLayout={selection.onHeroLayout} className="gap-4">
-          {!edit.isEditing && <SaveTripCard save={save} />}
+          {pdf.errorMessage && <Notice message={pdf.errorMessage} />}
+          {pdf.savedMessage && <Notice tone="success" message={pdf.savedMessage} />}
+          {/* Before generation, saving comes after the planning, under "Générer". */}
+          {isGenerated && !edit.isEditing && <SaveTripCard save={save} />}
           {!edit.isEditing && <GroupTripCard group={group} />}
         </View>
 
         {isGenerated && (
           <ItineraryToolbar
-            days={days.itinerary}
+            days={edit.draft ?? days.itinerary}
+            stepCounts={edit.isEditing}
             selectedId={selection.selectedId}
             onSelect={selection.select}
             view={itineraryView.view}
@@ -114,9 +136,7 @@ function TripPage({ tripId }: { tripId: string }) {
             canSwitchView={!edit.isEditing}
           />
         )}
-        {isGenerated && !showMap && (
-          <PlanningEditHeader isEditing={edit.isEditing} onStart={edit.start} pdf={pdf} />
-        )}
+        {edit.isEditing && <PlanningEditHeader tripTitle={tripDisplayTitle(trip)} />}
         {showMap ? (
           <TripMap days={selection.shownDays} height={itineraryView.mapHeight} />
         ) : isGenerated ? (
@@ -129,37 +149,52 @@ function TripPage({ tripId }: { tripId: string }) {
               )}
               className="gap-10"
             >
-              {selection.shownDays.map((day) => (
+              {selection.shownDays.map((day, index) => (
                 <DayTimeline
                   key={day.id}
                   day={day}
                   edit={
                     edit.draft
-                      ? { day: edit.editDay(day.id), canChangeDay: edit.draft.length > 1 }
+                      ? {
+                          day: edit.editDay(day.id),
+                          canChangeDay: edit.draft.length > 1,
+                          changedIds: edit.changedIds,
+                        }
                       : undefined
                   }
                   onReplace={edit.isEditing ? undefined : replace.open}
+                  // Edits cover the whole planning: one "Modifier", on the first day shown.
+                  onEdit={!edit.isEditing && index === 0 ? edit.start : undefined}
                 />
               ))}
             </Animated.View>
           </LayoutAnimationConfig>
         ) : (
-          <GenerateItineraryCard
-            likedPlaces={days.likedPlaces?.activities ?? []}
-            isPending={generate.isPending}
-            failed={generate.failed}
-            onGenerate={generate.run}
-            onPickPlaces={() => router.push({ pathname: '/discovery', params: { tripId } })}
-          />
+          <View className="gap-2.5">
+            <GenerateItineraryCard
+              likedPlaces={days.likedPlaces?.activities ?? []}
+              isPending={generate.isPending}
+              failed={generate.failed}
+              onGenerate={generate.run}
+              onPickPlaces={() => router.push({ pathname: '/discovery', params: { tripId } })}
+            />
+            <SaveTripCard save={save} />
+          </View>
         )}
       </Screen>
 
       <ReplacePlaceSheet replace={replace} />
       <RenameTripSheet rename={rename} />
-      <GroupTripSheet group={group} />
-      <PdfActionsSheet visible={pdf.isChoosing} onPick={pdf.run} onClose={pdf.dismiss} />
+      <PdfActionsSheet
+        visible={pdf.isChoosing}
+        trip={trip}
+        coverImage={coverImage}
+        onPick={pdf.run}
+        onClose={pdf.dismiss}
+      />
       <MoveToDaySheet
         targets={edit.moveTargets}
+        subtitle={edit.movingLabel}
         onPick={edit.moveTo}
         onClose={edit.closeMoveToDay}
       />

@@ -31,12 +31,6 @@ export function SocialSignIn() {
 
   return (
     <View className="gap-5">
-      <View className="flex-row items-center gap-3" aria-hidden>
-        <View className="h-px flex-1 bg-line" />
-        <Text variant="caption">ou</Text>
-        <View className="h-px flex-1 bg-line" />
-      </View>
-
       <View className="gap-3">
         {apple.isAvailable && (
           // Apple's own button, as its guidelines require. It has no loading state:
@@ -67,6 +61,12 @@ export function SocialSignIn() {
       </View>
 
       {error && <Notice message={error} />}
+
+      <View className="flex-row items-center gap-3" aria-hidden>
+        <View className="h-px flex-1 bg-line" />
+        <Text variant="caption">ou avec ton email</Text>
+        <View className="h-px flex-1 bg-line" />
+      </View>
     </View>
   );
 }
