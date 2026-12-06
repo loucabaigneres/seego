@@ -1,14 +1,13 @@
 import { Heart, MapPin, Star, X } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 import { PHOTOS, unsplash } from '../lib/photos';
 
 export function PhoneMockup() {
+  const { t } = useI18n();
   return (
     <div className="relative mx-auto w-full max-w-72.5 select-none">
       {/* Soft glow behind the device */}
-      <div
-        className="absolute -inset-8 -z-10 rounded-full bg-cta/15 blur-3xl"
-        aria-hidden="true"
-      />
+      <div className="absolute -inset-8 -z-10 rounded-full bg-cta/15 blur-3xl" aria-hidden="true" />
 
       {/* Floating chip — top left */}
       <div className="absolute -left-4 top-24 z-20 animate-float rounded-2xl border border-line bg-background/90 px-3 py-2 shadow-lg shadow-ink/5 backdrop-blur-sm sm:-left-10">
@@ -17,16 +16,18 @@ export function PhoneMockup() {
             <Heart className="h-3.5 w-3.5 fill-current" />
           </span>
           <div className="leading-tight">
-            <p className="text-[0.7rem] font-bold text-ink">Ajouté au voyage</p>
-            <p className="text-[0.6rem] text-ink-muted">Oia · Santorin</p>
+            <p className="text-[0.7rem] font-bold text-ink">{t.phone.added}</p>
+            <p className="text-[0.6rem] text-ink-muted">{t.phone.addedPlace}</p>
           </div>
         </div>
       </div>
 
       {/* Floating chip — bottom right */}
       <div className="absolute -right-3 bottom-28 z-20 animate-float-slow rounded-2xl border border-line bg-background/90 px-3 py-2 shadow-lg shadow-ink/5 backdrop-blur-sm sm:-right-8">
-        <p className="text-[0.6rem] font-semibold uppercase tracking-wide text-ink-muted">Itinéraire</p>
-        <p className="text-[0.8rem] font-extrabold text-ink">Jour 2 · 4 étapes</p>
+        <p className="text-[0.6rem] font-semibold uppercase tracking-wide text-ink-muted">
+          {t.phone.itinerary}
+        </p>
+        <p className="text-[0.8rem] font-extrabold text-ink">{t.phone.itineraryDay}</p>
       </div>
 
       {/* Device */}
@@ -42,7 +43,7 @@ export function PhoneMockup() {
               <span className="h-1.5 w-1.5 rounded-full bg-cta" />
             </div>
             <span className="rounded-full bg-accent px-2 py-0.5 text-[0.6rem] font-bold text-brand">
-              Découverte
+              {t.phone.tab}
             </span>
           </div>
 
@@ -64,7 +65,7 @@ export function PhoneMockup() {
               <img
                 src={unsplash(PHOTOS.santorini, 480)}
                 srcSet={`${unsplash(PHOTOS.santorini, 480)} 1x, ${unsplash(PHOTOS.santorini, 900)} 2x`}
-                alt="Maisons blanches et bleues de Santorin au crépuscule"
+                alt={t.phone.alt}
                 className="absolute inset-0 h-full w-full object-cover"
                 fetchPriority="high"
                 draggable={false}
@@ -80,7 +81,7 @@ export function PhoneMockup() {
               {/* Like stamp */}
               <div className="absolute right-3 top-3 -rotate-12 rounded-lg border-2 border-background/90 px-2 py-0.5">
                 <span className="text-xs font-black uppercase tracking-wider text-ink-inverse">
-                  J'adore
+                  {t.phone.like}
                 </span>
               </div>
 
@@ -88,12 +89,10 @@ export function PhoneMockup() {
               <div className="absolute bottom-0 left-0 right-0 p-4 text-ink-inverse">
                 <div className="flex items-center gap-1 text-[0.65rem] font-semibold uppercase tracking-wide text-ink-inverse/80">
                   <MapPin className="h-3 w-3" />
-                  Grèce
+                  {t.phone.country}
                 </div>
-                <h3 className="mt-0.5 text-2xl font-extrabold leading-none">Santorin</h3>
-                <p className="mt-1 text-[0.7rem] text-ink-inverse/85">
-                  Coucher de soleil sur Oia, ruelles blanches et caldeira.
-                </p>
+                <h3 className="mt-0.5 text-2xl font-extrabold leading-none">{t.phone.city}</h3>
+                <p className="mt-1 text-[0.7rem] text-ink-inverse/85">{t.phone.caption}</p>
               </div>
             </div>
           </div>

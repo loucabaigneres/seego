@@ -9,6 +9,7 @@ import { Platform } from 'react-native';
 import { API_URL } from '@/env';
 
 import { getAuthHeaders } from './auth-client';
+import { GUEST_ID_HEADER, getOrCreateGuestId } from './guest-id';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,7 +25,11 @@ export const trpcClient = createTRPCClient<AppRouter>({
   links: [
     httpBatchLink({
       url: `${API_URL}/trpc`,
-      headers: getAuthHeaders,
+      // The guest id lets the API recognise the trips this device created before signing up.
+      headers: async () => ({
+        ...getAuthHeaders(),
+        [GUEST_ID_HEADER]: await getOrCreateGuestId(),
+      }),
       // Native sends the session cookie by hand (see `getAuthHeaders`); `omit` avoids a clash.
       fetch: (url, options) =>
         fetch(url, { ...options, credentials: Platform.OS === 'web' ? 'include' : 'omit' }),

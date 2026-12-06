@@ -8,11 +8,13 @@ import {
   projectMarker,
   setRouteProgress,
 } from '../components/globe/scene';
-import { formatCoords, journeyAt, LEGS, STOPS } from './journey';
+import { journeyAt, LEGS, STOPS } from './journey';
 
 type JourneyGlobeProps = {
   /** Scroll progress of the hero (0..1); it drives the camera and the routes. */
   progress: MotionValue<number>;
+  /** Callout text of each stop, in the current language (same order as STOPS). */
+  labels: string[];
   onError?: () => void;
 };
 
@@ -25,11 +27,16 @@ function lerpLon(a: number, b: number, t: number) {
 }
 
 /** The hero globe: scroll flies the camera from stop to stop and draws each leg. */
-export default function JourneyGlobe({ progress, onError }: JourneyGlobeProps) {
+export default function JourneyGlobe({ progress, labels, onError }: JourneyGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const calloutRef = useRef<HTMLDivElement>(null);
   const calloutTextRef = useRef<HTMLSpanElement>(null);
   const reduced = useReducedMotion() ?? false;
+  // Read by the render loop, so a language switch updates the callout without rebuilding the scene.
+  const labelsRef = useRef(labels);
+  useEffect(() => {
+    labelsRef.current = labels;
+  }, [labels]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -65,7 +72,7 @@ export default function JourneyGlobe({ progress, onError }: JourneyGlobeProps) {
     visibility.observe(container);
 
     const clock = new THREE.Clock();
-    let shownStop = -1;
+    let shownLabel = '';
     let frame = 0;
 
     const render = () => {
@@ -95,9 +102,10 @@ export default function JourneyGlobe({ progress, onError }: JourneyGlobeProps) {
         const settled = Math.abs(travel - 0.5) * 2; // 0 mid-flight, 1 parked
         callout.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         callout.style.opacity = String(opacity * settled * intro);
-        if (current !== shownStop && calloutTextRef.current) {
-          shownStop = current;
-          calloutTextRef.current.textContent = `${STOPS[current].name.toUpperCase()} / ${formatCoords(STOPS[current])}`;
+        const label = labelsRef.current[current] ?? '';
+        if (label !== shownLabel && calloutTextRef.current) {
+          shownLabel = label;
+          calloutTextRef.current.textContent = label;
         }
       }
 

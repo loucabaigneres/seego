@@ -1,6 +1,7 @@
 import { ArrowRight, Loader2, Mail, PartyPopper } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import { useI18n } from '../i18n/context';
 import { track } from '../lib/analytics';
 import { isValidEmail, submitWaitlist } from '../lib/waitlist';
 
@@ -21,6 +22,7 @@ export function WaitlistForm({
   position,
   align = 'center',
 }: WaitlistFormProps) {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -38,10 +40,10 @@ export function WaitlistForm({
           <PartyPopper className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-sm font-bold text-ink">Tu es sur la liste !</p>
+          <p className="text-sm font-bold text-ink">{t.waitlist.joinedTitle}</p>
           <p className="mt-0.5 text-xs text-ink-muted">
-            On prévient <span className="font-semibold text-ink">{joinedEmail}</span> dès que l'app
-            mobile sort.
+            {t.waitlist.joinedBefore} <span className="font-semibold text-ink">{joinedEmail}</span>{' '}
+            {t.waitlist.joinedAfter}
           </p>
         </div>
       </div>
@@ -55,7 +57,7 @@ export function WaitlistForm({
     if (!isValidEmail(email)) {
       track('waitlist_submit_failed', { position, reason: 'invalid_email' });
       setStatus('error');
-      setError('Hmm, cette adresse e-mail ne semble pas valide.');
+      setError(t.waitlist.invalidEmail);
       return;
     }
 
@@ -67,7 +69,7 @@ export function WaitlistForm({
     } catch {
       track('waitlist_submit_failed', { position, reason: 'server_error' });
       setStatus('error');
-      setError('Oups, un souci est survenu. Réessaie dans un instant.');
+      setError(t.waitlist.serverError);
     }
   };
 
@@ -83,9 +85,9 @@ export function WaitlistForm({
             type="email"
             inputMode="email"
             autoComplete="email"
-            aria-label="Adresse e-mail"
+            aria-label={t.waitlist.emailLabel}
             aria-invalid={status === 'error'}
-            placeholder="ton@email.com"
+            placeholder={t.waitlist.placeholder}
             value={email}
             onFocus={() => {
               if (started) return;
@@ -110,11 +112,11 @@ export function WaitlistForm({
           {status === 'loading' ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Un instant…</span>
+              <span>{t.waitlist.loading}</span>
             </>
           ) : (
             <>
-              <span>Me prévenir</span>
+              <span>{t.waitlist.submit}</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </>
           )}

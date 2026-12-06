@@ -1,22 +1,9 @@
 import { useState } from 'react';
-
-export const GUEST_ID_KEY = 'seego_guest_id';
+import { getOrCreateGuestId } from '@/lib/guest-id';
 
 export function useGuestId() {
   // Pass function to useState to avoid generating a new UUID on every render
-  const [guestId] = useState<string>(() => {
-    // Check if we're running in a browser environment
-    if (typeof window === 'undefined') return '';
-
-    let storedId = localStorage.getItem(GUEST_ID_KEY);
-
-    if (!storedId) {
-      storedId = `guest_${crypto.randomUUID()}`;
-      localStorage.setItem(GUEST_ID_KEY, storedId);
-    }
-
-    return storedId;
-  });
+  const [guestId] = useState<string>(getOrCreateGuestId);
 
   return guestId;
 }

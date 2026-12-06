@@ -1,3 +1,7 @@
+// Types Node pour `process.env` : `vercel build` vérifie ce fichier avec le tsconfig.json racine
+// de l'app (qui ne charge pas tsconfig.node.json), sans cette ligne il signale « Cannot find name 'process' ».
+/// <reference types="node" />
+
 // Proxy Vercel : le navigateur appelle `https://app.seego.fr/api/*` (même site que le front),
 // et cette fonction relaie vers l'API. Le cookie de session est ainsi posé en first-party,
 // ce qui évite que Safari (ITP) bloque le cookie cross-site de l'API.
