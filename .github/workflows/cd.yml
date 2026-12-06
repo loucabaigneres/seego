@@ -92,9 +92,25 @@ jobs:
           cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/seego-api:buildcache
           cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/seego-api:buildcache,mode=max
 
+  # Production only (main): backup of the database right before the migrations, to the Supabase
+  # Storage bucket (see "Backups and restore" in packages/database/README.md). If it fails, nothing
+  # is migrated or deployed. Staging (develop) is never backed up.
+  backup-database:
+    name: Backup Database
+    if: github.ref == 'refs/heads/main'
+    needs: [build-and-push-docker]
+    uses: ./.github/workflows/db-backup.yml
+    with:
+      kind: pre-migration
+    secrets: inherit
+
   deploy-backend:
     name: Deploy Backend & Database
-    needs: [setup-environment, build-and-push-docker]
+    needs: [setup-environment, build-and-push-docker, backup-database]
+    # On develop the backup is skipped, which would skip this job too without this condition.
+    if: >-
+      !cancelled() && needs.build-and-push-docker.result == 'success' &&
+      (needs.backup-database.result == 'success' || needs.backup-database.result == 'skipped')
     runs-on: ubuntu-latest
     environment: ${{ needs.setup-environment.outputs.env_name }}
     steps:
@@ -126,6 +142,8 @@ jobs:
   deploy-frontend:
     name: Deploy Web to Vercel
     needs: [setup-environment, deploy-backend]
+    # A skipped backup (develop) upstream would otherwise skip this job too.
+    if: ${{ !cancelled() && needs.deploy-backend.result == 'success' }}
     runs-on: ubuntu-latest
     environment: ${{ needs.setup-environment.outputs.env_name }}
     steps:
@@ -192,6 +210,8 @@ jobs:
     name: Deploy Admin to Vercel
     # After the backend: the admin needs the API's `admin.*` router and trusted origins.
     needs: [setup-environment, deploy-backend]
+    # A skipped backup (develop) upstream would otherwise skip this job too.
+    if: ${{ !cancelled() && needs.deploy-backend.result == 'success' }}
     runs-on: ubuntu-latest
     environment: ${{ needs.setup-environment.outputs.env_name }}
     steps:
