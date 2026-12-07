@@ -7,6 +7,7 @@ import { Button, GoogleLogo, Notice, Text } from '@/ui';
 
 import { useAppleSignIn } from '../hooks/useAppleSignIn';
 import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
+import { openLegalPage } from '../lib/legal-links';
 
 /** Same height as our `md` buttons (min-h-14). */
 const BUTTON_HEIGHT = 56;
@@ -59,6 +60,19 @@ export function SocialSignIn() {
           onPress={() => signInWith('google')}
         />
       </View>
+
+      {/* Apple and Google create the account on the first sign-in: no checkbox there. */}
+      <Text variant="caption" className="text-center">
+        En continuant avec Apple ou Google, tu acceptes nos{' '}
+        <Text variant="caption" tone="brand" role="link" className="underline" onPress={() => openLegalPage('terms')}>
+          CGU
+        </Text>{' '}
+        et notre{' '}
+        <Text variant="caption" tone="brand" role="link" className="underline" onPress={() => openLegalPage('privacy')}>
+          politique de confidentialité
+        </Text>
+        .
+      </Text>
 
       {error && <Notice message={error} />}
 

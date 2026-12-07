@@ -31,6 +31,7 @@ export const footer = {
   legalNav: 'Informations légales',
   legalNotice: 'Mentions légales',
   privacy: 'Confidentialité',
+  terms: 'CGU',
   cookies: 'Gérer mes cookies',
 };
 

@@ -8,6 +8,7 @@ import { EnvelopeIcon, LockSimpleIcon, UserCircleIcon } from '@/ui/icons';
 import { useAuthForm } from '../hooks/useAuthForm';
 import { useEmailVerification } from '../hooks/useEmailVerification';
 import { signUpSchema } from '../lib/validation';
+import { TermsConsent } from './TermsConsent';
 import { VerifyEmailSheet } from './VerifyEmailSheet';
 
 export function SignUpForm() {
@@ -15,8 +16,9 @@ export function SignUpForm() {
   const passwordRef = useRef<TextInputInstance>(null);
   const form = useAuthForm({
     schema: signUpSchema,
-    initialValues: { name: '', email: '', password: '' },
-    request: (account) => authClient.signUp.email(account),
+    initialValues: { name: '', email: '', password: '', acceptTerms: false },
+    // The CGU checkbox is checked by the form only: Better Auth gets the account fields.
+    request: ({ name, email, password }) => authClient.signUp.email({ name, email, password }),
     // No session yet: the API has e-mailed a code that must be confirmed before signing in.
     onSuccess: ({ email, password }) => verification.open({ email, password }),
   });
@@ -71,6 +73,13 @@ export function SignUpForm() {
         textContentType="newPassword"
         returnKeyType="go"
         onSubmitEditing={form.submit}
+      />
+
+      <TermsConsent
+        checked={form.values.acceptTerms}
+        onChange={(value) => form.setField('acceptTerms', value)}
+        error={form.fieldErrors.acceptTerms}
+        disabled={form.isSubmitting}
       />
 
       {form.formError && <Notice message={form.formError} />}

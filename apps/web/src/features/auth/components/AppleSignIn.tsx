@@ -1,4 +1,5 @@
 import { authClient } from '@/lib/auth-client';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 
 /** Apple's logo, white on the black button as its guidelines require. */
@@ -73,6 +74,19 @@ export function AppleSignIn({ redirect }: { redirect: string | undefined }) {
         <AppleLogo />
         {loading ? 'Redirection vers Apple…' : 'Continuer avec Apple'}
       </button>
+
+      {/* Apple creates the account on the first sign-in: no checkbox there, so say it here. */}
+      <p className="text-center text-xs text-ink-muted">
+        En continuant avec Apple, tu acceptes nos{' '}
+        <Link to="/cgu" className="font-bold text-brand hover:underline">
+          CGU
+        </Link>{' '}
+        et notre{' '}
+        <Link to="/confidentialite" className="font-bold text-brand hover:underline">
+          politique de confidentialité
+        </Link>
+        .
+      </p>
 
       {error && <p className="text-center text-xs font-semibold text-brand">{error}</p>}
     </div>

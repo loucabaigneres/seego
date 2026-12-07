@@ -81,6 +81,9 @@ export function initAnalytics(): void {
     cookieless_mode: 'on_reject',
     // Anonymous visitors (guests) only get a person profile once they sign in.
     person_profiles: 'identified_only',
+    // Session replay (turned on in the PostHog project) only runs after consent. Whatever is
+    // typed in a field is masked before it leaves the browser, as the privacy policy says.
+    session_recording: { maskAllInputs: true },
   });
   // Sent with every event: lets one PostHog project tell the web app from the landing page.
   posthog.register({ app: 'web' });

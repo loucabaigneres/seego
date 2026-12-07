@@ -15,20 +15,20 @@ export function LegalNoticeFr() {
     >
       <LegalSection title="Éditeur du site">
         <p>
-          {LEGAL.publisher}
+          {LEGAL.publisher.fr}
           <br />
-          {LEGAL.legalForm}
+          {LEGAL.legalForm.fr}
           <br />
           {LEGAL.address}
           <br />
-          {LEGAL.registration}
+          {LEGAL.registration.fr}
           <br />
           Contact : <MailLink email={LEGAL.contactEmail} />
         </p>
       </LegalSection>
 
       <LegalSection title="Directeur de la publication">
-        <p>{LEGAL.publicationDirector}</p>
+        <p>{LEGAL.publicationDirector.fr}</p>
       </LegalSection>
 
       <LegalSection title="Hébergement">

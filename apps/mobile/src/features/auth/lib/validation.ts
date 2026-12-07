@@ -19,6 +19,7 @@ export const signUpSchema = z.object({
     .string()
     .min(PASSWORD_MIN_LENGTH, `Au moins ${PASSWORD_MIN_LENGTH} caractères.`)
     .max(PASSWORD_MAX_LENGTH, `${PASSWORD_MAX_LENGTH} caractères maximum.`),
+  acceptTerms: z.boolean().refine(Boolean, 'Accepte les CGU pour créer ton compte.'),
 });
 
 export const forgotPasswordSchema = z.object({ email });

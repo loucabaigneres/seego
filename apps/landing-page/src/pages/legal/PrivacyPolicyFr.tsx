@@ -32,7 +32,7 @@ export function PrivacyPolicyFr() {
     >
       <LegalSection title="1. Responsable du traitement">
         <p>
-          Le responsable du traitement est {LEGAL.publisher}, {LEGAL.address}. Pour toute question
+          Le responsable du traitement est {LEGAL.publisher.fr}, {LEGAL.address}. Pour toute question
           relative à tes données, écris-nous à <MailLink email={LEGAL.contactEmail} />.
         </p>
       </LegalSection>
@@ -45,7 +45,7 @@ export function PrivacyPolicyFr() {
         <LegalList
           items={[
             'ton adresse e-mail ;',
-            'la date de ton inscription ;',
+            'la date de ton inscription et le texte de la phrase d’information affichée sous le formulaire au moment où tu l’as envoyé, pour pouvoir prouver ton consentement ;',
             'des informations sur la provenance de ta visite : paramètres de campagne présents dans l’URL (utm_source, utm_medium, utm_campaign, utm_term, utm_content), page d’origine (referrer), adresse de la page d’inscription et formulaire utilisé.',
           ]}
         />
@@ -56,6 +56,11 @@ export function PrivacyPolicyFr() {
           qui fournit des statistiques de fréquentation agrégées sans déposer de cookie.
         </p>
         <p>Ton adresse e-mail n’est jamais transmise aux outils de mesure d’audience.</p>
+        <p>
+          Ton adresse IP sert uniquement à limiter les abus (pas plus de quelques inscriptions par
+          minute depuis la même adresse) : elle est gardée en mémoire une minute et n’est pas
+          enregistrée avec ton inscription.
+        </p>
       </LegalSection>
 
       <LegalSection title="3. Finalités et bases légales">
@@ -64,7 +69,7 @@ export function PrivacyPolicyFr() {
             <>
               <strong>Te prévenir du lancement de l’application</strong> et t’envoyer un e-mail de
               confirmation d’inscription : sur la base de ton consentement, donné en soumettant le
-              formulaire.
+              formulaire, sous lequel une phrase renvoie vers cette page.
             </>,
             <>
               <strong>Comprendre d’où viennent nos inscrits</strong> (efficacité de nos campagnes et
@@ -95,7 +100,7 @@ export function PrivacyPolicyFr() {
             </>,
             <>
               <strong>Supabase, Inc.</strong> : hébergement de la base de données où est enregistrée
-              la liste d’attente.
+              la liste d’attente, dans la région Europe de l’Ouest (Paris).
             </>,
             <>
               <strong>Resend</strong> (États-Unis) : envoi des e-mails (confirmation d’inscription,

@@ -22,20 +22,20 @@ export function LegalNoticeEn() {
     >
       <LegalSection title="Publisher">
         <p>
-          {LEGAL.publisher}
+          {LEGAL.publisher.en}
           <br />
-          {LEGAL.legalForm}
+          {LEGAL.legalForm.en}
           <br />
           {LEGAL.address}
           <br />
-          {LEGAL.registration}
+          {LEGAL.registration.en}
           <br />
           Contact: <MailLink email={LEGAL.contactEmail} />
         </p>
       </LegalSection>
 
       <LegalSection title="Publication director">
-        <p>{LEGAL.publicationDirector}</p>
+        <p>{LEGAL.publicationDirector.en}</p>
       </LegalSection>
 
       <LegalSection title="Hosting">
