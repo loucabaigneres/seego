@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router';
-import { KeyboardAvoidingView, Platform } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native';
 
 import { DeleteAccountForm } from '@/features/auth/components/DeleteAccountForm';
 import { SettingsHeader } from '@/features/profile/components/SettingsHeader';
@@ -22,7 +22,7 @@ export default function DeleteAccountScreen() {
     // Same as the auth screens: lifts the confirmation field above the keyboard on iOS.
     <KeyboardAvoidingView
       className="flex-1"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <Screen scroll contentClassName="gap-8">
         <SettingsHeader title="Supprimer mon compte" />

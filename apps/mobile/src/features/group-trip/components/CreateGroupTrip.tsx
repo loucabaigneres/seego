@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, View } from 'react-native';
 
 import { TRIP_TITLE_MAX_LENGTH } from '@/domain/trip';
 import { tripDisplayTitle, tripPickerDetails } from '@/domain/trip-summary';
@@ -181,7 +181,7 @@ export function CreateGroupTrip() {
   return (
     <KeyboardAvoidingView
       className="flex-1"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <Screen scroll contentClassName="gap-6" footer={footer}>
         <IconButton

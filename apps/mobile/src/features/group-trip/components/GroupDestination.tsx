@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { isDestinationPending } from '@/domain/group';
@@ -30,7 +30,7 @@ export function GroupDestination({ trip, group }: GroupDestinationProps) {
     <SafeAreaView edges={['top']} className="flex-1 bg-brand">
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <View className="flex-row justify-between px-3.5 pt-2">
           <IconButton

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, View } from 'react-native';
 
 import { IconButton, Screen, SegmentedControl, Text, Wordmark } from '@/ui';
 import { ArrowLeftIcon, XIcon } from '@/ui/icons';
@@ -30,7 +30,7 @@ export function AuthLayout({ title, tab, overline, subtitle, children }: AuthLay
   return (
     <KeyboardAvoidingView
       className="flex-1"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <Screen scroll contentClassName="gap-5 pt-2">
         {tab ? (

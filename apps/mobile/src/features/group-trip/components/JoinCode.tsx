@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, TextInput, View } from 'react-native';
 
 import { colors } from '@seego/ui';
 import { Button, cn, IconButton, Screen, Text } from '@/ui';
@@ -63,7 +63,7 @@ export function JoinCode({ initialCode = '', error }: { initialCode?: string; er
   return (
     <KeyboardAvoidingView
       className="flex-1"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <Screen scroll contentClassName="gap-7" footer={footer}>
         <IconButton
