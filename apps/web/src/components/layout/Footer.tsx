@@ -27,6 +27,9 @@ export function Footer() {
             <Link to="/confidentialite" className={LINK_CLASS}>
               Confidentialité
             </Link>
+            <Link to="/cgu" className={LINK_CLASS}>
+              CGU
+            </Link>
             {analyticsEnabled && (
               <button type="button" onClick={resetConsent} className={`cursor-pointer ${LINK_CLASS}`}>
                 Gérer mes cookies

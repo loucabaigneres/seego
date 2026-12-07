@@ -16,6 +16,8 @@ const joinInput = z.object({
   utmContent: z.string().max(150).optional(),
   referrer: z.string().max(2048).optional(),
   landingPageUrl: z.string().max(2048).optional(),
+  // The consent notice shown under the form, in the visitor's language (stored as proof).
+  consentText: z.string().trim().min(1).max(500).optional(),
 });
 
 export const waitlistRouter = createTRPCRouter({
@@ -31,6 +33,9 @@ export const waitlistRouter = createTRPCRouter({
     .input(joinInput)
     .mutation(async ({ ctx, input }) => {
       const email = input.email.trim().toLowerCase();
+      const consent = input.consentText
+        ? { consentText: input.consentText, consentedAt: new Date() }
+        : {};
 
       const inserted = await ctx.db
         .insert(waitlistLeads)
@@ -43,10 +48,11 @@ export const waitlistRouter = createTRPCRouter({
           utmContent: input.utmContent,
           referrer: input.referrer,
           landingPageUrl: input.landingPageUrl,
+          ...consent,
         })
         .onConflictDoUpdate({
           target: waitlistLeads.email,
-          set: { unsubscribedAt: null },
+          set: { unsubscribedAt: null, ...consent },
           // Only touch rows that opted out; an active lead stays untouched (no row returned).
           setWhere: isNotNull(waitlistLeads.unsubscribedAt),
         })

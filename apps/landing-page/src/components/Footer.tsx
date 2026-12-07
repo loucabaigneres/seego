@@ -31,6 +31,9 @@ export function Footer() {
             <a href={ROUTES.privacy} className={linkClass}>
               {t.footer.privacy}
             </a>
+            <a href={ROUTES.terms} className={linkClass}>
+              {t.footer.terms}
+            </a>
             {analyticsEnabled && (
               <button
                 type="button"

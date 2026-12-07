@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { LEGAL } from '../lib/legal';
+import { LEGAL } from '@/config/legal';
 
 // Same look as the landing page legal pages (apps/landing-page/src/components/legal).
 const LINK_CLASS =
@@ -68,6 +68,14 @@ export function MailLink({ email }: { email: string }) {
 export function PrivacyLink({ children }: { children: ReactNode }) {
   return (
     <Link to="/confidentialite" className={LINK_CLASS}>
+      {children}
+    </Link>
+  );
+}
+
+export function TermsLink({ children }: { children: ReactNode }) {
+  return (
+    <Link to="/cgu" className={LINK_CLASS}>
       {children}
     </Link>
   );

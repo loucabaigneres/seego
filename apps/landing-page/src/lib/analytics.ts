@@ -40,6 +40,9 @@ export function initAnalytics(): void {
     api_host: env.VITE_POSTHOG_HOST,
     defaults: '2026-01-30', // pageviews, autocapture and anonymous-profile defaults
     opt_out_capturing_by_default: true,
+    // Session replay is on in the shared PostHog project for the web app only: the landing
+    // page's privacy policy does not cover it.
+    disable_session_recording: true,
     // Tags every event (pageviews and autocapture included) so the web app and the landing
     // page can share one PostHog project and still be told apart reliably, with the language
     // the page was shown in (<html lang>, kept in sync by the I18nProvider).

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useI18n } from '../i18n/context';
 import { track } from '../lib/analytics';
+import { ROUTES } from '../lib/legal';
 import { isValidEmail, submitWaitlist } from '../lib/waitlist';
 
 type Status = 'idle' | 'loading' | 'error';
@@ -64,7 +65,8 @@ export function WaitlistForm({
     setStatus('loading');
     setError(null);
     try {
-      await submitWaitlist(email, position);
+      const consentText = `${t.waitlist.consentBefore}${t.waitlist.consentLink}${t.waitlist.consentAfter}`;
+      await submitWaitlist(email, position, consentText);
       onJoined(email);
     } catch {
       track('waitlist_submit_failed', { position, reason: 'server_error' });
@@ -122,6 +124,19 @@ export function WaitlistForm({
           )}
         </button>
       </div>
+
+      <p
+        className={`mt-2.5 text-[11px] leading-snug text-ink-muted ${align === 'start' ? 'text-center lg:text-left' : 'text-center'}`}
+      >
+        {t.waitlist.consentBefore}
+        <a
+          href={ROUTES.privacy}
+          className="font-semibold text-ink underline decoration-accent/50 underline-offset-2 hover:decoration-accent"
+        >
+          {t.waitlist.consentLink}
+        </a>
+        {t.waitlist.consentAfter}
+      </p>
 
       {error && (
         <p className="mt-2.5 text-xs font-semibold text-brand" role="alert">

@@ -1,6 +1,8 @@
 import { Redirect, router } from 'expo-router';
+import { View } from 'react-native';
 
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
+import { openLegalPage } from '@/features/auth/lib/legal-links';
 import { AccountEmail } from '@/features/profile/components/AccountEmail';
 import { EditNameForm } from '@/features/profile/components/EditNameForm';
 import { SettingsHeader } from '@/features/profile/components/SettingsHeader';
@@ -42,6 +44,15 @@ export default function SettingsScreen() {
         size="sm"
         onPress={() => router.push('/delete-account')}
       />
+      <View className="flex-row justify-center gap-2">
+        <Button label="CGU" variant="text" size="sm" onPress={() => openLegalPage('terms')} />
+        <Button
+          label="Confidentialité"
+          variant="text"
+          size="sm"
+          onPress={() => openLegalPage('privacy')}
+        />
+      </View>
     </Screen>
   );
 }

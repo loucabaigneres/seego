@@ -1,6 +1,6 @@
 import { analyticsEnabled, resetConsent } from '@/lib/analytics';
-import { LEGAL } from '../lib/legal';
-import { LegalLayout, LegalList, LegalSection, MailLink } from './LegalLayout';
+import { LEGAL } from '@/config/legal';
+import { LegalLayout, LegalList, LegalSection, MailLink, TermsLink } from './LegalLayout';
 
 export function PrivacyPolicy() {
   return (
@@ -36,7 +36,8 @@ export function PrivacyPolicy() {
         </p>
         <p>
           <strong>Tes sessions.</strong> À chaque connexion, nous enregistrons l’adresse IP et le
-          navigateur utilisés, pour sécuriser ton compte.
+          navigateur utilisés, pour sécuriser ton compte. Ils sont conservés avec la session et
+          effacés quand tu te déconnectes ou supprimes ton compte.
         </p>
         <p>
           <strong>Tes voyages.</strong> Tes préférences de voyage (paysages, ambiances, climats,
@@ -61,6 +62,13 @@ export function PrivacyPolicy() {
           nom ni à ton adresse e-mail. Nous conservons aussi la provenance de ta première visite
           (paramètres de campagne présents dans l’URL, comme utm_source, domaine du site d’origine
           et page d’arrivée) pour savoir quels canaux font connaître Seego.
+        </p>
+        <p>
+          Avec ce même accord, PostHog peut aussi enregistrer certaines sessions de navigation
+          (replay) : les pages affichées, les clics et les défilements, pour comprendre où le
+          parcours bloque. Tout ce que tu tapes dans les champs de saisie (e-mail, mot de passe,
+          noms, liens importés…) est masqué avant l’envoi et n’est jamais enregistré. Aucun
+          replay n’a lieu sans ton accord.
         </p>
         <p>
           Tant que tu n’as pas répondu au bandeau, ou si tu refuses, PostHog compte seulement les
@@ -89,14 +97,15 @@ export function PrivacyPolicy() {
               voyages de groupe, import d’inspirations, export PDF) et{' '}
               <strong>gérer ton compte</strong> (inscription, confirmation de l’e-mail,
               réinitialisation du mot de passe) : exécution du contrat qui nous lie quand tu
-              utilises Seego.
+              utilises Seego, décrit dans nos{' '}
+              <TermsLink>conditions générales d’utilisation</TermsLink>.
             </>,
             <>
               <strong>Sécuriser les comptes</strong> et prévenir les abus : intérêt légitime.
             </>,
             <>
-              <strong>Mesurer et améliorer l’application</strong> avec PostHog : ton
-              consentement, que tu peux retirer à tout moment.
+              <strong>Mesurer et améliorer l’application</strong> avec PostHog (statistiques et
+              replay de sessions) : ton consentement, que tu peux retirer à tout moment.
             </>,
             <>
               <strong>Compter les visites de façon anonyme et sans cookie</strong> (avant ou sans
@@ -126,21 +135,22 @@ export function PrivacyPolicy() {
               <strong>Render Services, Inc.</strong> (États-Unis) : hébergement de l’API.
             </>,
             <>
-              <strong>Supabase, Inc.</strong> : hébergement de la base de données.
+              <strong>Supabase, Inc.</strong> : hébergement de la base de données, dans la
+              région Europe de l’Ouest (Paris).
             </>,
             <>
               <strong>Resend</strong> (États-Unis) : envoi des e-mails (code de confirmation,
               réinitialisation du mot de passe).
             </>,
             <>
-              <strong>Google</strong> (modèle d’IA Gemini) : analyse du contenu public des
+              <strong>Google</strong> (États-Unis, modèle d’IA Gemini) : analyse du contenu public des
               publications que tu importes. Seul ce contenu lui est transmis, jamais les
               informations de ton compte.
             </>,
             <>
-              <strong>PostHog</strong> : mesure d’audience, avec un hébergement des données dans
-              l’Union européenne : mesure détaillée si tu y as consenti, sinon comptage anonyme
-              des visites sans cookie.
+              <strong>PostHog</strong> : mesure d’audience et replay de sessions, avec un
+              hébergement des données dans l’Union européenne : mesure détaillée si tu y as
+              consenti, sinon comptage anonyme des visites sans cookie.
             </>,
             <>
               <strong>Functional Software, Inc. (Sentry)</strong> (États-Unis) : suivi des
@@ -156,7 +166,9 @@ export function PrivacyPolicy() {
 
       <LegalSection title="5. Transferts hors de l’Union européenne">
         <p>
-          Certains prestataires sont établis aux États-Unis. Ces transferts sont encadrés par les
+          Certains prestataires sont établis aux États-Unis : Vercel, Render, Resend, Sentry et
+          Google, à qui est envoyé le contenu public des publications que tu importes pour être
+          analysé par Gemini. Ces transferts sont encadrés par les
           clauses contractuelles types de la Commission européenne et, le cas échéant, par le Data
           Privacy Framework UE–États-Unis auquel ces prestataires adhèrent.
         </p>
@@ -166,9 +178,9 @@ export function PrivacyPolicy() {
         <LegalList
           items={[
             'Compte, préférences, voyages et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
-            'Session de connexion : elle expire après 7 jours sans utilisation.',
+            'Session de connexion : elle expire après 7 jours sans utilisation. L’adresse IP et le navigateur enregistrés avec elle sont effacés à ta déconnexion ou à la suppression de ton compte.',
             'Codes de confirmation envoyés par e-mail : 10 minutes.',
-            'Données de mesure d’audience PostHog : 13 mois maximum.',
+            'Données de mesure d’audience PostHog : 13 mois maximum ; enregistrements de sessions (replay) : 30 jours maximum.',
             'Rapports d’erreurs techniques (Sentry) : 90 jours maximum.',
             'Ton choix concernant les cookies : 6 mois, après quoi nous te le redemanderons.',
           ]}

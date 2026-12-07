@@ -10,6 +10,10 @@ export const waitlist: Messages['waitlist'] = {
   joinedTitle: 'You’re on the list!',
   joinedBefore: 'We’ll let',
   joinedAfter: 'know as soon as the mobile app is out.',
+  consentBefore:
+    'By signing up, you agree to receive an e-mail from Seego when the app launches. You can unsubscribe at any time. More in our ',
+  consentLink: 'privacy policy',
+  consentAfter: '.',
 };
 
 export const boardingPass: Messages['boardingPass'] = {

@@ -31,6 +31,12 @@ export const waitlistLeads = pgTable(
 
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 
+    // Proof of consent (GDPR art. 7): the notice shown under the form when it was sent, and
+    // when. Updated when someone who unsubscribed signs up again. Null for leads collected
+    // before the notice existed.
+    consentText: text('consent_text'),
+    consentedAt: timestamp('consented_at', { withTimezone: true }),
+
     // Set when the person opts out of the newsletter (null = still subscribed)
     unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
   },
