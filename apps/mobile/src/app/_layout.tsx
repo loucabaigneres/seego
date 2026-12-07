@@ -9,15 +9,19 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ClipboardLinkBanner } from '@/features/inspirations/components/ClipboardLinkBanner';
 import { ShareIntentRedirect } from '@/features/inspirations/components/ShareIntentRedirect';
+import { useErrorTrackingUser } from '@/hooks/useErrorTrackingUser';
+import { initErrorTracking } from '@/lib/error-tracking';
 import { setupReactQueryForNative } from '@/lib/react-query-native';
 import { queryClient } from '@/lib/trpc';
 import { colors } from '@seego/ui';
 
 // shortcut: NativeWind 4's css-interop touches ImageBackground on load (RN 0.88 deprecation); we never use it. Remove when NativeWind ships a fix.
 LogBox.ignoreLogs(['ImageBackground is deprecated']);
+initErrorTracking();
 setupReactQueryForNative();
 
 export default function RootLayout() {
+  useErrorTrackingUser();
   // Fonts are embedded in the native build by the `expo-font` config plugin (app.json), so they are
   // available from the first frame: nothing to load or wait for here.
   return (
@@ -37,9 +41,14 @@ export default function RootLayout() {
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="discovery" options={{ gestureEnabled: false }} />
             <Stack.Screen name="trip/configure" />
-            <Stack.Screen name="trip/[tripId]" />
+            <Stack.Screen name="trip/[tripId]/index" />
+            <Stack.Screen name="trip/[tripId]/participants" />
+            <Stack.Screen name="group/create" />
             <Stack.Screen name="settings" />
+            <Stack.Screen name="delete-account" />
             <Stack.Screen name="inspiration/import" />
+            <Stack.Screen name="trip/[tripId]/welcome" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="join/index" />
             <Stack.Screen name="join/[inviteCode]" />
             <Stack.Screen name="auth/sign-in" options={{ presentation: 'modal' }} />
             <Stack.Screen name="auth/sign-up" options={{ presentation: 'modal' }} />

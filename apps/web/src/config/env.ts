@@ -3,14 +3,14 @@ import * as z from 'zod';
 // Define strict schema for environment variables
 const envSchema = z.object({
   VITE_API_URL: z.url(),
-  // 'true' => passe par le proxy Vercel `/api/*` au lieu d'appeler VITE_API_URL en cross-site.
-  VITE_USE_API_PROXY: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((v) => v === 'true'),
   // PostHog is optional: without a key (local dev, previews without secrets) tracking is simply off.
   VITE_POSTHOG_KEY: z.string().optional(),
   VITE_POSTHOG_HOST: z.url().default('https://eu.i.posthog.com'),
+
+  // Sentry is optional too: without a DSN (local dev, previews) errors are not reported.
+  VITE_SENTRY_DSN: z.url().optional(),
+  // production / staging: Vercel builds both in production mode, so MODE can't tell them apart.
+  VITE_SENTRY_ENVIRONMENT: z.string().default('development'),
 });
 
 // Parse and validate environment variables

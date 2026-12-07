@@ -21,26 +21,24 @@ No tests in this workspace: pure logic that needs tests lives in the API or is m
 
 ### Environment (`src/config/env.ts`, validated with Zod)
 
-| Variable             | Notes                                                       |
-| -------------------- | ----------------------------------------------------------- |
-| `VITE_API_URL`       | Required. URL of the API (`http://localhost:3000` in local) |
-| `VITE_USE_API_PROXY` | `true` in prod Vercel only (see below), defaults to `false` |
-| `VITE_POSTHOG_KEY`   | Optional: without it, tracking is off                       |
-| `VITE_POSTHOG_HOST`  | Defaults to `https://eu.i.posthog.com`                      |
+| Variable            | Notes                                                       |
+| ------------------- | ----------------------------------------------------------- |
+| `VITE_API_URL`      | Required. URL of the API (`http://localhost:3000` in local) |
+| `VITE_POSTHOG_KEY`  | Optional: without it, tracking is off                       |
+| `VITE_POSTHOG_HOST` | Defaults to `https://eu.i.posthog.com`                      |
 
-## Proxy API (Safari / cookies first-party)
+## API et cookie de session
 
-Safari bloque le cookie de session cross-site (front et API sur des sites différents). En prod,
-le front appelle donc `/api/*` sur son propre domaine : `vercel.json` réécrit ces requêtes vers
-`api/proxy.ts` (fonction edge Vercel), qui relaie vers l'API. Le cookie est posé par le domaine
-du front. `src/lib/api-url.ts` choisit entre proxy et appel direct.
+Le front appelle directement l'API sur `VITE_API_URL` (`credentials: 'include'`). En prod et en
+staging, l'API est sur un sous-domaine de seego.fr (`api.seego.fr`, `api-staging.seego.fr`, custom
+domains Render) : front et API sont same-site, donc Safari (ITP) renvoie le cookie de session posé
+par l'API. Plus besoin de proxy.
 
-- Vercel (projet web) : `API_PROXY_TARGET=https://<url-de-l-api>` et `VITE_USE_API_PROXY=true`
-  (+ `VITE_API_URL` reste requis, il n'est simplement plus utilisé en mode proxy).
-- API : `BETTER_AUTH_URL` = URL du front (ex. `https://app.seego.fr`), et le redirect URI Google
-  devient `https://app.seego.fr/api/auth/callback/google`, sinon le cookie `state` OAuth est
-  posé sur le domaine de l'API et le callback échoue.
-- En local, ne rien définir : le front appelle directement `VITE_API_URL`.
+- Vercel (projet web) : `VITE_API_URL=https://api.seego.fr` (Production) /
+  `https://api-staging.seego.fr` (Preview).
+- API : `BETTER_AUTH_URL` = URL de l'API ; les callbacks OAuth (Google, Apple) sont
+  `https://api.seego.fr/api/auth/callback/<provider>`.
+- Les previews `*.vercel.app` restent cross-site : la connexion n'y marche pas sur Safari.
 
 ## Analytics (PostHog) and acquisition
 
@@ -90,7 +88,6 @@ src/
   lib/              Preconfigured clients and helpers: tRPC + React Query, Better Auth, API URL,
                     analytics, attribution, SEO
   config/env.ts     Validated environment variables
-api/proxy.ts        Vercel edge proxy to the API (production)
 ```
 
 Import anything outside the current folder through the `@/` alias (`@/lib/trpc`,

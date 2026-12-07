@@ -1,9 +1,15 @@
-import { EmptyState } from '@/ui';
-import { MapTrifoldIcon } from '@/ui/icons';
+import * as WebBrowser from 'expo-web-browser';
+import { Pressable, View } from 'react-native';
+
+import { offerHost, placePhotos } from '@/domain/place';
+import { colors } from '@seego/ui';
+import { Text } from '@/ui';
+import { ArrowSquareOutIcon } from '@/ui/icons';
 
 import { useDestinationResult } from '../hooks/useDestinationResult';
 import { useSwipeDeck } from '../hooks/useSwipeDeck';
 import type { DiscoveryPlace } from '../lib/discovery-place';
+import { DeckFinished } from './DeckFinished';
 import { DeckHeader } from './DeckHeader';
 import { ResultSheet } from './ResultSheet';
 import { SwipeActions } from './SwipeActions';
@@ -15,6 +21,10 @@ export function SwipeSession({ tripId, places }: { tripId: string; places: Disco
   const openResult = () => result.open();
   const deck = useSwipeDeck(places, { onLikeGoal: openResult });
   const result = useDestinationResult(tripId, deck.swipes);
+  const detailsOpen = deck.detailsOpen;
+  const offerUrl = detailsOpen ? (deck.cards.at(0)?.url ?? null) : null;
+  const host = offerHost(offerUrl);
+  const photos = places.slice(0, 2).flatMap((place) => placePhotos(place).slice(0, 1));
 
   const restart = () => {
     deck.restart();
@@ -23,19 +33,15 @@ export function SwipeSession({ tripId, places }: { tripId: string; places: Disco
 
   return (
     <>
-      <DeckHeader likeCount={deck.likeCount} onShowResult={result.open} />
+      <DeckHeader likeCount={deck.progressCount} onShowResult={result.open} />
 
       {deck.isFinished ? (
-        <EmptyState
-          className="rounded-card border border-brand/15 bg-surface"
-          icon={MapTrifoldIcon}
-          title="Tu as parcouru tous les lieux !"
-          description="Découvre la destination qui te correspond, ou recommence pour affiner tes goûts."
-          action={
-            deck.likeCount > 0
-              ? { label: 'Voir ma destination', onPress: result.open }
-              : { label: 'Recommencer', onPress: restart }
-          }
+        <DeckFinished
+          seenCount={deck.swipes.length}
+          likeCount={deck.likeCount}
+          photos={photos}
+          onShowResult={result.open}
+          onRestart={restart}
         />
       ) : (
         <SwipeDeck
@@ -44,16 +50,44 @@ export function SwipeSession({ tripId, places }: { tripId: string; places: Disco
           dragX={deck.dragX}
           isLeaving={deck.isLeaving}
           onDecide={deck.decide}
+          detailsOpen={detailsOpen}
+          onDetailsChange={deck.setDetailsOpen}
         />
       )}
 
-      <SwipeActions
-        onSkip={deck.skip}
-        onLike={deck.like}
-        onDetails={deck.toggleDetails}
-        disabled={deck.isFinished || deck.isLeaving}
-        dragX={deck.dragX}
-      />
+      {!deck.isFinished && (
+        <SwipeActions
+          onSkip={deck.skip}
+          onLike={deck.like}
+          onDetails={deck.toggleDetails}
+          disabled={deck.isLeaving}
+          detailsOpen={detailsOpen}
+          dragX={deck.dragX}
+        />
+      )}
+
+      {!deck.isFinished && (
+        // Fixed height: the deck keeps its size when the hint turns into the offer link.
+        <View className="h-11 items-center justify-center">
+          {offerUrl ? (
+            <Pressable
+              role="link"
+              onPress={() => WebBrowser.openBrowserAsync(offerUrl)}
+              hitSlop={8}
+              className="flex-row items-center gap-1.5 active:opacity-80"
+            >
+              <Text variant="label" tone="brand" className="text-control" numberOfLines={1}>
+                {host ? `Voir l’offre sur ${host}` : 'Voir l’offre'}
+              </Text>
+              <ArrowSquareOutIcon size={16} color={colors.brand} />
+            </Pressable>
+          ) : (
+            !detailsOpen && (
+              <Text variant="caption">Glisse la photo vers le haut pour les détails</Text>
+            )
+          )}
+        </View>
+      )}
 
       <ResultSheet
         result={result}

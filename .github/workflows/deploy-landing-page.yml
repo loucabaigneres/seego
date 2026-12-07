@@ -23,26 +23,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Vercel CLI
-        run: npm install -g vercel@latest
-
       - name: Pre-build Monorepo Dependencies
         run: pnpm run build --filter="@seego/database" --filter="@seego/api"
 
       - name: Pull Vercel Environment Information
-        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }} --cwd=apps/landing-page
+        run: pnpm --filter @seego/deploy exec vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }} --cwd="$GITHUB_WORKSPACE/apps/landing-page"
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_LANDING_PAGE }}
 
       - name: Build Project Artifacts (Vercel)
-        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }} --cwd=apps/landing-page
+        run: pnpm --filter @seego/deploy exec vercel build --prod --token=${{ secrets.VERCEL_TOKEN }} --cwd="$GITHUB_WORKSPACE/apps/landing-page"
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_LANDING_PAGE }}
 
       - name: Deploy to Vercel
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }} --cwd=apps/landing-page
+        run: pnpm --filter @seego/deploy exec vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }} --cwd="$GITHUB_WORKSPACE/apps/landing-page"
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_LANDING_PAGE }}

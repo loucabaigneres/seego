@@ -1,5 +1,6 @@
 import { ArrowUpRight, Clock, QrCode } from 'lucide-react';
 import { Reveal } from '../components/Reveal';
+import { useI18n } from '../i18n/context';
 import { track } from '../lib/analytics';
 import { LineReveal, SectionLabel } from './ui';
 
@@ -7,19 +8,17 @@ const FORM_URL = 'https://tally.so/r/RWxa5d';
 
 /** User research questionnaire: a button to the Tally form, plus a luggage-tag QR code. */
 export function SurveySection() {
+  const { t } = useI18n();
   return (
     <section id="avis" className="relative border-t border-line/60">
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:py-28">
         {/* Pitch + button */}
         <div>
-          <SectionLabel index="04">Ton avis</SectionLabel>
+          <SectionLabel index="04">{t.survey.label}</SectionLabel>
           <h2 className="mt-6 text-[clamp(2.4rem,5vw,4.5rem)] font-display font-normal leading-[0.95] tracking-tight text-ink">
-            <LineReveal lines={['Aide-nous à', 'tracer la route.']} />
+            <LineReveal lines={t.survey.title} />
           </h2>
-          <p className="mt-5 max-w-md text-base text-ink-muted">
-            Quelques questions sur ta façon de préparer tes voyages. Tes réponses décident de ce
-            qu’on construit en premier dans l’app.
-          </p>
+          <p className="mt-5 max-w-md text-base text-ink-muted">{t.survey.intro}</p>
 
           <Reveal className="mt-8 flex flex-wrap items-center gap-4">
             <a
@@ -29,14 +28,15 @@ export function SurveySection() {
               rel="noreferrer"
               className="group inline-flex items-center gap-2 rounded-full bg-cta px-6 py-3.5 text-sm font-bold text-ink shadow-lg shadow-cta/30 transition hover:brightness-110 active:scale-95"
             >
-              Répondre au questionnaire
+              {t.survey.cta}
               <ArrowUpRight
                 className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </a>
             <span className="inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-brand">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />3 minutes, anonyme
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              {t.survey.duration}
             </span>
           </Reveal>
         </div>
@@ -56,7 +56,7 @@ export function SurveySection() {
             <div className="shrink-0 rounded-xl bg-surface p-2 sm:p-3">
               <img
                 src="/qr-questionnaire.svg"
-                alt="QR code vers le questionnaire Seego"
+                alt={t.survey.qrAlt}
                 width={144}
                 height={144}
                 className="h-24 w-24 sm:h-36 sm:w-36"
@@ -65,14 +65,14 @@ export function SurveySection() {
             <div className="max-w-[8.5rem] sm:max-w-[11rem]">
               <p className="flex items-center gap-1.5 tabular-nums text-[0.6rem] font-bold uppercase tracking-[0.25em] text-ink-inverse/60">
                 <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                Bagage cabine
+                {t.survey.tag}
               </p>
               {/* On a phone you are already there: the QR is for sharing it around */}
               <p className="mt-2 text-sm font-bold leading-snug lg:hidden">
-                Fais-le scanner à tes potes de voyage.
+                {t.survey.shareMobile}
               </p>
               <p className="mt-2 hidden text-sm font-bold leading-snug lg:block">
-                Plus à l’aise sur ton téléphone ? Scanne et réponds dans le métro.
+                {t.survey.shareDesktop}
               </p>
             </div>
           </div>

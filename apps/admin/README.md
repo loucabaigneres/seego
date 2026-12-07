@@ -81,12 +81,12 @@ Le script écrit aussi dans `admin_role_events` (sans auteur), mais n'envoie pas
 
 - Projet Vercel `seego-admin` (Root Directory `apps/admin`, sans intégration Git), déployé par le job `deploy-admin` de `.github/workflows/cd.yml`, après l'API. Le secret GitHub est `VERCEL_PROJECT_ID_ADMIN`.
 - En staging, la CI attache chaque déploiement de `develop` à `admin-staging.seego.fr` avec `vercel alias set`.
-- Variables Vercel (Production et Preview) : `VITE_API_URL`, `VITE_USE_API_PROXY=true`, `API_PROXY_TARGET` (URL de l'API, sans slash final). Le navigateur appelle `/api/*` sur le domaine de l'admin, et `vercel.json` réécrit ces requêtes vers `api/proxy.ts`, qui relaie vers l'API : le cookie de session est donc first-party.
-- `vercel.json` gère le rewrite de la SPA et les en-têtes de sécurité (`noindex`, CSP `'self'`, `X-Frame-Options: DENY`…). Si l'admin doit appeler un domaine externe, il faut l'ajouter à la CSP.
+- Variable Vercel : `VITE_API_URL` (sans slash final), `https://api.seego.fr` en Production et `https://api-staging.seego.fr` en Preview. Le navigateur appelle directement l'API : admin et API sont sur seego.fr (same-site), le cookie de session posé par l'API est donc accepté par Safari.
+- `vercel.json` gère le rewrite de la SPA et les en-têtes de sécurité (`noindex`, CSP, `X-Frame-Options: DENY`…). `connect-src` autorise `'self'` et les deux domaines de l'API ; si l'admin doit appeler un autre domaine, il faut l'ajouter à la CSP.
 - DNS (GoDaddy) : CNAME `admin` et `admin-staging` vers la valeur affichée par Vercel.
 - Domaines admin déclarés côté API : `trustedOrigins` (`apps/api/src/lib/auth.ts`) et CORS (`apps/api/src/index.ts`).
 - Créer un admin en staging ou en prod : page Administrateurs du back-office ; en secours `DATABASE_URL=<url de la base> pnpm --filter @seego/database db:promote-admin <email>`.
 
 ## À venir
 
-2FA pour les admins (plugin `twoFactor` de Better Auth), puis Google OAuth (URI de redirection `https://admin.seego.fr/api/auth/callback/google`).
+2FA pour les admins (plugin `twoFactor` de Better Auth), puis Google OAuth (même URI de redirection que le web : `https://api.seego.fr/api/auth/callback/google`).

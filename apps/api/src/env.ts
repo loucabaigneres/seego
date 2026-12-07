@@ -7,6 +7,11 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number(),
 
+  // Number of reverse proxies in front of the API (Render's load balancer in production).
+  // Fastify reads the client IP that many hops from the right of X-Forwarded-For; the
+  // rate limits are keyed on it. Defaults to 1 in production, 0 (no proxy) otherwise.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
+
   // Database configuration
   DATABASE_URL: z.url(),
 
@@ -18,9 +23,17 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
 
-  // Sign in with Apple (native iOS): the identity token's audience is the app's bundle ID.
-  // No default: a missing value must stop the API, not fail every Apple sign-in silently.
+  // Sign in with Apple. No defaults: a missing value must stop the API, not fail every Apple
+  // sign-in silently. See "Sign in with Apple" in apps/api/README.md.
+  // Services ID: client of the redirect flow (web, later Android).
+  APPLE_CLIENT_ID: z.string().min(1),
+  // iOS bundle ID: audience of the identity tokens the native app sends.
   APPLE_APP_BUNDLE_IDENTIFIER: z.string().min(1),
+  // Sign in with Apple key (.p8) that signs the client secret.
+  APPLE_TEAM_ID: z.string().min(1),
+  APPLE_KEY_ID: z.string().min(1),
+  // Content of the .p8 file; line breaks may be written as `\n`.
+  APPLE_PRIVATE_KEY: z.string().min(1),
 
   // Frontend URL configuration
   FRONTEND_URL: z.url().default('http://localhost:5173'),
@@ -49,6 +62,11 @@ const envSchema = z.object({
   // Signing secret of the Tally webhook pointing at POST /webhooks/tally (survey e-mails →
   // waitlist leads). When absent, the route answers 503.
   TALLY_SIGNING_SECRET: z.string().min(16).optional(),
+
+  // Sentry error tracking. Optional: without a DSN the SDK is a no-op (local dev, tests).
+  SENTRY_DSN: z.url().optional(),
+  // production / staging: the same Docker image runs both, so NODE_ENV can't tell them apart.
+  SENTRY_ENVIRONMENT: z.string().default('development'),
 });
 
 // Parse and validate environment variables

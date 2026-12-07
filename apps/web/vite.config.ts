@@ -1,3 +1,4 @@
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
@@ -14,6 +15,16 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
+    // Must stay last. Uploads the source maps to Sentry, then removes them from dist/ so they are
+    // never deployed. Only runs with SENTRY_AUTH_TOKEN (CD): without it, no source map is built.
+    sentryVitePlugin({
+      org: 'seegofrance',
+      project: 'web',
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      // Linking commits needs the GitHub integration in Sentry: not set up.
+      release: { setCommits: false },
+      telemetry: false,
+    }),
   ],
   resolve: {
     alias: {
@@ -23,6 +34,8 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true, // Exit if the port is already in use
+    // Quick HTTPS tunnels (`cloudflared tunnel --url http://localhost:5173`).
+    allowedHosts: ['.trycloudflare.com'],
   },
   preview: {
     port: 5173,

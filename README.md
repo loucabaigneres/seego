@@ -84,8 +84,15 @@ BETTER_AUTH_SECRET=generate_a_random_string_here_at_least_10_chars
 BETTER_AUTH_URL=http://localhost:3000
 GOOGLE_CLIENT_ID=found_in_your_google_cloud_console
 GOOGLE_CLIENT_SECRET=found_in_your_google_cloud_console
-# iOS bundle ID (`ios.bundleIdentifier` in apps/mobile/app.json): audience of Sign in with Apple tokens
+# Sign in with Apple (all required, see "Sign in with Apple" in apps/api/README.md)
+# Services ID (redirect flow: web, later Android)
+APPLE_CLIENT_ID=your_services_id
+# iOS bundle ID (`ios.bundleIdentifier` in apps/mobile/app.json): audience of native tokens
 APPLE_APP_BUNDLE_IDENTIFIER=fr.seego.app
+# Sign in with Apple key (.p8): Team ID, Key ID and the file content (line breaks as \n)
+APPLE_TEAM_ID=BSH2PBLALU
+APPLE_KEY_ID=your_key_id
+APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
 FRONTEND_URL=http://localhost:5173
 
 # AI analysis (optional to start the server, required to analyze posts). Format: "provider:model"
@@ -231,8 +238,35 @@ Web, admin and mobile share the same rules, enforced by ESLint (`featureBoundari
 ### 4. CI / CD
 
 - **CI** (`.github/workflows/ci.yml`) runs on every branch except `main`: `format lint build typecheck test` through Turbo.
-- **CD** (`.github/workflows/cd.yml`): `main` deploys to production and `develop` to staging. It builds and pushes the API Docker image, applies the Drizzle migrations, triggers the Render deploy, then deploys web and admin to Vercel.
+- **CD** (`.github/workflows/cd.yml`): `main` deploys to production and `develop` to staging. It builds and pushes the API Docker image, backs up the database (production only), applies the Drizzle migrations, triggers the Render deploy, then deploys web and admin to Vercel. If the backup fails, nothing is migrated or deployed.
+- **Database backups** (`.github/workflows/db-backup.yml`): encrypted `pg_dump` of production every day and before each production migration (staging is not backed up), kept 30 days in Supabase Storage. Setup and restore procedure: "Backups and restore" in `packages/database/README.md`.
 - The landing page is deployed with its own manual workflow (`deploy-landing-page.yml`).
+
+### 5. Pull request labels
+
+Labels show at a glance what each PR is waiting for. Most are set by `.github/workflows/pr-labels.yml`; any label can also be changed by hand.
+
+**Status** (one at a time, set automatically):
+
+| Label                           | Set when                                             | Next move |
+| ------------------------------- | ---------------------------------------------------- | --------- |
+| `statut : en cours`             | The PR is opened as a draft, or converted to draft   | Author    |
+| `statut : à review`             | The PR is opened ready, or marked "Ready for review" | Reviewer  |
+| `statut : changements demandés` | A review is submitted with "Request changes"         | Author    |
+| `statut : à re-review`          | New commits are pushed after "Request changes"       | Reviewer  |
+| `statut : prête à merger`       | A review is submitted with "Approve"                 | Merge     |
+
+Status labels are removed when the PR is closed or merged. To label PRs that were opened before the workflow existed (or to resync them all), run it by hand: **Actions > PR labels > Run workflow**, or `gh workflow run pr-labels.yml`. Each open PR then gets its status from its current state (draft, latest verdict of each reviewer, commits pushed after a "Request changes"), its type and its app labels.
+
+**Set by hand:** `bloquée` (waits for another PR, a decision or an access; stays alongside the status) and `urgent` (review first).
+
+**Set automatically from the PR, never removed by the workflow:**
+
+- Type, from the title (`feat(api): ...`) or else the branch prefix (`feat/123`): `type : feature`, `type : bug`, `type : refacto`, `type : docs`, `type : CI / outillage`.
+- Touched apps and packages: `app : api`, `app : web`, `app : mobile`, `app : admin`, `app : landing`, `pkg : database`, `pkg : ui`.
+- `migration BDD` when a Drizzle migration (`packages/database/drizzle/*.sql`) is added: review it carefully, the CD applies it on deploy.
+- `migration destructive` when a line added to a migration contains `DROP`, `TRUNCATE` or `DELETE FROM`: data can be lost, so a second person reviews it, and the merger checks that the `Backup Database` job of the CD is green before the migration runs.
+- `variables d'env` when `apps/api/src/env.ts` or an `.env.example` changes: add the variables on Render / Vercel before merging.
 
 ---
 

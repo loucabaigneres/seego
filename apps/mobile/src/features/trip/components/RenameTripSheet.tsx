@@ -1,9 +1,9 @@
 import { View } from 'react-native';
 
+import { TRIP_TITLE_MAX_LENGTH } from '@/domain/trip';
 import { Button, Sheet, TextField } from '@/ui';
 
 import type { useTripRename } from '../hooks/useTripRename';
-import { TRIP_TITLE_MAX_LENGTH } from '../lib/trip-title';
 
 export function RenameTripSheet({ rename }: { rename: ReturnType<typeof useTripRename> }) {
   return (
@@ -11,6 +11,7 @@ export function RenameTripSheet({ rename }: { rename: ReturnType<typeof useTripR
       <View className="gap-4">
         <TextField
           label="Titre du voyage"
+          counter={`${rename.value.length} / ${TRIP_TITLE_MAX_LENGTH}`}
           value={rename.value}
           onChangeText={rename.setValue}
           error={rename.error ?? undefined}

@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plane } from 'lucide-react';
 import { motion, useMotionValueEvent, useScroll, type MotionValue } from 'motion/react';
+import { useI18n } from '../i18n/context';
 import { useScrub } from '../lib/useScrub';
 import { SectionLabel } from './ui';
-
-const TEXT =
-  'Trente onglets ouverts, des heures de comparatifs, et toujours pas de billet. Seego transforme la recherche en jeu : tu swipes ce qui te fait vibrer, on trace la route.';
-
-const WORDS = TEXT.split(' ');
 
 // Ribbon designed on a 1440 × 1000 board, then redrawn in real pixels for the section size.
 const DESIGN = { width: 1440, height: 1000 };
@@ -43,6 +39,8 @@ function Word({
 
 /** Big statement whose words light up as you read down, over a ribbon drawn by the scroll. */
 export function Manifesto() {
+  const { t } = useI18n();
+  const words = t.manifesto.text.split(' ');
   const sectionRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -114,14 +112,14 @@ export function Manifesto() {
       </div>
 
       <div className="relative mx-auto max-w-6xl px-5 sm:px-6">
-        <SectionLabel index="01">Manifeste</SectionLabel>
+        <SectionLabel index="01">{t.manifesto.label}</SectionLabel>
         <p className="mt-8 text-[clamp(1.9rem,4.6vw,4rem)] font-extrabold leading-[1.08] tracking-tight text-ink">
-          {WORDS.map((word, i) => (
+          {words.map((word, i) => (
             <Word
               key={`${word}-${i}`}
               word={word}
               progress={scrollYProgress}
-              range={[i / WORDS.length, (i + 1) / WORDS.length]}
+              range={[i / words.length, (i + 1) / words.length]}
             />
           ))}
         </p>

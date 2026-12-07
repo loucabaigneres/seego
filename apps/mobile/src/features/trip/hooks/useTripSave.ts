@@ -26,7 +26,7 @@ export function useTripSave(tripId: string, trip: Trip | null) {
       },
     }),
   );
-  const state = trip ? tripSaveState(trip, user?.id) : 'sign-in';
+  const state = trip ? tripSaveState(trip, !!user) : 'sign-in';
   const { mutate } = mutation;
 
   // The trip screen loses focus under the auth modal and gets it back when the modal closes.
@@ -36,7 +36,7 @@ export function useTripSave(tripId: string, trip: Trip | null) {
       if (!isSavePending.current) return;
       isSavePending.current = false;
       void authClient.getSession().then(({ data }) => {
-        if (trip && tripSaveState(trip, data?.user.id) === 'save') mutate({ tripId });
+        if (trip && tripSaveState(trip, !!data?.user) === 'save') mutate({ tripId });
       });
     }, [trip, mutate, tripId]),
   );

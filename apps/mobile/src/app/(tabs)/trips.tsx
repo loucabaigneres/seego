@@ -1,12 +1,14 @@
-import { RefreshControl } from 'react-native';
+import { KeyboardAvoidingView, RefreshControl } from 'react-native';
 
-import { GroupTripActions } from '@/features/group-trip/components/GroupTripActions';
+import { CreateGroupTripButton } from '@/features/group-trip/components/CreateGroupTripButton';
+import { GroupTripLinks } from '@/features/group-trip/components/GroupTripLinks';
+import { JoinCodeForm } from '@/features/group-trip/components/JoinCodeForm';
 import { useProfileRefresh } from '@/features/profile/hooks/useProfileRefresh';
 import { GuestInvite } from '@/features/profile/components/GuestInvite';
 import { TripList } from '@/features/trips/components/TripList';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { colors } from '@seego/ui';
-import { Screen, Skeleton, Text } from '@/ui';
+import { Screen, Skeleton } from '@/ui';
 
 export default function TripsScreen() {
   const { isSignedIn, isPending } = useAuthSession();
@@ -24,30 +26,33 @@ export default function TripsScreen() {
   if (!isSignedIn) {
     return (
       <Screen edges={['top']}>
-        <GuestInvite />
+        <GuestInvite overline="Mes voyages" />
       </Screen>
     );
   }
 
   return (
-    <Screen
-      scroll
-      edges={['top']}
-      contentClassName="gap-6"
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={refresh}
-          tintColor={colors.brand}
-          colors={[colors.brand]}
+    // Lifts the group join code field above the keyboard.
+    <KeyboardAvoidingView className="flex-1" behavior="padding">
+      <Screen
+        scroll
+        edges={['top']}
+        contentClassName="gap-6"
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={refresh}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+      >
+        <TripList
+          groupJoin={<JoinCodeForm />}
+          groupCreate={<CreateGroupTripButton />}
+          groupLinks={<GroupTripLinks />}
         />
-      }
-    >
-      <Text variant="title" role="heading">
-        Mes voyages
-      </Text>
-      <GroupTripActions />
-      <TripList />
-    </Screen>
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }

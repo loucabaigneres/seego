@@ -34,7 +34,7 @@ export function useTripRename(tripId: string, trip: Trip | null) {
   const value = draft ?? '';
 
   return {
-    canRename: !!user && !!trip && trip.userId === user.id,
+    canRename: !!user && !!trip?.isOwner,
     isOpen: draft !== null,
     open: () => {
       setDraft(current);
