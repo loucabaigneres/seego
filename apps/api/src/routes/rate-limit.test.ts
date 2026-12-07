@@ -7,11 +7,9 @@ vi.mock('../env.js', () => ({ env: { NODE_ENV: 'test' } }));
 const { registerRateLimit } = await import('./rate-limit.js');
 const { RATE_LIMIT_MESSAGE } = await import('../lib/rateLimit.js');
 
-const SECRET = 's'.repeat(32);
-
 async function buildServer() {
   const server = Fastify({ trustProxy: 1 });
-  await registerRateLimit(server, { max: 2, proxySecret: SECRET });
+  await registerRateLimit(server, { max: 2 });
   server.get('/health', async () => ({ status: 'ok' }));
   server.post('/webhooks/resend', async () => ({ ok: true }));
   server.get('/trpc/feed', async () => ({ result: {} }));
@@ -35,18 +33,13 @@ describe('global rate limit', () => {
     });
   });
 
-  it('keeps a separate counter per client IP, including behind the Vercel proxy', async () => {
+  it('keeps a separate counter per client IP', async () => {
     const server = await buildServer();
-    const viaProxy = (ip: string) => ({
-      ...fromIp('76.76.21.21'),
-      'x-seego-proxy-secret': SECRET,
-      'x-seego-client-ip': ip,
-    });
     for (let i = 0; i < 2; i++) {
-      await server.inject({ url: '/trpc/feed', headers: viaProxy('203.0.113.1') });
+      await server.inject({ url: '/trpc/feed', headers: fromIp('203.0.113.1') });
     }
-    const blocked = await server.inject({ url: '/trpc/feed', headers: viaProxy('203.0.113.1') });
-    const other = await server.inject({ url: '/trpc/feed', headers: viaProxy('203.0.113.2') });
+    const blocked = await server.inject({ url: '/trpc/feed', headers: fromIp('203.0.113.1') });
+    const other = await server.inject({ url: '/trpc/feed', headers: fromIp('203.0.113.2') });
     expect(blocked.statusCode).toBe(429);
     expect(other.statusCode).toBe(200);
   });

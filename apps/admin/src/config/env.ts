@@ -2,11 +2,6 @@ import * as z from 'zod';
 
 const envSchema = z.object({
   VITE_API_URL: z.url(),
-  // 'true' => passe par le proxy Vercel `/api/*` au lieu d'appeler VITE_API_URL en cross-site.
-  VITE_USE_API_PROXY: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((v) => v === 'true'),
 
   // Sentry is optional: without a DSN (local dev, previews) errors are not reported.
   VITE_SENTRY_DSN: z.url().optional(),

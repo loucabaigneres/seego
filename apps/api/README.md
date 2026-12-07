@@ -53,7 +53,7 @@ Validated with Zod in `src/env.ts`: the process exits if a variable is missing o
 | --------------------- | ------------------------------------------------------------------------------- |
 | `/api/auth/*`         | Better Auth (Fastify request bridged to a Fetch `Request`)                      |
 | `/trpc`               | tRPC `appRouter`                                                                |
-| `/health`             | Health check (pinged by the `keep-alive` workflow)                              |
+| `/health`             | Health check (pinged by UptimeRobot)                                            |
 | `/image-proxy?url=`   | Proxies known place images (`src/routes/image-proxy.ts`)                        |
 | `/unsubscribe?token=` | Newsletter unsubscribe, GET page + one-click POST (`src/routes/unsubscribe.ts`) |
 
@@ -78,17 +78,12 @@ The client secret is an ES256 JWT signed at runtime with the `.p8` key (`src/lib
 Apple Developer setup (Certificates, Identifiers & Profiles):
 
 1. **App ID** `fr.seego.app` with _Sign in with Apple_ (primary).
-2. **Services ID** (the `APPLE_CLIENT_ID`), _Sign in with Apple_ enabled and grouped with `fr.seego.app`, with one domain and return URL per environment. `BETTER_AUTH_URL` is the front URL (Vercel proxy), so:
-   - production: domain `app.seego.fr`, return URL `https://app.seego.fr/api/auth/callback/apple`;
-   - staging: the staging `BETTER_AUTH_URL` domain, same path.
+2. **Services ID** (the `APPLE_CLIENT_ID`), _Sign in with Apple_ enabled and grouped with `fr.seego.app`, with one domain and return URL per environment. `BETTER_AUTH_URL` is the API URL, so:
+   - production: domain `api.seego.fr`, return URL `https://api.seego.fr/api/auth/callback/apple`;
+   - staging: domain `api-staging.seego.fr`, return URL `https://api-staging.seego.fr/api/auth/callback/apple`.
 3. **Key** with _Sign in with Apple_, configured on `fr.seego.app`: its Key ID and the `.p8` content go in `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY`, the Team ID in `APPLE_TEAM_ID`.
 
-Apple only accepts HTTPS return URLs on registered domains, so the redirect flow cannot run on `localhost`. To test it locally, expose the web app through an HTTPS tunnel and let its dev proxy reach the API, as the Vercel proxy does in production:
-
-1. `apps/web/.env`: `VITE_USE_API_PROXY=true` (the Vite dev server then relays `/api/*` to `http://localhost:3000`).
-2. `cloudflared tunnel --url http://localhost:5173` gives an `https://<name>.trycloudflare.com` URL.
-3. Start the API with `BETTER_AUTH_URL` and `FRONTEND_URL` set to that URL.
-4. In the Services ID, add the tunnel domain and `https://<name>.trycloudflare.com/api/auth/callback/apple` (a new URL at each tunnel start), then open the app through the tunnel URL.
+Apple only accepts HTTPS return URLs on registered domains, so the redirect flow cannot run on `localhost`: test it on staging (`app-staging.seego.fr`).
 
 The native iOS flow works locally as usual.
 

@@ -1,9 +1,9 @@
 import { adminClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
-import { authBaseUrl } from '@/lib/api-url';
+import { env } from '@/config/env';
 
 export const authClient = createAuthClient({
-  baseURL: authBaseUrl,
+  baseURL: env.VITE_API_URL,
   // Envoie le cookie de session sur les requêtes cross-origin (front et API sur des domaines différents)
   fetchOptions: { credentials: 'include' },
   plugins: [adminClient()],
