@@ -8,11 +8,7 @@
   ],
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "/api/proxy?__path=:path*"
-    },
-    {
-      "source": "/((?!api/).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ],

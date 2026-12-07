@@ -89,8 +89,9 @@ export const auth = betterAuth({
       };
     },
   },
-  // Le front (app.seego.fr / *.vercel.app) et l'API sont sur des sites différents :
-  // le cookie de session doit être SameSite=None; Secure pour être renvoyé en cross-site.
+  // L'API est servie sur un sous-domaine de seego.fr (api.seego.fr, api-staging.seego.fr) :
+  // depuis app.seego.fr / admin.seego.fr c'est du same-site, Safari (ITP) renvoie donc le cookie.
+  // SameSite=None; Secure reste nécessaire pour les previews *.vercel.app (cross-site).
   // En local (API en HTTP) on garde les valeurs par défaut. On se base sur l'URL de l'API
   // et non sur NODE_ENV, qui vaut 'development' par défaut s'il n'est pas défini sur l'hébergeur.
   ...(isApiOverHttps

@@ -1,5 +1,4 @@
 import { env } from '@/config/env';
-import { apiBaseUrl } from '@/lib/api-url';
 import * as Sentry from '@sentry/react';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
 import type { ErrorInfo } from 'react';
@@ -17,7 +16,7 @@ export function initErrorTracking(): void {
     environment: env.VITE_SENTRY_ENVIRONMENT,
     // Reports go through our API (POST /sentry-tunnel), not straight to sentry.io: ad blockers
     // drop those requests, and the visitor's IP address never reaches Sentry.
-    tunnel: `${apiBaseUrl}/sentry-tunnel`,
+    tunnel: `${env.VITE_API_URL}/sentry-tunnel`,
     dataCollection: {
       userInfo: false, // the user id is set by useErrorTrackingUser, nothing else
       cookies: false,

@@ -12,10 +12,10 @@ export const SENTRY_TUNNEL_MAX_PER_MINUTE = 60;
 
 /**
  * POST /sentry-tunnel — relays the error reports of the web and admin apps to Sentry
- * (the browser SDK's `tunnel` option, reached through the Vercel `/api/*` proxy in production).
+ * (the browser SDK's `tunnel` option).
  *
  * - Ad blockers drop requests to *.sentry.io, not to our own domain.
- * - The admin's Content-Security-Policy only allows `connect-src 'self'`.
+ * - The admin's Content-Security-Policy only allows its own origin and the API in `connect-src`.
  * - Sentry sees the API's IP address, never the visitor's.
  *
  * Envelopes are forwarded untouched, as raw text, so this route parses any body as a string

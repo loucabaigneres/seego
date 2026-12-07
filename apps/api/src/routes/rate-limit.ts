@@ -1,8 +1,7 @@
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
-import { env } from '../env.js';
-import { RATE_LIMIT_MESSAGE, resolveClientIp } from '../lib/rateLimit.js';
+import { RATE_LIMIT_MESSAGE } from '../lib/rateLimit.js';
 
 /** Broad per-IP ceiling: a normal journey (quiz, swipe, planning) stays far below it. */
 const GLOBAL_MAX_PER_MINUTE = 300;
@@ -22,13 +21,12 @@ function isExempt(request: FastifyRequest): boolean {
  */
 export async function registerRateLimit(
   server: FastifyInstance,
-  { max = GLOBAL_MAX_PER_MINUTE, proxySecret = env.API_PROXY_SECRET } = {},
+  { max = GLOBAL_MAX_PER_MINUTE } = {},
 ) {
   await server.register(rateLimit, {
     global: true,
     max,
     timeWindow: '1 minute',
-    keyGenerator: (request) => resolveClientIp(request, proxySecret),
     allowList: (request) => isExempt(request),
     errorResponseBuilder: (request, context) => {
       if (request.url.startsWith('/trpc')) {

@@ -50,7 +50,7 @@ await server.register(cors, {
       return callback(null, true);
     }
 
-    // Back-office (apps/admin). Normally same-origin through its Vercel proxy.
+    // Back-office (apps/admin).
     if (origin === 'https://admin.seego.fr' || origin === 'https://admin-staging.seego.fr') {
       return callback(null, true);
     }
