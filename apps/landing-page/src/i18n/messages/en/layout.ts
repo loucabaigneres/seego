@@ -33,6 +33,7 @@ export const footer: Messages['footer'] = {
   legalNav: 'Legal information',
   legalNotice: 'Legal notice',
   privacy: 'Privacy',
+  terms: 'Terms of use',
   cookies: 'Manage cookies',
 };
 

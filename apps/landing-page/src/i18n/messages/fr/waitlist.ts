@@ -9,6 +9,12 @@ export const waitlist = {
   // The e-mail address sits between these two parts.
   joinedBefore: 'On prévient',
   joinedAfter: 'dès que l’app mobile sort.',
+  // Consent notice under the form. Sent with each sign-up (text of `consentBefore` + `consentLink`
+  // + `consentAfter`) and stored as proof: rewording it is fine, the new text is what gets stored.
+  consentBefore:
+    'En t’inscrivant, tu acceptes de recevoir un e-mail de Seego au lancement de l’app. Tu peux te désinscrire à tout moment. Plus d’infos dans notre ',
+  consentLink: 'politique de confidentialité',
+  consentAfter: '.',
 };
 
 export const boardingPass = {

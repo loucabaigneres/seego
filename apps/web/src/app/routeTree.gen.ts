@@ -19,6 +19,7 @@ import { Route as ImportVideoRouteImport } from './routes/importVideo';
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password';
 import { Route as DiscoveryRouteImport } from './routes/discovery';
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite';
+import { Route as CguRouteImport } from './routes/cgu';
 import { Route as IndexRouteImport } from './routes/index';
 import { Route as TripConfigureRouteImport } from './routes/trip/configure';
 import { Route as TripTripIdRouteImport } from './routes/trip.$tripId';
@@ -74,6 +75,11 @@ const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
   path: '/confidentialite',
   getParentRoute: () => rootRouteImport,
 } as any);
+const CguRoute = CguRouteImport.update({
+  id: '/cgu',
+  path: '/cgu',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -97,6 +103,7 @@ const JoinInviteCodeRoute = JoinInviteCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
+  '/cgu': typeof CguRoute;
   '/confidentialite': typeof ConfidentialiteRoute;
   '/discovery': typeof DiscoveryRoute;
   '/forgot-password': typeof ForgotPasswordRoute;
@@ -113,6 +120,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute;
+  '/cgu': typeof CguRoute;
   '/confidentialite': typeof ConfidentialiteRoute;
   '/discovery': typeof DiscoveryRoute;
   '/forgot-password': typeof ForgotPasswordRoute;
@@ -130,6 +138,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   '/': typeof IndexRoute;
+  '/cgu': typeof CguRoute;
   '/confidentialite': typeof ConfidentialiteRoute;
   '/discovery': typeof DiscoveryRoute;
   '/forgot-password': typeof ForgotPasswordRoute;
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | '/'
+    | '/cgu'
     | '/confidentialite'
     | '/discovery'
     | '/forgot-password'
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | '/'
+    | '/cgu'
     | '/confidentialite'
     | '/discovery'
     | '/forgot-password'
@@ -180,6 +191,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/cgu'
     | '/confidentialite'
     | '/discovery'
     | '/forgot-password'
@@ -197,6 +209,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  CguRoute: typeof CguRoute;
   ConfidentialiteRoute: typeof ConfidentialiteRoute;
   DiscoveryRoute: typeof DiscoveryRoute;
   ForgotPasswordRoute: typeof ForgotPasswordRoute;
@@ -284,6 +297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfidentialiteRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/cgu': {
+      id: '/cgu';
+      path: '/cgu';
+      fullPath: '/cgu';
+      preLoaderRoute: typeof CguRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/': {
       id: '/';
       path: '/';
@@ -317,6 +337,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CguRoute: CguRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   DiscoveryRoute: DiscoveryRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,

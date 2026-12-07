@@ -37,7 +37,7 @@ export function PrivacyPolicyEn() {
     >
       <LegalSection title="1. Data controller">
         <p>
-          The data controller is {LEGAL.publisher}, {LEGAL.address}. For any question about your
+          The data controller is {LEGAL.publisher.en}, {LEGAL.address}. For any question about your
           data, write to us at <MailLink email={LEGAL.contactEmail} />.
         </p>
       </LegalSection>
@@ -49,7 +49,7 @@ export function PrivacyPolicyEn() {
         <LegalList
           items={[
             'your e-mail address;',
-            'the date you signed up;',
+            'the date you signed up and the text of the notice shown under the form when you sent it, so that your consent can be proven;',
             'information about where your visit came from: campaign parameters in the URL (utm_source, utm_medium, utm_campaign, utm_term, utm_content), referring page (referrer), address of the sign-up page and the form used.',
           ]}
         />
@@ -60,6 +60,10 @@ export function PrivacyPolicyEn() {
           traffic statistics without setting any cookie.
         </p>
         <p>Your e-mail address is never passed on to the audience measurement tools.</p>
+        <p>
+          Your IP address is only used to limit abuse (no more than a few sign-ups a minute from the
+          same address): it is kept in memory for one minute and is not stored with your sign-up.
+        </p>
       </LegalSection>
 
       <LegalSection title="3. Purposes and legal bases">
@@ -67,7 +71,7 @@ export function PrivacyPolicyEn() {
           items={[
             <>
               <strong>Notifying you of the app launch</strong> and sending you a sign-up
-              confirmation e-mail: based on your consent, given by submitting the form.
+              confirmation e-mail: based on your consent, given by submitting the form, under which a notice links to this page.
             </>,
             <>
               <strong>Understanding where our sign-ups come from</strong> (effectiveness of our
@@ -97,7 +101,7 @@ export function PrivacyPolicyEn() {
               <strong>Render Services, Inc.</strong> (United States): API hosting.
             </>,
             <>
-              <strong>Supabase, Inc.</strong>: hosting of the database where the waitlist is stored.
+              <strong>Supabase, Inc.</strong>: hosting of the database where the waitlist is stored, in the West Europe (Paris) region.
             </>,
             <>
               <strong>Resend</strong> (United States): sending e-mails (sign-up confirmation, launch

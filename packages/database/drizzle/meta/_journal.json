@@ -78,6 +78,13 @@
       "when": 1796064192704,
       "tag": "0010_legacy_archive_erasure",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796669828812,
+      "tag": "0011_waitlist_consent",
+      "breakpoints": true
     }
   ]
 }

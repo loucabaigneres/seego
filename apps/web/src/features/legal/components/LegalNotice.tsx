@@ -1,4 +1,4 @@
-import { LEGAL } from '../lib/legal';
+import { LEGAL } from '@/config/legal';
 import { LegalLayout, LegalSection, MailLink, PrivacyLink } from './LegalLayout';
 
 export function LegalNotice() {
