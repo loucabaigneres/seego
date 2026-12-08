@@ -1,10 +1,19 @@
 import { initTRPC, TRPCError } from '@trpc/server';
+import { z, ZodError } from 'zod';
 import { FixedWindowLimiter, RATE_LIMIT_MESSAGE } from '../lib/rateLimit.js';
 import type { Context } from './context.js';
+
+// Zod's built-in messages (the ones a schema does not override) in French, since clients show them.
+z.config(z.locales.fr());
 
 // Init tRPC with the context type
 const t = initTRPC.context<Context>().create({
   // transformer: superjson
+  // An input refused by Zod would otherwise reach the client as its issues serialized to JSON.
+  errorFormatter: ({ shape, error }) =>
+    error.cause instanceof ZodError
+      ? { ...shape, message: error.cause.issues[0]?.message ?? 'Données invalides.' }
+      : shape,
 });
 
 export const createTRPCRouter = t.router;

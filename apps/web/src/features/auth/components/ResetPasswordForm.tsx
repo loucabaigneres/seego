@@ -2,6 +2,7 @@ import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { Link, useNavigate } from '@tanstack/react-router';
 import React, { useState } from 'react';
+import { authErrorMessage } from '../lib/errors';
 import { AuthCard } from './AuthCard';
 import { AuthField } from './AuthField';
 import { SubmitButton } from './SubmitButton';
@@ -31,7 +32,7 @@ export function ResetPasswordForm({ token, linkError }: ResetPasswordFormProps) 
     const result = await authClient.resetPassword({ newPassword: password, token });
 
     if (result.error) {
-      setError(result.error.message ?? 'Une erreur est survenue.');
+      setError(authErrorMessage(result.error));
       setLoading(false);
       return;
     }
