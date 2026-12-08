@@ -72,7 +72,7 @@ export function DayTimeline({ day, edit, onReplace, onEdit }: DayTimelineProps) 
             const isLast = index === activities.length - 1;
             return (
               <View key={activity.id} className="flex-row gap-3">
-                <View className="w-[30px] items-center">
+                <View className="w-9 items-center">
                   <Text variant="section" tone="brand">
                     {stepLabel(index + 1)}
                   </Text>

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View, type ViewStyle } from 'react-native';
 
 import { colors } from '@seego/ui';
+import { PrivacyPolicyLink } from '@/features/profile/components/PrivacyPolicyLink';
 import { Button, cn, Text } from '@/ui';
 import { CompassIcon, MapTrifoldIcon, SuitcaseRollingIcon, type AppIcon } from '@/ui/icons';
 
@@ -74,6 +75,7 @@ export function GuestInvite({ overline = 'Ton profil' }: { overline?: string }) 
           variant="outline"
           onPress={() => router.push('/auth/sign-up')}
         />
+        <PrivacyPolicyLink />
       </View>
     </View>
   );
