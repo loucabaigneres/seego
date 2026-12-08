@@ -1,5 +1,8 @@
 import {
+  currentStep,
+  GUEST_TRIP_CONFIG_STEPS,
   initialTripConfigState,
+  isLastStep,
   toSubmitInput,
   tripConfigProgress,
   tripConfigReducer,
@@ -97,6 +100,14 @@ describe('tripConfigReducer', () => {
   it('reports progress, counting only the steps completed', () => {
     expect(tripConfigProgress(initialTripConfigState)).toBe(0);
     expect(tripConfigProgress({ ...initialTripConfigState, stepIndex: 2 })).toBeCloseTo(2 / 3);
+  });
+
+  it('ends guests on the style step, without the health and dietary questions', () => {
+    const onStyle = reduce(withDate, { type: 'next' });
+    expect(currentStep(onStyle, GUEST_TRIP_CONFIG_STEPS)).toBe('style');
+    expect(isLastStep(onStyle, GUEST_TRIP_CONFIG_STEPS)).toBe(true);
+    expect(isLastStep(onStyle)).toBe(false);
+    expect(tripConfigProgress(onStyle, GUEST_TRIP_CONFIG_STEPS)).toBe(1 / 2);
   });
 
   it('walks forward and back between the bounds', () => {
