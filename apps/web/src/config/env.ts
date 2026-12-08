@@ -5,7 +5,9 @@ const envSchema = z.object({
   VITE_API_URL: z.url(),
   // PostHog is optional: without a key (local dev, previews without secrets) tracking is simply off.
   VITE_POSTHOG_KEY: z.string().optional(),
-  VITE_POSTHOG_HOST: z.url().default('https://eu.i.posthog.com'),
+  // Same-origin reverse proxy (rewrites in vercel.json) so ad blockers don't drop the events;
+  // a neutral path because filter lists already know /ingest. An absolute URL still works.
+  VITE_POSTHOG_HOST: z.string().min(1).default('/sg-x7k'),
 
   // Sentry is optional too: without a DSN (local dev, previews) errors are not reported.
   VITE_SENTRY_DSN: z.url().optional(),
