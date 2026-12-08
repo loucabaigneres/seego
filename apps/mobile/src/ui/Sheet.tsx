@@ -22,6 +22,8 @@ const CLOSE_TIMING = { duration: 240, easing: Easing.in(Easing.cubic) };
 export interface SheetProps {
   visible: boolean;
   onClose: () => void;
+  /** iOS only: the modal is gone, another one (e.g. the share sheet) can now be presented. */
+  onDismiss?: () => void;
   title?: string;
   /** Caption under the title. */
   subtitle?: string;
@@ -34,6 +36,7 @@ export interface SheetProps {
 export function Sheet({
   visible,
   onClose,
+  onDismiss,
   title,
   subtitle,
   headerAction,
@@ -75,6 +78,7 @@ export function Sheet({
       transparent
       animationType="none"
       onRequestClose={onClose}
+      onDismiss={onDismiss}
       statusBarTranslucent
       navigationBarTranslucent
     >
