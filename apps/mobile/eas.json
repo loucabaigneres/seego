@@ -1,0 +1,51 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "node": "24.11.1",
+      "pnpm": "10.33.2"
+    },
+    "development": {
+      "extends": "base",
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development"
+    },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api-staging.seego.fr",
+        "EXPO_PUBLIC_WEB_URL": "https://app-staging.seego.fr",
+        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "staging"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "extends": "base",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.seego.fr",
+        "EXPO_PUBLIC_WEB_URL": "https://app.seego.fr",
+        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "production"
+      },
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal"
+      },
+      "ios": {
+        "ascAppId": "6844204145"
+      }
+    }
+  }
+}

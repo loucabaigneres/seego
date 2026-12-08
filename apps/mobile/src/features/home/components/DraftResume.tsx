@@ -21,7 +21,7 @@ export function DraftResume({ title, onPress }: DraftResumeProps) {
       <Text numberOfLines={1} className="shrink font-display text-[22px] leading-[26px] text-brand">
         {title}
       </Text>
-      <Text variant="caption" className="flex-1">
+      <Text variant="caption" className="grow">
         Brouillon
       </Text>
       <Text variant="label" tone="brand" className="text-[15px] leading-5">

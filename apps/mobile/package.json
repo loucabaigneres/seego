@@ -52,6 +52,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@babel/plugin-transform-react-jsx": "^7.29.7",
     "@seego/api": "workspace:*",
     "@seego/eslint-config": "workspace:*",
     "@seego/ui": "workspace:*",
