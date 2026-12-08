@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useReducer } from 'react';
 
+import { useAuthSession } from '@/hooks/useAuthSession';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { trpc } from '@/lib/trpc';
 
 import {
   currentStep,
+  GUEST_TRIP_CONFIG_STEPS,
   initialTripConfigState,
   isLastStep,
   toSubmitInput,
@@ -15,10 +17,13 @@ import {
   tripConfigReducer,
 } from '../lib/trip-config';
 
-/** The 3-step form of a trip from the swipe flow, then its itinerary generation. */
+/** The 3-step form (2 for guests) of a trip from the swipe flow, then its itinerary generation. */
 export function useTripConfig(tripId: string) {
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(tripConfigReducer, initialTripConfigState);
+  const session = useAuthSession();
+  const steps = session.isSignedIn ? TRIP_CONFIG_STEPS : GUEST_TRIP_CONFIG_STEPS;
+  const lastStep = isLastStep(state, steps);
 
   // Only the destination is read: it is the one field the swipe flow fills in.
   const configuration = useQuery(trpc.getTripConfiguration.queryOptions({ tripId }));
@@ -61,7 +66,7 @@ export function useTripConfig(tripId: string) {
   });
 
   const goForward = () => {
-    if (!isLastStep(state)) {
+    if (!lastStep) {
       dispatch({ type: 'next' });
       return;
     }
@@ -73,20 +78,21 @@ export function useTripConfig(tripId: string) {
 
   return {
     destination,
-    isLoading: configuration.isPending,
+    // Waits for the session: it sets the number of steps.
+    isLoading: configuration.isPending || session.isPending,
     loadFailed: configuration.isError,
     retryLoad: () => configuration.refetch(),
     step: {
-      key: currentStep(state),
+      key: currentStep(state, steps),
       current: state.stepIndex + 1,
-      total: TRIP_CONFIG_STEPS.length,
+      total: steps.length,
       // Fills up to 100 % while the itinerary is generated, like the onboarding quiz.
-      progress: isSubmitting ? 1 : tripConfigProgress(state),
+      progress: isSubmitting ? 1 : tripConfigProgress(state, steps),
     },
     values: state.values,
     errors: state.errors,
     dispatch,
-    isLastStep: isLastStep(state),
+    isLastStep: lastStep,
     goBack,
     goForward,
     isSubmitting,

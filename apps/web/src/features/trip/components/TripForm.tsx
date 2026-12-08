@@ -34,10 +34,12 @@ interface TripFormProps {
   initialStep?: number;
   onSubmit: (data: TripFormValues) => void;
   isLoading?: boolean;
+  /** Guests skip step 3 (health and dietary answers): no account, no consent to collect them. */
+  isGuest?: boolean;
 }
 
-export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading = false }: TripFormProps) {
-  const totalSteps = 3;
+export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading = false, isGuest = false }: TripFormProps) {
+  const totalSteps = isGuest ? 2 : 3;
   const [step, setStep] = useState(Math.min(Math.max(initialStep, 1), totalSteps));
 
   const { register, handleSubmit, control, setValue, getValues, trigger, formState: { errors } } = useForm<TripFormValues>({

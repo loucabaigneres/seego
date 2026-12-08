@@ -31,6 +31,7 @@ function TripConfigurePage() {
       <TripForm
         initialValues={configure.initialValues}
         initialStep={step}
+        isGuest={configure.isGuest}
         onSubmit={configure.submit}
         isLoading={configure.isSubmitting}
       />
