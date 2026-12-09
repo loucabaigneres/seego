@@ -42,8 +42,9 @@ export const creatorRouter = createTRPCRouter({
       ]);
 
       const refusal = applyRefusal({
-        isActiveCreator:
-          isCreatorRole(ctx.user.role) || (profile !== undefined && !profile.revokedAt),
+        // The active profile is the source of truth (as in myApplication and the admin grant):
+        // an admin, or a role left without a profile, may still apply for a creator space.
+        isActiveCreator: profile !== undefined && !profile.revokedAt,
         hasPending: pending !== undefined,
         handleTaken: handleOwner !== undefined,
       });

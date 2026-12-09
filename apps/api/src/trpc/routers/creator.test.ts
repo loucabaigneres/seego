@@ -83,4 +83,12 @@ describe('creator.submitApplication', () => {
       message: 'Tu as déjà une candidature en cours.',
     });
   });
+
+  it('lets an admin without a creator profile apply', async () => {
+    const caller = callerAs({ id: 'u1', role: 'admin' }, dbWithPendingRace());
+    // Reaching the insert (CONFLICT from the race db) means "already creator" did not fire.
+    await expect(caller.creator.submitApplication(validInput)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+  });
 });
