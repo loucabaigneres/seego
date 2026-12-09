@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  computeScores,
-  rankDestinations,
-  recommend,
-  speedMultiplier,
-  VETO_THRESHOLD,
-} from './algorithm.js';
+import { isVetoed, rankDestinations, recommend, VETO_MIN_SKIPS } from './algorithm.js';
 import type { DiscoveryItem, SwipeRecord } from './algorithm.js';
 
 // ─── Test fixtures ─────────────────────────────────────────────────────────────
@@ -53,25 +47,6 @@ function buildCatalog(): DiscoveryItem[] {
 
 // ─── Tests ──────────────────────────────────────────────────────────────────────
 
-describe('speedMultiplier', () => {
-  it('rewards fast likes and penalises slow ones', () => {
-    expect(speedMultiplier(1000, true)).toBe(1.4);
-    expect(speedMultiplier(3000, true)).toBe(1.0);
-    expect(speedMultiplier(8000, true)).toBe(0.7);
-  });
-
-  it('rewards fast skips and penalises slow ones', () => {
-    expect(speedMultiplier(500, false)).toBe(1.4);
-    expect(speedMultiplier(2000, false)).toBe(1.0);
-    expect(speedMultiplier(7000, false)).toBe(0.6);
-  });
-
-  it('is neutral when timing is unknown', () => {
-    expect(speedMultiplier(null, true)).toBe(1.0);
-    expect(speedMultiplier(null, false)).toBe(1.0);
-  });
-});
-
 describe('recommend', () => {
   it('returns no_data with no swipes', () => {
     const catalog = buildCatalog();
@@ -92,12 +67,12 @@ describe('recommend', () => {
     expect(result.destinations[0].country).toBe('Italie');
   });
 
-  it('hard-vetoes a city skipped VETO_THRESHOLD times', () => {
+  it('vetoes a city whose skips clearly outnumber its likes', () => {
     const catalog = buildCatalog();
     const berlin = catalog.filter((i) => i.city === 'Berlin');
     const rome = catalog.filter((i) => i.city === 'Rome');
     const history = [
-      ...berlin.slice(0, VETO_THRESHOLD).map((i) => swipe(i, false, 1000)),
+      ...berlin.slice(0, VETO_MIN_SKIPS).map((i) => swipe(i, false, 1000)),
       ...rome.slice(0, 5).map((i) => swipe(i, true, 1500)),
     ];
     const result = recommend(history, catalog);
@@ -107,39 +82,55 @@ describe('recommend', () => {
     const ranked = rankDestinations(history, catalog);
     expect(ranked.find((d) => d.city === 'Berlin')?.vetoed).toBe(true);
   });
-});
 
-describe('recency weighting', () => {
-  it('weights the most recently liked city higher', () => {
+  it('keeps a liked city that was also skipped a few times', () => {
     const catalog = buildCatalog();
     const rome = catalog.filter((i) => i.city === 'Rome');
-    const madrid = catalog.filter((i) => i.city === 'Madrid');
-
-    // Like Rome first, Madrid last.
-    const historyA = [
-      ...rome.slice(0, 3).map((i) => swipe(i, true)),
-      ...madrid.slice(0, 3).map((i) => swipe(i, true)),
+    const history = [
+      ...rome.slice(0, 5).map((i) => swipe(i, true)),
+      ...rome.slice(5, 7).map((i) => swipe(i, false)),
     ];
-    const scoresA = computeScores(historyA);
-    expect(scoresA['city::Madrid']).toBeGreaterThan(scoresA['city::Rome']);
-
-    // Reverse the order: Rome should now win.
-    const historyB = [
-      ...madrid.slice(0, 3).map((i) => swipe(i, true)),
-      ...rome.slice(0, 3).map((i) => swipe(i, true)),
-    ];
-    const scoresB = computeScores(historyB);
-    expect(scoresB['city::Rome']).toBeGreaterThan(scoresB['city::Madrid']);
+    const result = recommend(history, catalog);
+    expect(result.vetoedCities).not.toContain('Rome');
+    expect(result.destinations[0].city).toBe('Rome');
   });
 });
 
-describe('speed weighting', () => {
-  it('gives fast likes more impact than slow likes', () => {
-    const catalog = buildCatalog();
-    const rome = catalog.filter((i) => i.city === 'Rome').slice(0, 3);
-    const fast = computeScores(rome.map((i) => swipe(i, true, 800)));
-    const slow = computeScores(rome.map((i) => swipe(i, true, 9000)));
-    expect(fast['city::Rome']).toBeGreaterThan(slow['city::Rome']);
+describe('isVetoed', () => {
+  it('needs several skips and far more skips than likes', () => {
+    expect(isVetoed(0, 2)).toBe(false);
+    expect(isVetoed(0, 3)).toBe(true);
+    expect(isVetoed(1, 3)).toBe(true);
+    expect(isVetoed(2, 5)).toBe(false);
+    expect(isVetoed(5, 2)).toBe(false);
+  });
+});
+
+describe('size bias', () => {
+  it('does not favour the city with more places for a neutral user', () => {
+    const items: DiscoveryItem[] = [];
+    for (let i = 0; i < 40; i++) items.push(makeItem('Annecy', 'France', ['calme']));
+    for (let i = 0; i < 5; i++) items.push(makeItem('Mykonos', 'Grèce', ['calme']));
+    // A like on a tag both cities share: neither city should pull ahead.
+    const liked = makeItem('Ailleurs', 'Nulle part', ['calme']);
+    const ranked = rankDestinations([swipe(liked, true)], [...items, liked]);
+    const annecy = ranked.find((d) => d.city === 'Annecy')!;
+    const mykonos = ranked.find((d) => d.city === 'Mykonos')!;
+    expect(annecy.score).toBeCloseTo(mykonos.score);
+  });
+
+  it('ignores comfort amenities', () => {
+    const items = [makeItem('Rome', 'Italie', ['parking']), makeItem('Paris', 'France', ['calme'])];
+    const liked = makeItem('Ailleurs', 'Nulle part', ['parking']);
+    const ranked = rankDestinations([swipe(liked, true)], [...items, liked]);
+    expect(ranked.find((d) => d.city === 'Rome')!.score).toBe(0);
+  });
+
+  it('tells two cities with the same name apart', () => {
+    const items = [makeItem('Valence', 'Espagne'), makeItem('Valence', 'France')];
+    const ranked = rankDestinations([swipe(items[0], true)], items);
+    expect(ranked[0].country).toBe('Espagne');
+    expect(ranked[1].score).toBe(0);
   });
 });
 

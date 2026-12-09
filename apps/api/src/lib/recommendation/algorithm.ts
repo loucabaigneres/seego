@@ -1,20 +1,22 @@
 /**
- * Swipe-based travel destination recommendation engine.
+ * Swipe-based travel destination recommendation engine (first version, kept for the clients
+ * that still call `discovery.feed` / `rankCities` / `recommendation`; new clients use the
+ * Bayesian model in `model.ts` through `discovery.start` / `discovery.swipe`).
  *
- * Pure, framework-agnostic logic. Given a chronological list of the user's
- * swipes (each carrying its discovery item, direction and optional view
- * duration), it ranks candidate cities by how well they match the user's
- * revealed preferences.
+ * Pure, framework-agnostic logic. Given the user's swipes (each carrying its discovery item and
+ * direction), it ranks candidate cities by how well they match the user's revealed preferences.
  *
  * Scoring pipeline:
- * 1. Each swipe contributes weighted signal to a feature score map.
- * 2. Recency weighting: later swipes count more than early ones.
- * 3. Speed weighting: fast decisive swipes count more than slow/hesitant ones.
- * 4. Hard veto: a city skipped >= VETO_THRESHOLD times is excluded entirely.
- * 5. Cities are scored from the feature map and normalised by size.
+ * 1. Each swipe adds a weight to its city and to its tags. Tags are weighted by their rarity in
+ *    the catalogue; comfort amenities (parking, breakfast…) and the place category are ignored:
+ *    they describe the imported content, not the destination.
+ * 2. A city's score is its own score plus the mean tag score of its places, so a city with
+ *    more places in the catalogue does not score higher.
+ * 3. Veto: a city is excluded only when its skips clearly outnumber its likes.
  */
 
 import type { DiscoveryTags } from '@seego/database';
+import { isComfortAmenity } from './features.js';
 
 export type { DiscoveryTags };
 
@@ -37,7 +39,7 @@ export interface DiscoveryItem {
 export interface SwipeRecord {
   item: DiscoveryItem;
   liked: boolean;
-  /** Time in ms the card was shown before the swipe, or null if unknown. */
+  /** Time in ms the card was shown before the swipe, or null if unknown. Not used any more. */
   viewDurationMs: number | null;
 }
 
@@ -62,57 +64,49 @@ export interface RecommendationResult {
   vetoedCities: string[];
 }
 
-type FeatureType = 'country' | 'city' | 'category' | 'subcategory';
+type FeatureType = 'city' | 'subcategory';
 
 // ─── Weights ──────────────────────────────────────────────────────────────────
 
 const W: Record<FeatureType, { like: number; skip: number }> = {
-  country: { like: 2.0, skip: -1.5 },
   city: { like: 3.5, skip: -3.0 },
-  category: { like: 1.0, skip: -0.6 },
   subcategory: { like: 1.5, skip: -0.9 },
 };
 
-/** A city gets vetoed (excluded) after this many skips. */
-export const VETO_THRESHOLD = 2;
+/** A city is vetoed after at least this many skips… */
+export const VETO_MIN_SKIPS = 3;
+/** …and only when its skips are at least this many times its likes. */
+export const VETO_SKIP_RATIO = 3;
 
 /** Confidence saturates at 1.0 after this many swipes. */
 export const CONFIDENCE_SATURATION = 20;
 
-// ─── Speed multiplier ─────────────────────────────────────────────────────────
-
-/**
- * Fast, decisive swipes carry more signal; slow, hesitant ones carry less.
- * Returns a multiplier applied on top of the base weight.
- */
-export function speedMultiplier(viewDurationMs: number | null, liked: boolean): number {
-  if (viewDurationMs == null) return 1.0;
-  if (liked) {
-    if (viewDurationMs < 2000) return 1.4; // instant crush
-    if (viewDurationMs < 6000) return 1.0; // considered like
-    return 0.7; // hesitant like
-  }
-  if (viewDurationMs < 1500) return 1.4; // instant rejection
-  if (viewDurationMs < 5000) return 1.0; // considered skip
-  return 0.6; // uncertain skip
-}
-
 // ─── Feature extraction ───────────────────────────────────────────────────────
 
-interface Features {
-  country: string | null;
-  city: string | null;
-  category: string | null;
-  subcategories: string[];
+function cityKey(item: Pick<DiscoveryItem, 'city' | 'country'>): string | null {
+  return item.city ? `${item.city}|${item.country ?? ''}` : null;
 }
 
-function extractFeatures(item: DiscoveryItem): Features {
-  return {
-    country: item.country,
-    city: item.city,
-    category: item.tags?.category ?? null,
-    subcategories: item.tags?.subcategory ?? [],
-  };
+/** Tags that describe a taste: comfort amenities are left out. */
+function tasteTags(item: DiscoveryItem): string[] {
+  const raw = item.tags?.subcategory;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((tag): tag is string => typeof tag === 'string' && !isComfortAmenity(tag));
+}
+
+/**
+ * Rarity weight of each tag in the catalogue (inverse document frequency), scaled so the
+ * average tag weighs 1: a tag on 1 place in 3 counts less than a tag on 1 place in 50.
+ */
+export function tagRarity(catalog: DiscoveryItem[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const item of catalog) {
+    for (const tag of new Set(tasteTags(item))) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  const n = catalog.length;
+  const raw = new Map([...counts].map(([tag, count]) => [tag, Math.log((n + 1) / (count + 1))]));
+  const mean = raw.size ? [...raw.values()].reduce((a, b) => a + b, 0) / raw.size : 1;
+  return new Map([...raw].map(([tag, value]) => [tag, mean > 0 ? value / mean : 1]));
 }
 
 function featureKey(type: FeatureType, value: string): string {
@@ -121,46 +115,44 @@ function featureKey(type: FeatureType, value: string): string {
 
 // ─── Score computation ────────────────────────────────────────────────────────
 
-/**
- * Builds the weighted feature score map from the user's swipe history.
- * Recency and speed multipliers are applied per swipe.
- */
-export function computeScores(history: SwipeRecord[]): Record<string, number> {
-  const n = history.length;
+/** Builds the weighted feature score map from the user's swipe history. */
+export function computeScores(
+  history: SwipeRecord[],
+  rarity: Map<string, number> = new Map(),
+): Record<string, number> {
   const scores: Record<string, number> = {};
+  const bump = (key: string, value: number) => {
+    scores[key] = (scores[key] ?? 0) + value;
+  };
 
-  history.forEach(({ item, liked, viewDurationMs }, index) => {
-    // Recency: ramps from 0.5 (first swipe) to 1.0 (latest swipe).
-    const recency = n > 1 ? 0.5 + 0.5 * (index / (n - 1)) : 1.0;
-    const speed = speedMultiplier(viewDurationMs, liked);
-    const mult = recency * speed;
-
-    const f = extractFeatures(item);
-    const action: 'like' | 'skip' = liked ? 'like' : 'skip';
-
-    const bump = (type: FeatureType, value: string | null) => {
-      if (!value) return;
-      const k = featureKey(type, value);
-      scores[k] = (scores[k] ?? 0) + W[type][action] * mult;
-    };
-
-    bump('country', f.country);
-    bump('city', f.city);
-    bump('category', f.category);
-    for (const s of f.subcategories) bump('subcategory', s);
-  });
-
+  for (const { item, liked } of history) {
+    const action = liked ? 'like' : 'skip';
+    const city = cityKey(item);
+    if (city) bump(featureKey('city', city), W.city[action]);
+    for (const tag of tasteTags(item)) {
+      bump(featureKey('subcategory', tag), W.subcategory[action] * (rarity.get(tag) ?? 1));
+    }
+  }
   return scores;
 }
 
-/** Counts how many times each city was skipped (for the veto rule). */
-function computeSkipsByCity(history: SwipeRecord[]): Record<string, number> {
-  const skips: Record<string, number> = {};
+/** Likes and skips of each city (by city and country: two cities can share a name). */
+function countsByCity(history: SwipeRecord[]): Map<string, { likes: number; skips: number }> {
+  const counts = new Map<string, { likes: number; skips: number }>();
   for (const { item, liked } of history) {
-    if (liked || !item.city) continue;
-    skips[item.city] = (skips[item.city] ?? 0) + 1;
+    const key = cityKey(item);
+    if (!key) continue;
+    const entry = counts.get(key) ?? { likes: 0, skips: 0 };
+    if (liked) entry.likes++;
+    else entry.skips++;
+    counts.set(key, entry);
   }
-  return skips;
+  return counts;
+}
+
+/** True when the skips on a city clearly outnumber its likes. */
+export function isVetoed(likes: number, skips: number): boolean {
+  return skips >= VETO_MIN_SKIPS && skips >= VETO_SKIP_RATIO * likes;
 }
 
 // ─── Destination ranking ──────────────────────────────────────────────────────
@@ -173,15 +165,15 @@ export function rankDestinations(
   history: SwipeRecord[],
   catalog: DiscoveryItem[],
 ): DestinationScore[] {
-  const scores = computeScores(history);
-  const skipsByCity = computeSkipsByCity(history);
+  const rarity = tagRarity(catalog);
+  const scores = computeScores(history, rarity);
+  const counts = countsByCity(history);
   const totalSwipes = history.length;
 
-  // Group catalog items by city.
   const byCity = new Map<string, { city: string; country: string; items: DiscoveryItem[] }>();
   for (const item of catalog) {
     if (!item.city || !item.country) continue;
-    const key = `${item.city}|${item.country}`;
+    const key = cityKey(item)!;
     let entry = byCity.get(key);
     if (!entry) {
       entry = { city: item.city, country: item.country, items: [] };
@@ -191,36 +183,27 @@ export function rankDestinations(
   }
 
   const results: DestinationScore[] = [];
-  for (const { city, country, items } of byCity.values()) {
-    const skipCount = skipsByCity[city] ?? 0;
-    const vetoed = skipCount >= VETO_THRESHOLD;
+  for (const [key, { city, country, items }] of byCity) {
+    const { likes, skips } = counts.get(key) ?? { likes: 0, skips: 0 };
+    const vetoed = isVetoed(likes, skips);
 
-    let raw = 0;
-    const breakdown: Record<string, number> = {};
+    const cityScore = scores[featureKey('city', key)] ?? 0;
+    let tagTotal = 0;
     for (const item of items) {
-      const f = extractFeatures(item);
-      const add = (type: FeatureType, value: string | null) => {
-        if (!value) return;
-        const s = scores[featureKey(type, value)] ?? 0;
-        raw += s;
-        breakdown[type] = (breakdown[type] ?? 0) + s;
-      };
-      add('country', f.country);
-      add('city', f.city);
-      add('category', f.category);
-      for (const sub of f.subcategories) add('subcategory', sub);
+      for (const tag of tasteTags(item)) tagTotal += scores[featureKey('subcategory', tag)] ?? 0;
     }
+    // Mean per place: the number of places imported for a city does not change its score.
+    const tagScore = tagTotal / items.length;
 
     results.push({
       city,
       country,
-      // Normalise by sqrt(size) to avoid biasing toward larger cities.
-      score: vetoed ? Number.NEGATIVE_INFINITY : raw / Math.sqrt(items.length),
+      score: vetoed ? Number.NEGATIVE_INFINITY : cityScore + tagScore,
       confidence: Math.min(1, totalSwipes / CONFIDENCE_SATURATION),
-      breakdown,
+      breakdown: { city: cityScore, subcategory: tagScore },
       itemCount: items.length,
       vetoed,
-      skipCount,
+      skipCount: skips,
     });
   }
 

@@ -121,14 +121,34 @@ function applyMaxRunByCategory(items: DiscoveryItem[], maxRun: number): Discover
   return result;
 }
 
-/** Active catalog, sourced from database */
-export async function getCatalog(db: Context['db']): Promise<DiscoveryItem[]> {
-  const rawData = await db
+/** How long the active catalogue stays in memory: it changes a few times a day at most. */
+const CATALOG_TTL_MS = 5 * 60_000;
+const catalogCache = new WeakMap<
+  Context['db'],
+  { loadedAt: number; items: Promise<DiscoveryItem[]> }
+>();
+
+/**
+ * Active catalogue, in database order, kept in memory for a few minutes: it used to be read
+ * again on every swipe. Cached per database client, so tests with their own client never share it.
+ */
+export function getActiveCatalog(db: Context['db']): Promise<DiscoveryItem[]> {
+  const cached = catalogCache.get(db);
+  if (cached && Date.now() - cached.loadedAt < CATALOG_TTL_MS) return cached.items;
+  const items = db
     .select()
     .from(discoveryContent)
-    .where(eq(discoveryContent.isActive, true));
+    .where(eq(discoveryContent.isActive, true))
+    .then((rows) => rows.map(toDiscoveryItem));
+  catalogCache.set(db, { loadedAt: Date.now(), items });
+  // A failed read must not stay cached.
+  items.catch(() => catalogCache.delete(db));
+  return items;
+}
 
-  const catalog = rawData.map(toDiscoveryItem);
+/** Active catalog in feed order: cities alternated, shuffled on every call. */
+export async function getCatalog(db: Context['db']): Promise<DiscoveryItem[]> {
+  const catalog = await getActiveCatalog(db);
   return applyMaxRunByCategory(interleaveByCityRoundRobin(catalog), 3);
 }
 
@@ -170,7 +190,7 @@ export const discoveryRouter = {
       }),
     )
     .query(async ({ ctx, input }) => {
-      const catalog = await getCatalog(ctx.db);
+      const catalog = await getActiveCatalog(ctx.db);
       const history = buildSwipeHistory(input.swipes, catalog);
       const result = recommend(history, catalog, input.topN);
 
@@ -218,7 +238,7 @@ export const discoveryRouter = {
   rankCities: publicProcedure
     .input(z.object({ swipes: z.array(swipeInput) }))
     .query(async ({ ctx, input }) => {
-      const catalog = await getCatalog(ctx.db);
+      const catalog = await getActiveCatalog(ctx.db);
       const history = buildSwipeHistory(input.swipes, catalog);
 
       return rankDestinations(history, catalog).map(({ city, score, vetoed }) => ({
@@ -238,6 +258,8 @@ export const discoveryRouter = {
       z.object({
         tripId: z.string().uuid().nullish(),
         swipes: z.array(swipeInput),
+        /** One of the 3 destinations shown; the best one when absent (older clients). */
+        city: z.object({ city: z.string(), country: z.string() }).nullish(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -246,12 +268,16 @@ export const discoveryRouter = {
       // or a group trip they belong to (members swipe for the group too).
       const inputTrip = input.tripId ? await getAccessibleTrip(ctx, input.tripId) : null;
 
-      const catalog = await getCatalog(ctx.db);
+      const catalog = await getActiveCatalog(ctx.db);
       const history = buildSwipeHistory(input.swipes, catalog);
 
-      // Recompute the recommendation so the saved destination matches the UI.
-      const result = recommend(history, catalog, 1);
-      const top = result.destinations.at(0);
+      // Recompute the recommendation so the saved destination matches the UI: the city the
+      // user picked among the 3 shown, or the best one.
+      const result = recommend(history, catalog, 3);
+      const chosen = input.city;
+      const top = chosen
+        ? result.destinations.find((d) => d.city === chosen.city && d.country === chosen.country)
+        : result.destinations.at(0);
       if (!top) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
