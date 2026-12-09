@@ -11,7 +11,7 @@ ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 ENV TURBO_TELEMETRY_DISABLED=1
 # Same versions as packageManager and the root devDependencies (lockfile).
-RUN npm install -g pnpm@10.33.2 turbo@2.9.6
+RUN npm install -g pnpm@10.33.2 turbo@2.9.14
 WORKDIR /app
 
 # Keeps only the API and the workspace packages it depends on, plus a lockfile cut down to them.
