@@ -111,6 +111,15 @@ RESEND_API_KEY=re_your_resend_api_key
 # Signing secret of the Tally survey webhook pointing at POST /webhooks/tally (production only):
 # e-mails left at the end of the survey become waitlist leads.
 # TALLY_SIGNING_SECRET=
+
+# Creator media (Cloudflare R2, optional: without them the API starts but media uploads fail).
+# Dev uses the shared bucket seego-media-dev; get its R2 API token (scoped to that bucket) from the team.
+# The client uploads straight to the bucket through a presigned URL; keys never leave the API.
+# S3_ENDPOINT=https://<account_id>.r2.cloudflarestorage.com
+# S3_BUCKET=seego-media-dev
+# S3_ACCESS_KEY_ID=
+# S3_SECRET_ACCESS_KEY=
+# MEDIA_PUBLIC_URL=https://pub-<id>.r2.dev
 ```
 
 > ℹ️ `DATABASE_URL` uses the `db` host because the API runs inside Docker. If you run the API outside Docker, use `localhost` instead.

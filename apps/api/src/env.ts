@@ -63,6 +63,15 @@ const envSchema = z.object({
   // waitlist leads). When absent, the route answers 503.
   TALLY_SIGNING_SECRET: z.string().min(16).optional(),
 
+  // Creator media storage (Cloudflare R2, S3 API): the API only signs upload URLs, files go
+  // straight from the client to the bucket. Optional so the API starts without them; media
+  // uploads then fail with a clear error. MEDIA_PUBLIC_URL is the bucket's public domain.
+  S3_ENDPOINT: z.url().optional(),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  MEDIA_PUBLIC_URL: z.url().optional(),
+
   // Sentry error tracking. Optional: without a DSN the SDK is a no-op (local dev, tests).
   SENTRY_DSN: z.url().optional(),
   // production / staging: the same Docker image runs both, so NODE_ENV can't tell them apart.
