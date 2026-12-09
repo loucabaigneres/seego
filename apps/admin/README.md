@@ -42,7 +42,7 @@ Pas de tests pour l'instant.
 
 ```bash
 cp apps/admin/.env.example apps/admin/.env
-docker-compose up -d                         # Postgres + API sur :3000
+docker compose up -d --build                 # Postgres + API sur :3000
 pnpm turbo run dev --filter "@seego/admin"     # http://localhost:5175
 ```
 

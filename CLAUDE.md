@@ -10,7 +10,7 @@ Run from the repo root; target one workspace with `--filter`.
 
 ```bash
 pnpm install                                   # also installs Husky hooks
-docker-compose up -d                           # Postgres (PostGIS) on :5432 + API on :3000 (tsx watch, repo mounted)
+docker compose up -d --build                   # Postgres (PostGIS) on :5432 + API on :3000 (Dockerfile target `dev`, tsx watch, only sources mounted; --build after a dependency change)
 pnpm turbo run dev --filter=@seego/api         # API without Docker (needs apps/api/.env)
 pnpm turbo run dev --filter=@seego/web         # web on :5173
 pnpm turbo run dev --filter=@seego/landing-page  # landing on :5174

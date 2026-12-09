@@ -1,0 +1,6 @@
+# Line endings are LF in the repository and in every checkout, Windows included: Prettier
+# (endOfLine: lf) and the shell scripts (Husky hooks) expect LF.
+* text=auto eol=lf
+
+# Committed with CRLF as published upstream: left untouched.
+packages/ui/fonts/licenses/*.txt -text
