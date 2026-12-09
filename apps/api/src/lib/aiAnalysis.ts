@@ -16,11 +16,7 @@ export interface AnalysisInput {
 }
 
 export type AnalysisErrorReason =
-  | 'missing_key'
-  | 'empty_input'
-  | 'blocked'
-  | 'api_error'
-  | 'bad_response';
+  'missing_key' | 'empty_input' | 'blocked' | 'api_error' | 'bad_response';
 
 export class AnalysisError extends Error {
   readonly reason: AnalysisErrorReason;
