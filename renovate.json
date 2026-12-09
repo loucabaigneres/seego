@@ -1,0 +1,123 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Mises à jour des dépendances. Renovate ouvre des PR vers develop le lundi matin ; rien n'est mergé sans approbation humaine.",
+  "extends": ["config:recommended", ":semanticCommits", ":dependencyDashboard"],
+  "timezone": "Europe/Paris",
+  "schedule": ["before 9am on monday"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "automerge": false,
+  "minimumReleaseAge": "3 days",
+  "labels": ["dépendances"],
+  "postUpdateOptions": ["pnpmDedupe"],
+  "vulnerabilityAlerts": {
+    "labels": ["dépendances", "sécurité"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 9am on the first day of the month"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "pnpm et turbo installés globalement dans le Dockerfile de l'API",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": ["(?<depName>pnpm|turbo)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Type de mise à jour en label, pour le récap Discord",
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["màj : majeure"]
+    },
+    {
+      "matchUpdateTypes": ["minor"],
+      "addLabels": ["màj : mineure"]
+    },
+    {
+      "matchUpdateTypes": ["patch", "digest", "pin", "pinDigest"],
+      "addLabels": ["màj : patch"]
+    },
+    {
+      "groupName": "tRPC",
+      "matchPackageNames": ["@trpc/**"]
+    },
+    {
+      "groupName": "TanStack",
+      "matchPackageNames": ["@tanstack/**"]
+    },
+    {
+      "description": "drizzle-kit génère le SQL des migrations : il doit suivre drizzle-orm",
+      "groupName": "Drizzle",
+      "matchPackageNames": ["drizzle-*"]
+    },
+    {
+      "groupName": "Better Auth",
+      "matchPackageNames": ["better-auth", "@better-auth/**"]
+    },
+    {
+      "groupName": "ESLint",
+      "matchPackageNames": [
+        "eslint",
+        "@eslint/**",
+        "eslint-plugin-*",
+        "eslint-config-*",
+        "typescript-eslint",
+        "@typescript-eslint/**",
+        "globals"
+      ]
+    },
+    {
+      "groupName": "Vitest",
+      "matchPackageNames": ["vitest", "@vitest/**"]
+    },
+    {
+      "groupName": "commitlint",
+      "matchPackageNames": ["@commitlint/**"]
+    },
+    {
+      "groupName": "Sentry",
+      "matchPackageNames": ["@sentry/**"]
+    },
+    {
+      "groupName": "types",
+      "matchPackageNames": ["@types/**"]
+    },
+    {
+      "description": "Même version de pnpm dans packageManager et dans le Dockerfile",
+      "groupName": "pnpm",
+      "matchPackageNames": ["pnpm"]
+    },
+    {
+      "description": "Même version de turbo dans le lockfile et dans le Dockerfile",
+      "groupName": "turbo",
+      "matchPackageNames": ["turbo"]
+    },
+    {
+      "description": "React suit la version du SDK Expo, dans toutes les apps pour garder une seule version : mise à jour à la main lors d'une montée de SDK",
+      "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"],
+      "enabled": false
+    },
+    {
+      "description": "Paquets fixés par le SDK Expo : mis à jour à la main avec `npx expo install --fix` lors d'une montée de SDK",
+      "matchFileNames": ["apps/mobile/package.json"],
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/**",
+        "react-native",
+        "react-native-*",
+        "@react-native/**",
+        "@react-native-*/**",
+        "@sentry/react-native",
+        "babel-preset-expo",
+        "jest-expo",
+        "jest",
+        "@types/jest"
+      ],
+      "enabled": false
+    }
+  ]
+}

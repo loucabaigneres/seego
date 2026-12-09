@@ -1,0 +1,136 @@
+# Récap Renovate sur Discord (T-887).
+# - Le lundi, après le passage de Renovate (PR créées avant 9h) : la liste des PR Renovate ouvertes,
+#   sécurité en tête, avec le type de mise à jour, l'état de la CI et le lien du Dependency Dashboard.
+# - Tout de suite, quand Renovate ouvre une PR de sécurité (titre qui finit par [SECURITY]).
+# Lancé à la main (Actions > Renovate digest > Run workflow), il envoie le récap : utile pour tester.
+# Le webhook Discord est dans le secret DISCORD_WEBHOOK_URL.
+name: Renovate digest
+
+on:
+  schedule:
+    # 9h30 à Paris en hiver, 10h30 en été (le cron GitHub est en UTC).
+    - cron: '30 8 * * 1'
+  pull_request:
+    types: [opened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  digest:
+    name: Récap Discord
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.user.login == 'renovate[bot]' &&
+       contains(github.event.pull_request.title, '[SECURITY]'))
+    steps:
+      - uses: actions/github-script@v9
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        with:
+          script: |
+            const webhook = process.env.DISCORD_WEBHOOK_URL;
+            if (!webhook) {
+              core.setFailed('Secret DISCORD_WEBHOOK_URL manquant.');
+              return;
+            }
+
+            const { owner, repo } = context.repo;
+            const RENOVATE = 'renovate[bot]';
+            const CI_CHECK = 'Quality Check (Monorepo)';
+            const COLORS = { security: 0xc0392b, digest: 0x6b2737 };
+
+            /** Update type from the labels Renovate adds (see renovate.json). */
+            function updateType(pr) {
+              const names = pr.labels.map((label) => label.name);
+              if (names.includes('màj : majeure')) return 'majeure';
+              if (names.includes('màj : mineure')) return 'mineure';
+              if (names.includes('màj : patch')) return 'patch';
+              return 'autre';
+            }
+
+            function isSecurity(pr) {
+              return pr.title.includes('[SECURITY]') || pr.labels.some((label) => label.name === 'sécurité');
+            }
+
+            /** State of the CI check on the PR's last commit. */
+            async function ciState(pr) {
+              const { data } = await github.rest.checks.listForRef({
+                owner,
+                repo,
+                ref: pr.head.sha,
+                check_name: CI_CHECK,
+              });
+              const run = data.check_runs[0];
+              if (!run || run.status !== 'completed') return 'CI en cours';
+              return run.conclusion === 'success' ? 'CI verte' : 'CI rouge';
+            }
+
+            /** "chore(deps): update dependency x to v2 [SECURITY]" -> "update dependency x to v2". */
+            function shortTitle(title) {
+              return title.replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '').replace(/\s*\[SECURITY\]\s*$/, '');
+            }
+
+            async function post(embed) {
+              const response = await fetch(webhook, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: 'Renovate', embeds: [embed] }),
+              });
+              if (!response.ok) {
+                core.setFailed(`Discord a répondu ${response.status} : ${await response.text()}`);
+              }
+            }
+
+            if (context.eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              await post({
+                title: 'Faille de sécurité : mise à jour à relire en priorité',
+                url: pr.html_url,
+                description: `**${shortTitle(pr.title)}**\nPR #${pr.number}, à relire et merger rapidement.`,
+                color: COLORS.security,
+              });
+              return;
+            }
+
+            const prs = (
+              await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 })
+            ).filter((pr) => pr.user.login === RENOVATE);
+
+            const lines = [];
+            const ordered = [...prs.filter(isSecurity), ...prs.filter((pr) => !isSecurity(pr))];
+            for (const pr of ordered) {
+              const tags = [isSecurity(pr) ? 'SÉCURITÉ' : null, updateType(pr), await ciState(pr)]
+                .filter(Boolean)
+                .join(' · ');
+              lines.push(`• [#${pr.number} ${shortTitle(pr.title)}](${pr.html_url})\n  ${tags}`);
+            }
+
+            const dashboard = (
+              await github.paginate(github.rest.issues.listForRepo, {
+                owner,
+                repo,
+                state: 'open',
+                creator: RENOVATE,
+                per_page: 100,
+              })
+            ).find((issue) => issue.title.includes('Dependency Dashboard'));
+
+            let description =
+              lines.length === 0
+                ? 'Aucune PR Renovate ouverte : tout est à jour.'
+                : `${lines.length} PR à relire. Rien n'est mergé sans approbation.\n\n${lines.join('\n')}`;
+            if (dashboard) description += `\n\n[Dependency Dashboard](${dashboard.html_url})`;
+            // Discord caps an embed description at 4096 characters.
+            if (description.length > 4000) description = `${description.slice(0, 3990)}\n…`;
+
+            await post({
+              title: 'Récap des dépendances',
+              description,
+              color: prs.some(isSecurity) ? COLORS.security : COLORS.digest,
+            });
