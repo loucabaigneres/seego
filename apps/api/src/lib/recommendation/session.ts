@@ -113,6 +113,9 @@ export interface ConstraintsInput {
   durationDays: number | null;
   budgetEur: number | null;
   departure: DiscoveryConstraints['departure'];
+  /** Picked on the home page; the city implies its country. */
+  country: string | null;
+  cityId: number | null;
 }
 
 /** Days of a stay from its first to its last day, both included. */
@@ -134,6 +137,8 @@ export function cleanConstraints(input: ConstraintsInput): DiscoveryConstraints 
     durationDays: startDate && endDate ? stayDays(startDate, endDate) : input.durationDays,
     budgetEur: input.budgetEur,
     departure: input.departure,
+    country: input.country,
+    cityId: input.cityId,
   };
 }
 

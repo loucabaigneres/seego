@@ -123,6 +123,24 @@ export function toConstraints(form: ConstraintsForm): {
   };
 }
 
+/** The country, or the city, picked on the home page instead of letting the swipe find it. */
+export interface DestinationScope {
+  country: string | null;
+  cityId: number | null;
+}
+
+/** "Rome, Italie" or "Italie", or null when nothing was picked or the names are not loaded. */
+export function scopeLabelOf(
+  destinations: { country: string; cities: { id: number; name: string }[] }[] | undefined,
+  scope: DestinationScope,
+): string | null {
+  if (scope.country === null) return null;
+  const city = destinations
+    ?.find((entry) => entry.country === scope.country)
+    ?.cities.find((entry) => entry.id === scope.cityId);
+  return city ? `${city.name}, ${scope.country}` : scope.country;
+}
+
 export const DEPARTURE_OPTIONS: ChoiceOption<Departure>[] = [
   { value: 'paris', label: 'Paris' },
   { value: 'lyon', label: 'Lyon' },

@@ -150,3 +150,34 @@ describe('toSubmitInput', () => {
     });
   });
 });
+
+describe('prefill', () => {
+  const trip = { startDate: '2027-05-14', durationDays: 4, averagePrice: 'premium' };
+
+  it('fills the dates and the budget typed before the swipe', () => {
+    const { values } = reduce(initialTripConfigState, { type: 'prefill', trip });
+    expect(values).toMatchObject({
+      startDate: '2027-05-14',
+      endDate: '2027-05-17',
+      averagePrice: 'premium',
+    });
+  });
+
+  it('only fills once, never over the answers given since', () => {
+    const state = reduce(
+      initialTripConfigState,
+      { type: 'prefill', trip },
+      { type: 'set', field: 'averagePrice', value: 'budget' },
+      { type: 'prefill', trip },
+    );
+    expect(state.values.averagePrice).toBe('budget');
+  });
+
+  it('leaves the fields the trip does not know', () => {
+    const { values } = reduce(initialTripConfigState, {
+      type: 'prefill',
+      trip: { startDate: null, durationDays: 4, averagePrice: null },
+    });
+    expect(values).toMatchObject({ startDate: null, endDate: null, averagePrice: 'mid' });
+  });
+});

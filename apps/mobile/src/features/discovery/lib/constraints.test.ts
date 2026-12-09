@@ -1,6 +1,7 @@
 import {
   EMPTY_FORM,
   monthName,
+  scopeLabelOf,
   shownDuration,
   toConstraints,
   withStartDate,
@@ -85,5 +86,19 @@ describe('monthName', () => {
   it('names months 1 to 12', () => {
     expect(monthName(1)).toBe('janvier');
     expect(monthName(12)).toBe('décembre');
+  });
+});
+
+describe('scopeLabelOf', () => {
+  const destinations = [{ country: 'Italie', cities: [{ id: 8, name: 'Rome' }] }];
+
+  it('names the city and its country, or the country alone', () => {
+    expect(scopeLabelOf(destinations, { country: 'Italie', cityId: 8 })).toBe('Rome, Italie');
+    expect(scopeLabelOf(destinations, { country: 'Italie', cityId: null })).toBe('Italie');
+  });
+
+  it('is null when nothing was picked, and the country while the names load', () => {
+    expect(scopeLabelOf(destinations, { country: null, cityId: null })).toBeNull();
+    expect(scopeLabelOf(undefined, { country: 'Italie', cityId: 8 })).toBe('Italie');
   });
 });

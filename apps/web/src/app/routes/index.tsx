@@ -2,7 +2,7 @@ import { HomeHero } from '@/features/home/components/HomeHero';
 import { HowItWorks } from '@/features/home/components/HowItWorks';
 import { SampleItinerary } from '@/features/home/components/SampleItinerary';
 import { StartChoices } from '@/features/home/components/StartChoices';
-import { useStartDirectTrip } from '@/features/home/hooks/useStartDirectTrip';
+import { useDestinationPicker } from '@/features/home/hooks/useDestinationPicker';
 import { track } from '@/lib/analytics';
 import { seo } from '@/lib/seo';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/')({
 
 function IndexPage() {
   const navigate = useNavigate();
-  const directTrip = useStartDirectTrip();
+  const picker = useDestinationPicker();
 
   return (
     <div className="flex flex-1 flex-col bg-background">
@@ -31,11 +31,7 @@ function IndexPage() {
               track('trip_start_clicked', { mode: 'guided', source: 'hero' });
               navigate({ to: '/onboarding' });
             }}
-            onSurprise={() => {
-              track('trip_start_clicked', { mode: 'surprise', source: 'hero' });
-              directTrip.start();
-            }}
-            isSurpriseLoading={directTrip.isStarting}
+            picker={picker}
           />
         }
       />

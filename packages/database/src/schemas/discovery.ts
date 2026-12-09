@@ -74,6 +74,9 @@ export type DiscoveryConstraints = {
   durationDays: number | null; // en jours, déduite des dates quand les deux sont connues
   budgetEur: number | null; // par personne pour le séjour, hors transport
   departure: DepartureCity | null;
+  // Destination choisie sur l'accueil : le swipe se limite à ce pays, ou à cette ville
+  country?: string | null;
+  cityId?: number | null;
 };
 
 /** Réponses du questionnaire « Guide-moi » au début de la session (copie, pour le rejeu). */

@@ -36,9 +36,11 @@ interface TripFormProps {
   isLoading?: boolean;
   /** Guests skip step 3 (health and dietary answers): no account, no consent to collect them. */
   isGuest?: boolean;
+  /** Euros per person typed before the swipe: the budget level is not asked again. */
+  knownBudgetEur?: number | null;
 }
 
-export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading = false, isGuest = false }: TripFormProps) {
+export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading = false, isGuest = false, knownBudgetEur = null }: TripFormProps) {
   const totalSteps = isGuest ? 2 : 3;
   const [step, setStep] = useState(Math.min(Math.max(initialStep, 1), totalSteps));
 
@@ -81,6 +83,8 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
 
   const intensity = useWatch({ control, name: "intensity" });
   const averagePrice = useWatch({ control, name: "averagePrice" });
+  // The budget typed before the swipe already set the level: only shown again on request.
+  const [isChangingBudget, setIsChangingBudget] = useState(false);
   const currentDietary = useWatch({ control, name: "dietaryOptions" });
   const currentMedical = useWatch({ control, name: "medicalOptions" });
 
@@ -269,6 +273,23 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
                 ))}
               </div>
             </fieldset>
+            {knownBudgetEur !== null && !isChangingBudget ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-line-strong bg-background p-4">
+                <div>
+                  <p className="text-sm font-medium text-ink">Budget sur place</p>
+                  <p className="mt-0.5 text-sm text-ink-muted">
+                    {knownBudgetEur.toLocaleString('fr-FR')} € par personne, indiqué avant le swipe
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsChangingBudget(true)}
+                  className="shrink-0 text-sm font-semibold text-brand underline underline-offset-2"
+                >
+                  Changer
+                </button>
+              </div>
+            ) : (
             <fieldset>
               <legend className="block text-sm font-medium mb-2">Budget moyen / personne</legend>
               <div role="radiogroup" aria-label="Budget moyen par personne" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -284,6 +305,7 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
                 ))}
               </div>
             </fieldset>
+            )}
           </div>
         )}
 

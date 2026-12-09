@@ -13,6 +13,9 @@ import { seo } from '@/lib/seo'
 
 const discoverySearchSchema = z.object({
   tripId: z.string().optional(),
+  /** Picked on the home page: the swipe stays in this country, or this city. */
+  country: z.string().optional(),
+  cityId: z.number().int().optional(),
 })
 
 export const Route = createFileRoute('/discovery')({
@@ -33,9 +36,9 @@ export const Route = createFileRoute('/discovery')({
 })
 
 function DiscoveryPage() {
-  const { tripId } = Route.useSearch()
+  const { tripId, country, cityId } = Route.useSearch()
   // `beforeLoad` redirects without a trip.
-  const deck = useDiscoveryDeck(tripId!)
+  const deck = useDiscoveryDeck(tripId!, { country: country ?? null, cityId: cityId ?? null })
 
   if (!deck.hasStarted) {
     return (
@@ -44,6 +47,7 @@ function DiscoveryPage() {
           value={deck.form}
           onChange={deck.setForm}
           errors={deck.formErrors}
+          scopeLabel={deck.scopeLabel}
           onStart={deck.startSession}
           isStarting={deck.isStarting}
           errorMessage={deck.startError}
@@ -79,7 +83,8 @@ function DiscoveryPage() {
             .reverse()}
         </div>
 
-        {deck.topItem?.city && (
+        {/* No "not this city" when the user picked the city themself. */}
+        {deck.topItem?.city && cityId === undefined && (
           <button
             type="button"
             onClick={deck.vetoTopCity}

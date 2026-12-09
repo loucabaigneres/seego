@@ -20,6 +20,7 @@ export { Reveal } from './Reveal';
 export { SCREEN_PADDING, Screen } from './Screen';
 export { SearchField } from './SearchField';
 export { SegmentedControl, type Segment } from './SegmentedControl';
+export { SelectField, type SelectOption } from './SelectField';
 export { Sheet } from './Sheet';
 export { Skeleton } from './Skeleton';
 export { Spinner } from './Spinner';

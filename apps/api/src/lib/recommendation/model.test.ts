@@ -88,8 +88,26 @@ describe('eligibleCities', () => {
   it('relaxes the filters in order while fewer than 3 cities remain', () => {
     // 300 € for 4 days: only cities 1 (60 €/day) and 2 (85 €/day) fit.
     const { cities, relaxed } = eligibleCities(catalogue, constraints({ budgetEur: 300 }), []);
-    expect(relaxed).toEqual(['travel', 'budget']);
+    expect(relaxed).toEqual(['budget']);
     expect(cities).toHaveLength(8);
+  });
+
+  it('keeps only the cities of the country picked', () => {
+    // Cities 1 and 6 are French.
+    const { cities, relaxed } = eligibleCities(catalogue, constraints({ country: 'France' }), []);
+    expect(ids(cities)).toEqual([1, 6]);
+    expect(relaxed).toEqual([]);
+  });
+
+  it('keeps the city picked, relaxing the filters it fails', () => {
+    // City 1 is closed in January.
+    const { cities, relaxed } = eligibleCities(catalogue, constraints({ cityId: 1, month: 1 }), []);
+    expect(ids(cities)).toEqual([1]);
+    expect(relaxed).toEqual(['season']);
+  });
+
+  it('keeps nothing for a country without cities', () => {
+    expect(eligibleCities(catalogue, constraints({ country: 'Japon' }), []).cities).toEqual([]);
   });
 
   it('never keeps a vetoed city', () => {
@@ -210,6 +228,12 @@ describe('proposals', () => {
     const input = session(decisiveSwipes());
     const [first] = proposals(catalogue, input, computeState(catalogue, input));
     expect(first.tempHighC).toBeNull();
+  });
+
+  it('proposes only the city picked, with every place liked there', () => {
+    const input = session(decisiveSwipes(), { constraints: constraints({ cityId: 3 }) });
+    const result = proposals(catalogue, input, computeState(catalogue, input));
+    expect(result.map((p) => p.cityId)).toEqual([3]);
   });
 
   it('never proposes a vetoed city', () => {

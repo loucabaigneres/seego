@@ -8,6 +8,8 @@ const none = {
   durationDays: null,
   budgetEur: null,
   departure: null,
+  country: null,
+  cityId: null,
 };
 
 describe('stayDays', () => {

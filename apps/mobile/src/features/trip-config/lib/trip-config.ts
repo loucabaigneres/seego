@@ -71,6 +71,32 @@ export interface TripConfigState {
   stepIndex: number;
   values: TripConfigValues;
   errors: TripConfigErrors;
+  /** The trip's saved answers were applied: they are never applied twice over the user's. */
+  prefilled: boolean;
+}
+
+/** What the trip already knows, from the answers given before the swipe. */
+export interface StoredTripAnswers {
+  startDate: string | null;
+  durationDays: number | null;
+  averagePrice: string | null;
+}
+
+const AVERAGE_PRICES: readonly string[] = ['budget', 'mid', 'premium'];
+
+/** The form values the trip's saved answers fill in. */
+export function prefillValues(trip: StoredTripAnswers): Partial<TripConfigValues> {
+  const values: Partial<TripConfigValues> = {};
+  if (trip.startDate) {
+    values.startDate = trip.startDate;
+    if (trip.durationDays && trip.durationDays <= MAX_TRIP_DAYS) {
+      values.endDate = addDays(trip.startDate, trip.durationDays - 1);
+    }
+  }
+  if (trip.averagePrice && AVERAGE_PRICES.includes(trip.averagePrice)) {
+    values.averagePrice = trip.averagePrice as AveragePrice;
+  }
+  return values;
 }
 
 type SettableField = Exclude<keyof TripConfigValues, 'numberOfPeople' | 'ages' | ConstraintList>;
@@ -80,6 +106,7 @@ export type TripConfigAction =
   | { type: 'setTravelers'; count: number }
   | { type: 'setAge'; index: number; value: string }
   | { type: 'toggle'; list: ConstraintList; id: string }
+  | { type: 'prefill'; trip: StoredTripAnswers }
   | { type: 'next' }
   | { type: 'back' };
 
@@ -99,6 +126,7 @@ export const initialTripConfigState: TripConfigState = {
     medicalCustom: '',
   },
   errors: {},
+  prefilled: false,
 };
 
 export function currentStep(
@@ -138,6 +166,9 @@ export function tripConfigReducer(
 ): TripConfigState {
   const { values } = state;
   switch (action.type) {
+    case 'prefill':
+      if (state.prefilled) return state;
+      return { ...state, values: { ...values, ...prefillValues(action.trip) }, prefilled: true };
     case 'set': {
       const next = { ...values, [action.field]: action.value };
       // A new departure can leave the return date outside its window: it is picked again.

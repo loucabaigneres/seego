@@ -73,6 +73,7 @@ export function useConfigureTrip(tripId: string | undefined) {
     // Guests are not asked for health or dietary answers (GDPR art. 9: no account, no consent).
     isGuest: !session?.user,
     initialValues: existingTripQuery.data ? tripToFormValues(existingTripQuery.data) : undefined,
+    knownBudgetEur: existingTripQuery.data?.budgetEur ?? null,
     isSubmitting,
     submit,
   };

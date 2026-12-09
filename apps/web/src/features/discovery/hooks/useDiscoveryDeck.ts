@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type ConstraintsErrors,
   type ConstraintsForm,
+  type DestinationScope,
   EMPTY_FORM,
+  scopeLabelOf,
   toConstraints,
 } from '../lib/constraints';
 import { appendCards, DECK_SIZE } from '../lib/deck';
@@ -28,11 +30,17 @@ const IDLE_DRAG: DragState = { x: 0, y: 0, active: false };
  * recorded by `discovery.swipe`, which answers with the next card; the result opens by itself
  * once the model is sure of the destination.
  */
-export function useDiscoveryDeck(tripId: string) {
+export function useDiscoveryDeck(tripId: string, scope: DestinationScope) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [form, setForm] = useState<ConstraintsForm>(EMPTY_FORM);
+  // Names of the country or city picked on the home page, for the constraints screen.
+  const pickable = useQuery({
+    ...trpc.discovery.destinations.queryOptions(),
+    enabled: scope.country !== null,
+  });
+  const scopeLabel = scopeLabelOf(pickable.data, scope);
   const [formErrors, setFormErrors] = useState<ConstraintsErrors>({});
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [deck, setDeck] = useState<DiscoveryItem[]>([]);
@@ -277,14 +285,16 @@ export function useDiscoveryDeck(tripId: string) {
     setShowResult(false);
     setDetail(null);
     save.reset();
-    start.mutate({ tripId, constraints: toConstraints(form).constraints });
+    start.mutate({ tripId, constraints: { ...toConstraints(form).constraints, ...scope } });
   }
 
   /** Checks the answers, then starts the session with them. */
   function startSession() {
     const { constraints, errors } = toConstraints(form);
     setFormErrors(errors);
-    if (Object.keys(errors).length === 0) start.mutate({ tripId, constraints });
+    if (Object.keys(errors).length === 0) {
+      start.mutate({ tripId, constraints: { ...constraints, ...scope } });
+    }
   }
 
   const saveState: SaveState = { isPending: save.isPending, isError: save.isError };
@@ -296,6 +306,7 @@ export function useDiscoveryDeck(tripId: string) {
     form,
     setForm,
     formErrors,
+    scopeLabel,
     startSession,
     isStarting: start.isPending,
     // Never the server's message: it can be a technical one.

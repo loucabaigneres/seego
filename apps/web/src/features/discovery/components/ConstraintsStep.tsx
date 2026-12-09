@@ -19,6 +19,8 @@ interface ConstraintsStepProps {
   onStart: () => void
   isStarting: boolean
   errorMessage: string | null
+  /** The country or city picked on the home page, if any. */
+  scopeLabel: string | null
 }
 
 function Field({
@@ -80,6 +82,7 @@ export function ConstraintsStep({
   onStart,
   isStarting,
   errorMessage,
+  scopeLabel,
 }: ConstraintsStepProps) {
   const durationId = useId()
   const budgetId = useId()
@@ -98,9 +101,16 @@ export function ConstraintsStep({
         className="h-fit w-full max-w-xl rounded-card border border-brand/15 bg-surface p-6 sm:p-8"
       >
         <h1 className="font-display text-3xl font-normal text-ink">Avant de swiper</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Quelques repères pour ne te montrer que des villes possibles. Tout est facultatif.
-        </p>
+        {scopeLabel ? (
+          <p className="mt-1 text-sm text-ink-muted">
+            Destination : <span className="font-semibold text-ink">{scopeLabel}</span>. Quelques
+            repères pour préparer ton voyage, tout est facultatif.
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-ink-muted">
+            Quelques repères pour ne te montrer que des villes possibles. Tout est facultatif.
+          </p>
+        )}
 
         <div className="mt-6 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">

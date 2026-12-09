@@ -20,10 +20,12 @@ export interface SwipeSessionProps {
   session: StartedSession;
   /** Back to the constraints, for a new session. */
   onRestart: () => void;
+  /** False when the user picked the city: "Pas cette ville" makes no sense there. */
+  canVeto: boolean;
 }
 
 /** The deck of a started session: cards chosen by the server, then the 3 destinations. */
-export function SwipeSession({ session, onRestart }: SwipeSessionProps) {
+export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps) {
   // The result opens by itself the first time the model is sure of the destination.
   const openResult = () => result.open();
   const deck = useSwipeDeck(session, { onReady: openResult });
@@ -97,7 +99,7 @@ export function SwipeSession({ session, onRestart }: SwipeSessionProps) {
               </Text>
               <ArrowSquareOutIcon size={16} color={colors.brand} />
             </Pressable>
-          ) : deck.swipeCount === 0 || !topCard?.city ? (
+          ) : deck.swipeCount === 0 || !topCard?.city || !canVeto ? (
             !detailsOpen && (
               <Text variant="caption">Glisse la photo vers le haut pour les détails</Text>
             )

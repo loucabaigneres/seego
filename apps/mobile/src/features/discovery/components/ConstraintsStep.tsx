@@ -21,6 +21,8 @@ export interface ConstraintsStepProps {
   onStart: () => void;
   isStarting: boolean;
   startFailed: boolean;
+  /** The country or city picked on the home page, if any. */
+  scopeLabel: string | null;
 }
 
 /** The questions asked before the swipe, all optional: they set which cities are in play. */
@@ -31,6 +33,7 @@ export function ConstraintsStep({
   onStart,
   isStarting,
   startFailed,
+  scopeLabel,
 }: ConstraintsStepProps) {
   const hasBothDates = !!form.startDate && !!form.endDate;
   const set = <K extends keyof ConstraintsForm>(key: K, value: ConstraintsForm[K]) =>
@@ -64,10 +67,17 @@ export function ConstraintsStep({
         <Text variant="title" role="heading">
           Avant de swiper
         </Text>
-        <Text tone="muted">
-          Tout est facultatif : réponds à ce qui compte pour toi, on ne te montrera que des villes
-          qui collent.
-        </Text>
+        {scopeLabel ? (
+          <Text tone="muted">
+            Destination : <Text className="font-sans-semibold text-ink">{scopeLabel}</Text>. Quelques
+            repères pour préparer ton voyage, tout est facultatif.
+          </Text>
+        ) : (
+          <Text tone="muted">
+            Tout est facultatif : réponds à ce qui compte pour toi, on ne te montrera que des villes
+            qui collent.
+          </Text>
+        )}
       </View>
 
       <View className="gap-2.5">

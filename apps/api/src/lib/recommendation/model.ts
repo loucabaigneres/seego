@@ -57,6 +57,10 @@ export interface Constraints {
   durationDays: number | null;
   budgetEur: number | null;
   departure: string | null;
+  /** The country picked on the home page: only its cities are in play. */
+  country?: string | null;
+  /** The city picked on the home page: the destination is set, the swipe picks the places. */
+  cityId?: number | null;
 }
 
 export interface Quiz {
@@ -333,23 +337,43 @@ function passes(city: ModelCity, constraints: Constraints, filter: RelaxedFilter
   }
 }
 
-/** Cities that can be proposed, relaxing the filters while fewer than 3 remain. */
+/** Cities with enough places to be swiped and proposed. */
+export function playableCities(catalogue: Catalogue): ModelCity[] {
+  return catalogue.cities.filter((city) => city.places.length >= PARAMS.minPlaces);
+}
+
+/**
+ * Cities that can be proposed, within the country or city picked if any, relaxing the filters
+ * while fewer than 3 remain (or fewer than the cities of that country).
+ */
 export function eligibleCities(
   catalogue: Catalogue,
   constraints: Constraints,
   vetoedCityIds: number[],
 ): { cities: ModelCity[]; relaxed: RelaxedFilter[] } {
   const vetoed = new Set(vetoedCityIds);
-  const base = catalogue.cities.filter(
-    (city) => !vetoed.has(city.id) && city.places.length >= PARAMS.minPlaces,
+  const { country, cityId } = constraints;
+  const base = playableCities(catalogue).filter(
+    (city) =>
+      !vetoed.has(city.id) &&
+      (cityId == null || city.id === cityId) &&
+      (country == null || city.country === country),
   );
-  const order: RelaxedFilter[] = ['travel', 'budget', 'season'];
+  if (base.length === 0) return { cities: [], relaxed: [] };
+  const wanted = Math.min(3, base.length);
+  // Only the filters the user set: relaxing one that was never asked means nothing.
+  const asked: Record<RelaxedFilter, boolean> = {
+    travel: constraints.departure !== null,
+    budget: constraints.budgetEur !== null,
+    season: constraints.month !== null,
+  };
+  const order = (['travel', 'budget', 'season'] as const).filter((filter) => asked[filter]);
   for (let relaxedCount = 0; relaxedCount <= order.length; relaxedCount++) {
     const active = order.slice(relaxedCount);
     const cities = base.filter((city) =>
       active.every((filter) => passes(city, constraints, filter)),
     );
-    if (cities.length >= 3 || relaxedCount === order.length) {
+    if (cities.length >= wanted || relaxedCount === order.length) {
       return { cities, relaxed: order.slice(0, relaxedCount) };
     }
   }

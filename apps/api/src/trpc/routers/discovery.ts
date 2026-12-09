@@ -13,7 +13,7 @@ import { z } from 'zod';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { getModelCatalogue } from '../../lib/recommendation/catalogue.js';
-import { MODEL_VERSION } from '../../lib/recommendation/model.js';
+import { MODEL_VERSION, playableCities } from '../../lib/recommendation/model.js';
 import {
   advance,
   averagePriceFor,
@@ -292,6 +292,9 @@ const constraintsInput = z
     durationDays: z.number().int().min(1).max(MAX_STAY_DAYS).nullable(),
     budgetEur: z.number().int().min(50).max(50_000).nullable(),
     departure: z.enum(departureCities).nullable(),
+    /** Picked on the home page instead of letting the swipe find the destination. */
+    country: z.string().min(1).max(80).nullable().default(null),
+    cityId: z.number().int().positive().nullable().default(null),
   })
   .refine((c) => !c.endDate || !!c.startDate, {
     message: 'Indique aussi la date de départ.',
@@ -484,6 +487,24 @@ export const discoveryRouter = {
 
   // ─── Swipe sessions ────────────────────────────────────────────────────────────
 
+  /** The countries and cities that can be picked on the home page: those with places to swipe. */
+  destinations: publicProcedure.query(async ({ ctx }) => {
+    const catalogue = await getModelCatalogue(ctx.db);
+    const byCountry = new Map<string, { id: number; name: string }[]>();
+    for (const city of playableCities(catalogue)) {
+      const cities = byCountry.get(city.country) ?? [];
+      cities.push({ id: city.id, name: city.name });
+      byCountry.set(city.country, cities);
+    }
+    const byName = (a: string, b: string) => a.localeCompare(b, 'fr');
+    return [...byCountry]
+      .sort(([a], [b]) => byName(a, b))
+      .map(([country, cities]) => ({
+        country,
+        cities: cities.sort((a, b) => byName(a.name, b.name)),
+      }));
+  }),
+
   /**
    * Starts a swipe session for a trip, with the constraints asked before the swipe, and returns
    * the first cards. The quiz answers of the trip, if any, give the model its head start.
@@ -494,7 +515,24 @@ export const discoveryRouter = {
     .mutation(async ({ ctx, input }) => {
       const userId = requireCallerIdentity(ctx);
       const { trip: tripRow, isOwner } = await getAccessibleTrip(ctx, input.tripId);
+      const catalogue = await getModelCatalogue(ctx.db);
       const constraints = cleanConstraints(input.constraints);
+
+      // The destination picked on the home page must have places to swipe.
+      if (constraints.country != null || constraints.cityId != null) {
+        const scope = playableCities(catalogue).filter(
+          (city) =>
+            (constraints.cityId == null || city.id === constraints.cityId) &&
+            (constraints.country == null || city.country === constraints.country),
+        );
+        if (scope.length === 0) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Cette destination ne fait pas partie du catalogue.',
+          });
+        }
+        if (constraints.cityId != null) constraints.country = scope[0].country;
+      }
 
       const [answers] = await ctx.db
         .select()
@@ -514,16 +552,13 @@ export const discoveryRouter = {
         })
         .returning();
 
-      // The answers prefill the trip form, without overwriting what the owner already chose.
+      // The answers prefill the trip form. They are the latest the owner gave: each one given
+      // replaces the trip's value (a new session after "Recommencer" may change them).
       if (isOwner) {
         const prefill: Partial<typeof trip.$inferInsert> = {};
-        if (constraints.startDate && tripRow.startDate === null) {
-          prefill.startDate = constraints.startDate;
-        }
-        if (constraints.durationDays && tripRow.durationDays === null) {
-          prefill.durationDays = constraints.durationDays;
-        }
-        if (constraints.budgetEur && tripRow.averagePrice === null) {
+        if (constraints.startDate) prefill.startDate = constraints.startDate;
+        if (constraints.durationDays) prefill.durationDays = constraints.durationDays;
+        if (constraints.budgetEur) {
           prefill.averagePrice = averagePriceFor(constraints.budgetEur, constraints.durationDays);
         }
         if (Object.keys(prefill).length > 0) {
@@ -534,7 +569,7 @@ export const discoveryRouter = {
         }
       }
 
-      const [catalogue, items] = await Promise.all([getModelCatalogue(ctx.db), itemsById(ctx.db)]);
+      const items = await itemsById(ctx.db);
       const { state, picks } = advance(catalogue, toSessionInput(session, []), [], 3);
       return {
         sessionId: session.id,
