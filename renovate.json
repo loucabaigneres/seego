@@ -7,11 +7,13 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "automerge": false,
+  "rangeStrategy": "bump",
   "minimumReleaseAge": "3 days",
   "labels": ["dépendances"],
   "postUpdateOptions": ["pnpmDedupe"],
   "vulnerabilityAlerts": {
-    "labels": ["dépendances", "sécurité"]
+    "labels": ["dépendances", "sécurité"],
+    "rangeStrategy": "bump"
   },
   "lockFileMaintenance": {
     "enabled": true,
