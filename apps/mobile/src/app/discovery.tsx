@@ -3,24 +3,18 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { ConstraintsStep } from '@/features/discovery/components/ConstraintsStep';
 import { SwipeSession } from '@/features/discovery/components/SwipeSession';
 import { useDiscoverySession } from '@/features/discovery/hooks/useDiscoverySession';
-import type { DestinationScope } from '@/features/discovery/lib/constraints';
 import { Screen } from '@/ui';
 
 export default function DiscoveryScreen() {
-  const { tripId, country, cityId } = useLocalSearchParams<{
-    tripId?: string;
-    country?: string;
-    cityId?: string;
-  }>();
+  const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   // Same guard as the web's `beforeLoad`: the deck always belongs to a trip.
   if (!tripId) return <Redirect href="/onboarding" />;
-  const scope = { country: country ?? null, cityId: cityId ? Number(cityId) : null };
-  return <Discovery tripId={tripId} scope={scope} />;
+  return <Discovery tripId={tripId} />;
 }
 
 /** The constraints first, then the deck of the session they start. */
-function Discovery({ tripId, scope }: { tripId: string; scope: DestinationScope }) {
-  const discovery = useDiscoverySession(tripId, scope);
+function Discovery({ tripId }: { tripId: string }) {
+  const discovery = useDiscoverySession(tripId);
 
   if (!discovery.session) {
     return (
@@ -28,7 +22,7 @@ function Discovery({ tripId, scope }: { tripId: string; scope: DestinationScope 
         form={discovery.form}
         onChange={discovery.setForm}
         errors={discovery.errors}
-        scopeLabel={discovery.scopeLabel}
+        destinations={discovery.destinations}
         onStart={discovery.start}
         isStarting={discovery.isStarting}
         startFailed={discovery.startFailed}
@@ -43,7 +37,7 @@ function Discovery({ tripId, scope }: { tripId: string; scope: DestinationScope 
         key={discovery.session.sessionId}
         session={discovery.session}
         onRestart={discovery.restart}
-        canVeto={scope.cityId === null}
+        canVeto={!discovery.isCityPicked}
       />
     </Screen>
   );

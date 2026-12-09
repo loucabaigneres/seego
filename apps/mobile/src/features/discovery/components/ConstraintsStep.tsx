@@ -1,14 +1,28 @@
 import { Pressable, View } from 'react-native';
 
 import { addDays, parseIsoDate } from '@/domain/date';
-import { Button, Chip, DateField, IconButton, Notice, Screen, Text, TextField } from '@/ui';
+import {
+  Button,
+  Chip,
+  DateField,
+  ErrorState,
+  IconButton,
+  Notice,
+  Screen,
+  SelectField,
+  Skeleton,
+  Text,
+  TextField,
+} from '@/ui';
 import { ArrowLeftIcon, ArrowRightIcon } from '@/ui/icons';
 
 import {
   DEPARTURE_OPTIONS,
   MAX_STAY_DAYS,
   shownDuration,
+  withCountry,
   withStartDate,
+  type PickableDestinations,
   type ConstraintsErrors,
   type ConstraintsForm,
 } from '../lib/constraints';
@@ -21,9 +35,17 @@ export interface ConstraintsStepProps {
   onStart: () => void;
   isStarting: boolean;
   startFailed: boolean;
-  /** The country or city picked on the home page, if any. */
-  scopeLabel: string | null;
+  /** The countries and cities that can be picked. */
+  destinations: {
+    data: PickableDestinations;
+    isLoading: boolean;
+    hasFailed: boolean;
+    retry: () => void;
+  };
 }
+
+/** Value of the "every city" option: the swipe then finds the city within the country. */
+const ANY_CITY = 0;
 
 /** The questions asked before the swipe, all optional: they set which cities are in play. */
 export function ConstraintsStep({
@@ -33,8 +55,9 @@ export function ConstraintsStep({
   onStart,
   isStarting,
   startFailed,
-  scopeLabel,
+  destinations,
 }: ConstraintsStepProps) {
+  const cities = destinations.data.find((entry) => entry.country === form.country)?.cities ?? [];
   const hasBothDates = !!form.startDate && !!form.endDate;
   const set = <K extends keyof ConstraintsForm>(key: K, value: ConstraintsForm[K]) =>
     onChange({ ...form, [key]: value });
@@ -67,16 +90,52 @@ export function ConstraintsStep({
         <Text variant="title" role="heading">
           Avant de swiper
         </Text>
-        {scopeLabel ? (
-          <Text tone="muted">
-            Destination : <Text className="font-sans-semibold text-ink">{scopeLabel}</Text>. Quelques
-            repères pour préparer ton voyage, tout est facultatif.
-          </Text>
+        <Text tone="muted">
+          Tout est facultatif : réponds à ce qui compte pour toi, on ne te montrera que des villes
+          qui collent.
+        </Text>
+      </View>
+
+      <View className="gap-2.5">
+        {destinations.isLoading ? (
+          <View aria-busy className="gap-2.5">
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </View>
+        ) : destinations.hasFailed ? (
+          <ErrorState title="Impossible de charger les pays" onRetry={destinations.retry} />
         ) : (
-          <Text tone="muted">
-            Tout est facultatif : réponds à ce qui compte pour toi, on ne te montrera que des villes
-            qui collent.
-          </Text>
+          <>
+            <SelectField
+              label="Pays"
+              placeholder="Je ne sais pas encore"
+              value={form.country ?? ''}
+              options={[
+                { value: '', label: 'Je ne sais pas encore' },
+                ...destinations.data.map((entry) => ({
+                  value: entry.country,
+                  label: entry.country,
+                })),
+              ]}
+              onChange={(country) => onChange(withCountry(form, country || null))}
+            />
+            <SelectField
+              label="Ville"
+              placeholder={form.country ? 'Toutes les villes' : 'Choisis d’abord un pays'}
+              value={form.country ? (form.cityId ?? ANY_CITY) : null}
+              options={[
+                { value: ANY_CITY, label: 'Toutes les villes' },
+                ...cities.map((city) => ({ value: city.id, label: city.name })),
+              ]}
+              onChange={(id) => set('cityId', id === ANY_CITY ? null : id)}
+              disabled={!form.country}
+            />
+            <Text variant="caption">
+              {form.cityId !== null
+                ? 'Tu ne swiperas que les lieux de cette ville.'
+                : 'Sans pays, tes swipes trouvent la destination.'}
+            </Text>
+          </>
         )}
       </View>
 

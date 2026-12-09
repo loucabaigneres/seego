@@ -7,7 +7,9 @@ import {
   type ConstraintsForm,
   DEPARTURE_OPTIONS,
   MAX_STAY_DAYS,
+  type PickableDestinations,
   shownDuration,
+  withCountry,
   withStartDate,
 } from '../lib/constraints'
 
@@ -19,8 +21,13 @@ interface ConstraintsStepProps {
   onStart: () => void
   isStarting: boolean
   errorMessage: string | null
-  /** The country or city picked on the home page, if any. */
-  scopeLabel: string | null
+  /** The countries and cities that can be picked. */
+  destinations: {
+    data: PickableDestinations
+    isLoading: boolean
+    hasFailed: boolean
+    retry: () => void
+  }
 }
 
 function Field({
@@ -82,8 +89,11 @@ export function ConstraintsStep({
   onStart,
   isStarting,
   errorMessage,
-  scopeLabel,
+  destinations,
 }: ConstraintsStepProps) {
+  const countryId = useId()
+  const cityId = useId()
+  const cities = destinations.data.find((entry) => entry.country === value.country)?.cities ?? []
   const durationId = useId()
   const budgetId = useId()
   const hasBothDates = !!value.startDate && !!value.endDate
@@ -101,18 +111,64 @@ export function ConstraintsStep({
         className="h-fit w-full max-w-xl rounded-card border border-brand/15 bg-surface p-6 sm:p-8"
       >
         <h1 className="font-display text-3xl font-normal text-ink">Avant de swiper</h1>
-        {scopeLabel ? (
-          <p className="mt-1 text-sm text-ink-muted">
-            Destination : <span className="font-semibold text-ink">{scopeLabel}</span>. Quelques
-            repères pour préparer ton voyage, tout est facultatif.
-          </p>
-        ) : (
-          <p className="mt-1 text-sm text-ink-muted">
-            Quelques repères pour ne te montrer que des villes possibles. Tout est facultatif.
-          </p>
-        )}
+        <p className="mt-1 text-sm text-ink-muted">
+          Quelques repères pour ne te montrer que des villes possibles. Tout est facultatif.
+        </p>
 
         <div className="mt-6 space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Pays"
+              hint="Sans pays, tes swipes trouvent la destination."
+              htmlFor={countryId}
+            >
+              <select
+                id={countryId}
+                value={value.country ?? ''}
+                disabled={destinations.isLoading || destinations.hasFailed}
+                onChange={(e) => onChange(withCountry(value, e.target.value || null))}
+                className={`${FIELD_CLASS} cursor-pointer disabled:cursor-not-allowed disabled:text-ink-muted`}
+              >
+                <option value="">
+                  {destinations.isLoading ? 'Chargement…' : 'Je ne sais pas encore'}
+                </option>
+                {destinations.data.map((entry) => (
+                  <option key={entry.country} value={entry.country}>
+                    {entry.country}
+                  </option>
+                ))}
+              </select>
+              {destinations.hasFailed && (
+                <p role="alert" className="mt-1.5 text-xs font-semibold text-brand">
+                  Impossible de charger les pays.{' '}
+                  <button type="button" onClick={destinations.retry} className="underline">
+                    Réessayer
+                  </button>
+                </p>
+              )}
+            </Field>
+            <Field
+              label="Ville"
+              hint="Avec une ville, tu ne swipes que ses lieux."
+              htmlFor={cityId}
+            >
+              <select
+                id={cityId}
+                value={value.cityId ?? ''}
+                disabled={!value.country}
+                onChange={(e) => set('cityId', e.target.value ? Number(e.target.value) : null)}
+                className={`${FIELD_CLASS} cursor-pointer disabled:cursor-not-allowed disabled:text-ink-muted`}
+              >
+                <option value="">{value.country ? 'Toutes les villes' : 'Choisis d’abord un pays'}</option>
+                {cities.map((city) => (
+                  <option key={city.id} value={city.id}>
+                    {city.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Date de départ"

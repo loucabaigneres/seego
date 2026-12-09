@@ -6,9 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type ConstraintsErrors,
   type ConstraintsForm,
-  type DestinationScope,
   EMPTY_FORM,
-  scopeLabelOf,
   toConstraints,
 } from '../lib/constraints';
 import { appendCards, DECK_SIZE } from '../lib/deck';
@@ -30,17 +28,13 @@ const IDLE_DRAG: DragState = { x: 0, y: 0, active: false };
  * recorded by `discovery.swipe`, which answers with the next card; the result opens by itself
  * once the model is sure of the destination.
  */
-export function useDiscoveryDeck(tripId: string, scope: DestinationScope) {
+export function useDiscoveryDeck(tripId: string) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [form, setForm] = useState<ConstraintsForm>(EMPTY_FORM);
-  // Names of the country or city picked on the home page, for the constraints screen.
-  const pickable = useQuery({
-    ...trpc.discovery.destinations.queryOptions(),
-    enabled: scope.country !== null,
-  });
-  const scopeLabel = scopeLabelOf(pickable.data, scope);
+  // The countries and cities that can be picked in the constraints form.
+  const pickable = useQuery(trpc.discovery.destinations.queryOptions());
   const [formErrors, setFormErrors] = useState<ConstraintsErrors>({});
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [deck, setDeck] = useState<DiscoveryItem[]>([]);
@@ -285,16 +279,14 @@ export function useDiscoveryDeck(tripId: string, scope: DestinationScope) {
     setShowResult(false);
     setDetail(null);
     save.reset();
-    start.mutate({ tripId, constraints: { ...toConstraints(form).constraints, ...scope } });
+    start.mutate({ tripId, constraints: toConstraints(form).constraints });
   }
 
   /** Checks the answers, then starts the session with them. */
   function startSession() {
     const { constraints, errors } = toConstraints(form);
     setFormErrors(errors);
-    if (Object.keys(errors).length === 0) {
-      start.mutate({ tripId, constraints: { ...constraints, ...scope } });
-    }
+    if (Object.keys(errors).length === 0) start.mutate({ tripId, constraints });
   }
 
   const saveState: SaveState = { isPending: save.isPending, isError: save.isError };
@@ -306,7 +298,14 @@ export function useDiscoveryDeck(tripId: string, scope: DestinationScope) {
     form,
     setForm,
     formErrors,
-    scopeLabel,
+    destinations: {
+      data: pickable.data ?? [],
+      isLoading: pickable.isPending,
+      hasFailed: pickable.isError,
+      retry: () => pickable.refetch(),
+    },
+    /** The user picked the city: "Pas cette ville" makes no sense. The form is fixed while swiping. */
+    isCityPicked: form.cityId !== null,
     startSession,
     isStarting: start.isPending,
     // Never the server's message: it can be a technical one.

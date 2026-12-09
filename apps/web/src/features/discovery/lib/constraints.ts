@@ -18,6 +18,10 @@ export interface ConstraintsForm {
   /** Euros per person for the stay, travel excluded. */
   budgetEur: string;
   departure: Departure | null;
+  /** Picked instead of letting the swipe find the destination: only this country is swiped. */
+  country: string | null;
+  /** A city of that country: the destination is set, the swipe picks its places. */
+  cityId: number | null;
 }
 
 export const EMPTY_FORM: ConstraintsForm = {
@@ -26,6 +30,8 @@ export const EMPTY_FORM: ConstraintsForm = {
   durationDays: '',
   budgetEur: '',
   departure: null,
+  country: null,
+  cityId: null,
 };
 
 export type ConstraintsErrors = Partial<Record<'endDate' | 'durationDays' | 'budgetEur', string>>;
@@ -129,27 +135,19 @@ export function toConstraints(form: ConstraintsForm): {
       durationDays,
       budgetEur,
       departure: form.departure,
+      country: form.country,
+      cityId: form.country ? form.cityId : null,
     },
     errors,
   };
 }
 
-/** The country, or the city, picked on the home page instead of letting the swipe find it. */
-export interface DestinationScope {
-  country: string | null;
-  cityId: number | null;
-}
+/** The countries and their cities that can be picked, as `discovery.destinations` returns them. */
+export type PickableDestinations = { country: string; cities: { id: number; name: string }[] }[];
 
-/** "Rome, Italie" or "Italie", or null when nothing was picked or the names are not loaded. */
-export function scopeLabelOf(
-  destinations: { country: string; cities: { id: number; name: string }[] }[] | undefined,
-  scope: DestinationScope,
-): string | null {
-  if (scope.country === null) return null;
-  const city = destinations
-    ?.find((entry) => entry.country === scope.country)
-    ?.cities.find((entry) => entry.id === scope.cityId);
-  return city ? `${city.name}, ${scope.country}` : scope.country;
+/** A new country: the city picked belonged to the previous one. */
+export function withCountry(form: ConstraintsForm, country: string | null): ConstraintsForm {
+  return { ...form, country, cityId: null };
 }
 
 export const DEPARTURE_OPTIONS: ChoiceOption<Departure>[] = [

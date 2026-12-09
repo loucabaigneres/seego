@@ -3,20 +3,19 @@ import { router } from 'expo-router';
 import { ChoiceCard } from '@/features/home/components/ChoiceCard';
 import { DraftResume } from '@/features/home/components/DraftResume';
 import { HomeHero } from '@/features/home/components/HomeHero';
-import { DestinationPicker } from '@/features/home/components/DestinationPicker';
-import { useDestinationPicker } from '@/features/home/hooks/useDestinationPicker';
+import { useStartDirectTrip } from '@/features/home/hooks/useStartDirectTrip';
 import { useMyTrips } from '@/features/trips/hooks/useMyTrips';
 import { tripDisplayTitle } from '@/domain/trip-summary';
 import { useAuthSession } from '@/hooks/useAuthSession';
-import { Reveal, Screen } from '@/ui';
-import { CompassIcon } from '@/ui/icons';
+import { Notice, Reveal, Screen } from '@/ui';
+import { CompassIcon, MapPinIcon } from '@/ui/icons';
 
 // Rome, the Colosseum at dusk (Unsplash License, same photo as the web home). Photo: David Köhler
 const GUIDE_PHOTO =
   'https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=900&h=720&q=75';
 
 export default function HomeScreen() {
-  const picker = useDestinationPicker();
+  const directTrip = useStartDirectTrip();
   const { user, isSignedIn } = useAuthSession();
   // Optional shortcut: hidden while loading or on error, the Trips tab has the full states.
   const { trips } = useMyTrips({ enabled: isSignedIn });
@@ -43,8 +42,20 @@ export default function HomeScreen() {
         />
       </Reveal>
       <Reveal order={2}>
-        <DestinationPicker picker={picker} />
+        <ChoiceCard
+          icon={MapPinIcon}
+          title="J’ai une destination en tête"
+          description="Choisis un pays ou une ville, puis swipe ses lieux."
+          loadingLabel="Préparation…"
+          loading={directTrip.isStarting}
+          disabled={!directTrip.isReady}
+          onPress={directTrip.start}
+        />
       </Reveal>
+
+      {directTrip.hasFailed && (
+        <Notice message="Impossible de préparer ton deck pour le moment. Vérifie ta connexion et réessaie." />
+      )}
 
       {draft && (
         <Reveal order={3}>

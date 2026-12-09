@@ -1,7 +1,7 @@
 import {
   EMPTY_FORM,
   monthName,
-  scopeLabelOf,
+  withCountry,
   shownDuration,
   toConstraints,
   withStartDate,
@@ -19,6 +19,8 @@ describe('toConstraints', () => {
         durationDays: null,
         budgetEur: null,
         departure: null,
+        country: null,
+        cityId: null,
       },
       errors: {},
     });
@@ -89,16 +91,14 @@ describe('monthName', () => {
   });
 });
 
-describe('scopeLabelOf', () => {
-  const destinations = [{ country: 'Italie', cities: [{ id: 8, name: 'Rome' }] }];
-
-  it('names the city and its country, or the country alone', () => {
-    expect(scopeLabelOf(destinations, { country: 'Italie', cityId: 8 })).toBe('Rome, Italie');
-    expect(scopeLabelOf(destinations, { country: 'Italie', cityId: null })).toBe('Italie');
+describe('destination', () => {
+  it('sends the country and the city picked', () => {
+    const picked = { ...withCountry(EMPTY_FORM, 'Italie'), cityId: 8 };
+    expect(toConstraints(picked).constraints).toMatchObject({ country: 'Italie', cityId: 8 });
   });
 
-  it('is null when nothing was picked, and the country while the names load', () => {
-    expect(scopeLabelOf(destinations, { country: null, cityId: null })).toBeNull();
-    expect(scopeLabelOf(undefined, { country: 'Italie', cityId: 8 })).toBe('Italie');
+  it('forgets the city when the country changes', () => {
+    const picked = { ...withCountry(EMPTY_FORM, 'Italie'), cityId: 8 };
+    expect(withCountry(picked, 'Espagne')).toMatchObject({ country: 'Espagne', cityId: null });
   });
 });
