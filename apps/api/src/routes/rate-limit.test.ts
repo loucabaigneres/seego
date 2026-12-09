@@ -1,6 +1,8 @@
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
+import { trustProxyHops } from '../lib/trustProxy.js';
+
 // CI has no .env: env.ts would exit on import.
 vi.mock('../env.js', () => ({ env: { NODE_ENV: 'test' } }));
 
@@ -8,7 +10,7 @@ const { registerRateLimit } = await import('./rate-limit.js');
 const { RATE_LIMIT_MESSAGE } = await import('../lib/rateLimit.js');
 
 async function buildServer() {
-  const server = Fastify({ trustProxy: 1 });
+  const server = Fastify({ trustProxy: trustProxyHops(1) });
   await registerRateLimit(server, { max: 2 });
   server.get('/health', async () => ({ status: 'ok' }));
   server.post('/webhooks/resend', async () => ({ ok: true }));
