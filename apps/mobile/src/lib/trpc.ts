@@ -27,7 +27,7 @@ export const trpcClient = createTRPCClient<AppRouter>({
       url: `${API_URL}/trpc`,
       // The guest id lets the API recognise the trips this device created before signing up.
       headers: async () => ({
-        ...getAuthHeaders(),
+        ...(await getAuthHeaders()),
         [GUEST_ID_HEADER]: await getOrCreateGuestId(),
       }),
       // Native sends the session cookie by hand (see `getAuthHeaders`); `omit` avoids a clash.

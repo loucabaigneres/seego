@@ -8,8 +8,9 @@ const envSchema = z.object({
   PORT: z.coerce.number(),
 
   // Number of reverse proxies in front of the API (Render's load balancer in production).
-  // Fastify reads the client IP that many hops from the right of X-Forwarded-For; the
-  // rate limits are keyed on it. Defaults to 1 in production, 0 (no proxy) otherwise.
+  // Fastify reads the client IP that many hops from the right of X-Forwarded-For (see
+  // lib/trustProxy.ts); the rate limits are keyed on it. Defaults to 1 in production,
+  // 0 (no proxy) otherwise.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
 
   // Database configuration

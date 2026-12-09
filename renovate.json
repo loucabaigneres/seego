@@ -1,0 +1,157 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Mises à jour des dépendances. Renovate ouvre des PR vers develop le lundi matin ; rien n'est mergé sans approbation humaine.",
+  "extends": ["config:recommended", ":semanticCommits", ":dependencyDashboard"],
+  "timezone": "Europe/Paris",
+  "schedule": ["before 9am on monday"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "automerge": false,
+  "rangeStrategy": "bump",
+  "minimumReleaseAge": "3 days",
+  "labels": ["dépendances"],
+  "postUpdateOptions": ["pnpmDedupe"],
+  "vulnerabilityAlerts": {
+    "labels": ["dépendances", "sécurité"],
+    "rangeStrategy": "bump"
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 9am on the first day of the month"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "pnpm et turbo installés globalement dans le Dockerfile de l'API",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": ["(?<depName>pnpm|turbo)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Type de mise à jour en label, pour le récap Discord",
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["màj : majeure"]
+    },
+    {
+      "matchUpdateTypes": ["minor"],
+      "addLabels": ["màj : mineure"]
+    },
+    {
+      "matchUpdateTypes": ["patch", "digest", "pin", "pinDigest"],
+      "addLabels": ["màj : patch"]
+    },
+    {
+      "groupName": "tRPC",
+      "matchPackageNames": ["@trpc/**"]
+    },
+    {
+      "groupName": "TanStack",
+      "matchPackageNames": ["@tanstack/**"]
+    },
+    {
+      "description": "drizzle-kit génère le SQL des migrations : il doit suivre drizzle-orm",
+      "groupName": "Drizzle",
+      "matchPackageNames": ["drizzle-*"]
+    },
+    {
+      "groupName": "Better Auth",
+      "matchPackageNames": ["better-auth", "@better-auth/**"]
+    },
+    {
+      "groupName": "ESLint",
+      "matchPackageNames": [
+        "eslint",
+        "@eslint/**",
+        "eslint-plugin-*",
+        "eslint-config-*",
+        "typescript-eslint",
+        "@typescript-eslint/**",
+        "globals"
+      ]
+    },
+    {
+      "groupName": "Vitest",
+      "matchPackageNames": ["vitest", "@vitest/**"]
+    },
+    {
+      "groupName": "commitlint",
+      "matchPackageNames": ["@commitlint/**"]
+    },
+    {
+      "groupName": "Sentry",
+      "matchPackageNames": ["@sentry/**"]
+    },
+    {
+      "groupName": "types",
+      "matchPackageNames": ["@types/**"]
+    },
+    {
+      "description": "Même version de pnpm dans packageManager et dans le Dockerfile",
+      "groupName": "pnpm",
+      "matchPackageNames": ["pnpm"]
+    },
+    {
+      "description": "Même version de turbo dans le lockfile et dans le Dockerfile",
+      "groupName": "turbo",
+      "matchPackageNames": ["turbo"]
+    },
+    {
+      "description": "Tous les patchs dans une seule PR par semaine. Placée après les groupes nommés pour passer devant eux ; mineures et majeures gardent une PR par paquet ou par groupe. Les PR de sécurité restent séparées.",
+      "matchUpdateTypes": ["patch"],
+      "groupName": "patchs",
+      "groupSlug": "patchs"
+    },
+    {
+      "description": "React suit la version du SDK Expo, dans toutes les apps pour garder une seule version : mise à jour à la main lors d'une montée de SDK",
+      "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"],
+      "enabled": false
+    },
+    {
+      "description": "Paquets fixés par le SDK Expo : mis à jour à la main avec `npx expo install --fix` lors d'une montée de SDK",
+      "matchFileNames": ["apps/mobile/package.json"],
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/**",
+        "react-native",
+        "react-native-*",
+        "@react-native/**",
+        "@react-native-*/**",
+        "@sentry/react-native",
+        "babel-preset-expo",
+        "jest-expo",
+        "jest",
+        "@types/jest"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Une seule PR pour une majeure de Node (image Docker et node-version des workflows) : la CI, la CD et la prod doivent changer ensemble. Penser à relever la limite de @types/node dans la même PR.",
+      "matchPackageNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Node.js",
+      "groupSlug": "node-major"
+    },
+    {
+      "description": "Les types doivent correspondre à la version de Node qui tourne (24 dans le Dockerfile, la CI et la prod), sinon TypeScript accepte des API absentes en prod",
+      "matchPackageNames": ["@types/node"],
+      "allowedVersions": "<25"
+    },
+    {
+      "description": "NativeWind 4 ne fonctionne qu'avec Tailwind 3 (et tailwind-merge 3 vise Tailwind 4) : majeures à faire à la main, avec NativeWind",
+      "matchFileNames": ["apps/mobile/package.json"],
+      "matchPackageNames": ["tailwindcss", "tailwind-merge"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Changer de majeure rend illisible le volume Docker de la base locale et écarte la dev de la prod Supabase : à monter à la main, en même temps que Supabase",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}

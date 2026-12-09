@@ -85,6 +85,13 @@
       "when": 1796669828812,
       "tag": "0011_waitlist_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796733857692,
+      "tag": "0012_account_erasure_journal",
+      "breakpoints": true
     }
   ]
 }
