@@ -4,7 +4,9 @@
 # - à la main (Actions > Database backup > Run workflow) ;
 # - depuis la CD, seulement sur main, juste avant les migrations (workflow_call) : si la
 #   sauvegarde échoue, rien n'est migré ni déployé.
-# Les sauvegardes de plus de BACKUP_RETENTION_DAYS jours sont supprimées à chaque passage.
+# Les sauvegardes de plus de BACKUP_RETENTION_DAYS jours sont supprimées à chaque passage, puis les
+# entrées du journal d'effacement (privacy.account_erasure) qu'aucune sauvegarde restante ne peut
+# plus contenir.
 name: Database backup
 
 on:
@@ -25,6 +27,8 @@ permissions:
 
 env:
   BACKUP_RETENTION_DAYS: 30
+  # Days the erasure journal outlives the oldest backup, in case a cleanup was missed.
+  ERASURE_JOURNAL_MARGIN_DAYS: 7
 
 jobs:
   backup:
@@ -122,6 +126,7 @@ jobs:
       # Supabase Storage has no lifecycle rules, so old backups are removed here. A failure only
       # warns: the new backup is saved, and a deploy must not be blocked by the cleanup.
       - name: Delete backups older than ${{ env.BACKUP_RETENTION_DAYS }} days
+        id: cleanup
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -136,3 +141,23 @@ jobs:
                 aws s3 rm "s3://$BUCKET/$key" --endpoint-url "$S3_ENDPOINT" --only-show-errors
               fi
             done
+
+      # The erasure journal (privacy.account_erasure, filled by deleteAccount) lets a restore erase
+      # again the accounts deleted after the backup. Once every backup older than an erasure is
+      # gone, its entry is useless: only kept for the retention plus a margin. Only after a
+      # successful cleanup, since an older backup left in the bucket would still need it.
+      - name: Purge the erasure journal
+        if: steps.cleanup.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          url=$(sed -E 's/([?&])uselibpqcompat=[^&]*&?/\1/; s/[?&]$//' <<< "$DATABASE_URL")
+          # Until the migration creating it reaches production, there is nothing to purge.
+          if [ -z "$(psql "$url" -Atc "select to_regclass('privacy.account_erasure')")" ]; then
+            echo "privacy.account_erasure does not exist yet, skipped."
+            exit 0
+          fi
+          keep=$((BACKUP_RETENTION_DAYS + ERASURE_JOURNAL_MARGIN_DAYS))
+          purged=$(psql "$url" -v ON_ERROR_STOP=1 -Atc \
+            "with gone as (delete from privacy.account_erasure where erased_at < now() - make_interval(days => $keep) returning 1) select count(*) from gone")
+          echo "Purged $purged erasure journal entries older than $keep days."

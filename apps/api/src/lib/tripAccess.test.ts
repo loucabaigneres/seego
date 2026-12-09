@@ -297,6 +297,23 @@ describe('trip creation identity', () => {
     expect(values.mock.calls[0][0]).toMatchObject({ userId: OWNER });
   });
 
+  it('drops health and dietary answers from guests (GDPR art. 9)', async () => {
+    const { db, values } = insertDb();
+    const sensitive = { medicalConditions: 'asthma', dietaryRestrictions: 'halal' };
+    await callerWith(db, { guestId: GUEST }).submitTripConfiguration({ ...form, ...sensitive });
+    expect(values.mock.calls[0][0]).toMatchObject({
+      medicalConditions: null,
+      dietaryRestrictions: null,
+    });
+  });
+
+  it('keeps health and dietary answers from signed-in users', async () => {
+    const { db, values } = insertDb();
+    const sensitive = { medicalConditions: 'asthma', dietaryRestrictions: 'halal' };
+    await callerWith(db, { userId: OWNER }).submitTripConfiguration({ ...form, ...sensitive });
+    expect(values.mock.calls[0][0]).toMatchObject(sensitive);
+  });
+
   it('refuses to create an ownerless trip', async () => {
     const { db, values } = insertDb();
     await expect(callerWith(db, {}).submitTripConfiguration(form)).rejects.toMatchObject({

@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -17,7 +18,13 @@ import {
   Text,
   type Segment,
 } from '@/ui';
-import { CheckCircleIcon, CompassIcon, HeartIcon, MagnifyingGlassIcon } from '@/ui/icons';
+import {
+  CheckCircleIcon,
+  CompassIcon,
+  HeartIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+} from '@/ui/icons';
 
 import type { CandidateSource, ReplacementCandidate, ReplacePlace } from '../hooks/useReplacePlace';
 import { stepLabel } from '../lib/steps';
@@ -57,6 +64,17 @@ export function ReplacePlaceSheet({ replace }: { replace: ReplacePlace }) {
           className="rounded-field border-0 bg-surface"
         />
         <SegmentedControl segments={SOURCES} value={replace.source} onChange={replace.setSource} />
+        {replace.source === 'mine' && (
+          // The sheet steps aside while the import screen is open and comes back after.
+          <Button
+            label="Importer une vidéo"
+            variant="text"
+            size="sm"
+            icon={PlusIcon}
+            onPress={() => router.push('/inspiration/import')}
+            className="self-start px-0"
+          />
+        )}
       </View>
 
       <View className="flex-1">

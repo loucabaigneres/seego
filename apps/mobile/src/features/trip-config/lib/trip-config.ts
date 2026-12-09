@@ -11,6 +11,8 @@ export type ConstraintList = 'dietary' | 'medical';
 
 export const TRIP_CONFIG_STEPS = ['travelers', 'style', 'constraints'] as const;
 export type TripConfigStep = (typeof TRIP_CONFIG_STEPS)[number];
+/** Guests skip the constraints (health and dietary answers): no account, no consent to collect them. */
+export const GUEST_TRIP_CONFIG_STEPS: readonly TripConfigStep[] = ['travelers', 'style'];
 
 /** Longest trip the planner builds (it clamps to 14 days). */
 export const MAX_TRIP_DAYS = 14;
@@ -99,17 +101,26 @@ export const initialTripConfigState: TripConfigState = {
   errors: {},
 };
 
-export function currentStep(state: TripConfigState): TripConfigStep {
-  return TRIP_CONFIG_STEPS[state.stepIndex];
+export function currentStep(
+  state: TripConfigState,
+  steps: readonly TripConfigStep[] = TRIP_CONFIG_STEPS,
+): TripConfigStep {
+  return steps[state.stepIndex];
 }
 
-export function isLastStep(state: TripConfigState): boolean {
-  return state.stepIndex === TRIP_CONFIG_STEPS.length - 1;
+export function isLastStep(
+  state: TripConfigState,
+  steps: readonly TripConfigStep[] = TRIP_CONFIG_STEPS,
+): boolean {
+  return state.stepIndex === steps.length - 1;
 }
 
 /** Share of the form completed: 0 on the first step, 1 only once it is submitted. */
-export function tripConfigProgress(state: TripConfigState): number {
-  return state.stepIndex / TRIP_CONFIG_STEPS.length;
+export function tripConfigProgress(
+  state: TripConfigState,
+  steps: readonly TripConfigStep[] = TRIP_CONFIG_STEPS,
+): number {
+  return state.stepIndex / steps.length;
 }
 
 function toggle<T>(list: readonly T[], value: T): T[] {

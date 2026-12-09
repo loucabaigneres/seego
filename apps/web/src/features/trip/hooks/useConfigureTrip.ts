@@ -1,4 +1,5 @@
 import { track } from '@/lib/analytics';
+import { authClient } from '@/lib/auth-client';
 import { trpc } from '@/lib/trpc';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -16,6 +17,7 @@ const PROGRESS_FILL_MS = 600;
  */
 export function useConfigureTrip(tripId: string | undefined) {
   const navigate = useNavigate();
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
 
   const existingTripQuery = useQuery({
     ...trpc.getTripConfiguration.queryOptions({ tripId: tripId! }),
@@ -66,7 +68,10 @@ export function useConfigureTrip(tripId: string | undefined) {
   };
 
   return {
-    isLoadingTrip: !!tripId && existingTripQuery.isPending,
+    // Waits for the session: it sets the number of steps the form opens with.
+    isLoadingTrip: isSessionPending || (!!tripId && existingTripQuery.isPending),
+    // Guests are not asked for health or dietary answers (GDPR art. 9: no account, no consent).
+    isGuest: !session?.user,
     initialValues: existingTripQuery.data ? tripToFormValues(existingTripQuery.data) : undefined,
     isSubmitting,
     submit,

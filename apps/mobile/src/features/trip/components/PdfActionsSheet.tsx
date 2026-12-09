@@ -35,6 +35,7 @@ export interface PdfActionsSheetProps {
   coverImage: string | null;
   onPick: (action: PdfAction) => void;
   onClose: () => void;
+  onDismiss?: () => void;
 }
 
 /** A tilted miniature of the PDF's first page: decoration only. */
@@ -77,9 +78,15 @@ export function PdfActionsSheet({
   coverImage,
   onPick,
   onClose,
+  onDismiss,
 }: PdfActionsSheetProps) {
   return (
-    <Sheet visible={visible} onClose={onClose} title="Ton itinéraire en PDF">
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      onDismiss={onDismiss}
+      title="Ton itinéraire en PDF"
+    >
       <View className="gap-4">
         <PagePreview trip={trip} coverImage={coverImage} />
         <View className="gap-2">

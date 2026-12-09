@@ -101,8 +101,10 @@ export const appRouter = createTRPCRouter({
         startDate: input.startDate,
         durationDays: input.durationDays,
         averagePrice: input.averagePrice as typeof trip.$inferInsert.averagePrice,
-        dietaryRestrictions: input.dietaryRestrictions,
-        medicalConditions: input.medicalConditions,
+        // GDPR art. 9: no health or religious data from guests (no account, no consent).
+        // null, not undefined: an update also clears a value saved before.
+        dietaryRestrictions: ctx.user ? input.dietaryRestrictions : null,
+        medicalConditions: ctx.user ? input.medicalConditions : null,
         // Drizzle's update skips undefined keys, so an omitted field keeps the quiz-seeded interests.
         interests: input.interests,
         intensity: input.intensity as typeof trip.$inferInsert.intensity,

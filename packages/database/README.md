@@ -55,13 +55,29 @@ Files are named `seego-production-<UTC date>-<kind>[-<short sha>].dump.gpg` and 
 
 ### What a backup does
 
-1. `pg_dump --format=custom` of the `public` (every app table, Better Auth included) and `drizzle` (migrations journal) schemas, with a `pg_dump` matching the server's major version. The schemas managed by Supabase (`auth`, `storage`...) and the rows of PostGIS's `spatial_ref_sys` (recreated by the extension) are not dumped.
+1. `pg_dump --format=custom` of the `public` (every app table, Better Auth included) and `drizzle` (migrations journal) schemas, with a `pg_dump` matching the server's major version. The schemas managed by Supabase (`auth`, `storage`...), the erasure journal (`privacy`) and the rows of PostGIS's `spatial_ref_sys` (recreated by the extension) are not dumped.
 2. `pg_restore --list` on the file, to make sure it can be read.
 3. Encryption with GPG (AES-256) using `DB_BACKUP_PASSPHRASE`: the bucket is private, but the file holds every user's personal data.
 4. Upload to the bucket, then a read-back of its size: the job fails unless the whole file is there.
 5. Deletion of the backups older than 30 days (a failure here only warns).
+6. Purge of the erasure journal entries older than 37 days (retention + `ERASURE_JOURNAL_MARGIN_DAYS`), only if step 5 succeeded (see "Deleted accounts and backups").
 
 In the production CD, if steps 1 to 4 fail, the migrations are not applied, Render is not triggered and web/admin are not deployed. A failed cron run sends the usual GitHub Actions failure e-mail to whoever last edited the cron line.
+
+### Bucket access
+
+The `backups` bucket is private and its rules are in `supabase/backups-bucket.sql` (applied by hand in the SQL editor of the production project, safe to run again): GPG files only, 50 MB at most, and a **restrictive** RLS policy that refuses the bucket to `anon` and `authenticated` (publishable key, app users) even if a broader policy is added on `storage.objects` later.
+
+RLS does not apply to the **S3 access keys** (Storage > S3 > Access keys), the dashboard or the `postgres` / `service_role` roles: an S3 key reads and deletes every bucket of the project and cannot be scoped. So the keys live only in the `production` GitHub environment and on the machine of whoever restores, are revoked and recreated when someone leaves the team (and from time to time), and only the organisation's admins have access to the Supabase project.
+
+### Deleted accounts and backups
+
+A backup taken before an account deletion still holds the account, for up to 30 days. Backups are never rewritten; instead:
+
+- `deleteAccount` (`apps/api/src/lib/account/deleteAccount.ts`) records the user ID in `privacy.account_erasure`, in the same transaction as the erasure;
+- the `privacy` schema is not dumped, so a restore (`pg_restore --clean`) neither drops nor rewinds the journal;
+- after any restore, `pnpm --filter @seego/api apply-erasures` erases again, with the same `deleteAccount`, every journaled account the backup brought back. **The API must not go back online before.**
+- the backup workflow purges the entries older than the retention plus 7 days: no backup can hold those accounts anymore.
 
 ### Restoring after a bad migration
 
@@ -92,11 +108,18 @@ Whoever merged the migration leads, with a second person checking each command a
 
    `--clean --if-exists` drops then recreates every object of the dump; `--single-transaction` leaves the database untouched if anything fails. Objects **created** by the bad migration are not in the dump, so they stay: drop them by hand afterwards.
 
-6. Check the API (`/health`, sign-in, a trip), then deploy the reverted branch.
+6. **Erase again the accounts deleted since the backup**, before the API serves anyone (same URL; `--dry-run` first to see the list):
+
+   ```bash
+   DATABASE_URL="<SUPABASE_DATABASE_URL>" pnpm --filter @seego/api apply-erasures --dry-run
+   DATABASE_URL="<SUPABASE_DATABASE_URL>" pnpm --filter @seego/api apply-erasures
+   ```
+
+7. Check the API (`/health`, sign-in, a trip), then deploy the reverted branch.
 
 ### Testing a restore locally
 
-Do it from time to time: a backup that was never restored is not a backup. With the Docker database running (`docker-compose up -d db`):
+Do it from time to time: a backup that was never restored is not a backup. With the Docker database running (`docker compose up -d db`):
 
 ```bash
 docker cp backup.dump seego_db:/tmp/backup.dump

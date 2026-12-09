@@ -7,7 +7,7 @@ Fastify server for every Seego client (web, mobile, admin, landing page): Better
 The usual way is Docker, from the root (Postgres/PostGIS + API with `tsx watch`, repo mounted):
 
 ```bash
-docker-compose up -d          # http://localhost:3000
+docker compose up -d --build  # http://localhost:3000
 ```
 
 Without Docker (Postgres must be reachable, use `localhost` in `DATABASE_URL`):
@@ -120,4 +120,4 @@ GDPR erasure and App Store guideline 5.1.1(v). The client sends the typed word `
 
 ## Deployment
 
-The root `Dockerfile` prunes the monorepo for `@seego/api` (`turbo prune`), builds it and runs `node dist/index.js`. The CD pushes the image to Docker Hub (`latest` for `main`, `staging` for `develop`), applies the Drizzle migrations to Supabase, then triggers the Render deploy hook.
+The root `Dockerfile` prunes the monorepo for `@seego/api` (`turbo prune`), builds it, then `pnpm deploy --prod` copies the API alone (its `dist`, `@seego/database`'s `dist`, production dependencies) into a bare `node:24-alpine` (no npm, pnpm or sources), run as the `node` user with `node --import ./dist/instrument.js dist/index.js`. `docker.pnpmfile.cjs` keeps out of that copy packages the dependency graph pulls in but the API never loads (better-auth's optional peers such as the Expo stack, `typescript`, Sentry's bundler plugins). After touching it, or adding a dependency loaded only at runtime, build the image and start it once (`docker build -t seego-api . && docker run --env-file apps/api/.env -p 3000:3000 seego-api`, `DATABASE_URL` reachable from the container). The CD pushes the image to Docker Hub (`latest` for `main`, `staging` for `develop`), applies the Drizzle migrations to Supabase, then triggers the Render deploy hook.

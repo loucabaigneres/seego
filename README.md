@@ -34,7 +34,7 @@ seego/
 │   ├── database/         # Drizzle schema, DB client, migrations and seeds
 │   ├── eslint-config/    # Shared ESLint Flat Configs (base, react, architecture)
 │   └── ui/               # Design tokens and fonts, single source of truth for the brand
-├── docker-compose.yml    # Local infrastructure (PostgreSQL/PostGIS + API)
+├── docker-compose.yml    # Local infrastructure (PostgreSQL/PostGIS + API, `dev` target of the Dockerfile)
 ├── turbo.json            # Turborepo tasks configuration
 └── pnpm-workspace.yaml   # Monorepo configuration
 ```
@@ -58,7 +58,7 @@ Ensure you have the following tools installed on your machine:
 
 - [Node.js](https://nodejs.org/) (Version 24 LTS)
 - [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@10.33.2`)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine + Docker-Compose)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin: `docker compose`)
 - For the mobile app, a native toolchain to build the development build: **Android Studio** (SDK + emulator, JDK 17) and/or **Xcode** (iOS simulator, macOS only). Expo Go is not supported (see [`apps/mobile/README.md`](apps/mobile/README.md)).
 
 ### 2. Install Dependencies
@@ -142,10 +142,18 @@ cp apps/landing-page/.env.example apps/landing-page/.env # VITE_API_URL (+ optio
 Start both the PostgreSQL (PostGIS) database and the Fastify API in the background:
 
 ```bash
-docker-compose up -d
+docker compose up -d --build
 ```
 
-✅ The Backend API is now running on `http://localhost:3000` (health check: `http://localhost:3000/health`). The repository is mounted in the container and the API runs with `tsx watch`, so your changes reload automatically.
+✅ The Backend API is now running on `http://localhost:3000` (health check: `http://localhost:3000/health`). It runs with `tsx watch` on `apps/api/src` and `packages/database/src`, mounted from your checkout, so your changes reload automatically (by polling, which also works from a Windows checkout).
+
+The API's dependencies are installed **inside the image** (target `dev` of the root `Dockerfile`), never shared with your local `node_modules`, so macOS, Windows and Linux get the same container. Hence:
+
+- after changing a dependency (`package.json` / `pnpm-lock.yaml`), rebuild: `docker compose up -d --build api`;
+- after changing `packages/database/src`, restart: `docker compose restart api` (the API imports its build);
+- `apps/api/.env` must exist (step 3): Compose refuses to start the API without it. `DATABASE_URL` is forced to the `db` service, whatever the file says.
+
+> ℹ️ **Windows:** the repository is checked out with LF line endings (`.gitattributes`), as Prettier and the Git hooks expect. A clone made before that file existed keeps its CRLF files until Git rewrites them: clone again, or, with no uncommitted work (commit or stash it first), run `git rm --cached -r -q .` then `git reset --hard` (untracked files such as `.env` and `node_modules` are left alone).
 
 ### 5. Initialize and Seed the Database
 
@@ -276,8 +284,8 @@ Thanks to Turborepo, you can run commands from the root to target specific proje
 
 | Action                         | Command                                                                 |
 | ------------------------------ | ----------------------------------------------------------------------- |
-| **Start Docker (DB + API)**    | `docker-compose up -d`                                                  |
-| **Stop Docker**                | `docker-compose down`                                                   |
+| **Start Docker (DB + API)**    | `docker compose up -d --build`                                          |
+| **Stop Docker**                | `docker compose down`                                                   |
 | **Start the API (no Docker)**  | `pnpm turbo run dev --filter "@seego/api"`                              |
 | **Start the Web App**          | `pnpm turbo run dev --filter "@seego/web"`                              |
 | **Start the Admin**            | `pnpm turbo run dev --filter "@seego/admin"`                            |

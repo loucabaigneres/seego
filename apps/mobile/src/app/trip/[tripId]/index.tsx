@@ -191,6 +191,7 @@ function TripPage({ tripId }: { tripId: string }) {
         coverImage={coverImage}
         onPick={pdf.run}
         onClose={pdf.dismiss}
+        onDismiss={pdf.dismissed}
       />
       <MoveToDaySheet
         targets={edit.moveTargets}
