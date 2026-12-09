@@ -121,8 +121,6 @@ function DiscoveryPage() {
           query={deck.resultQuery}
           selected={deck.selected}
           onSelect={deck.selectCity}
-          likes={deck.likes}
-          skips={deck.skips}
           onClose={deck.closeResult}
           onRestart={deck.restart}
           onSave={deck.saveTrip}

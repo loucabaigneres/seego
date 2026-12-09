@@ -1,6 +1,3 @@
-import type { Destination } from '../types';
-import { monthName } from './constraints';
-
 export const COUNTRY_FLAGS: Record<string, string> = {
   France: '🇫🇷',
   Italie: '🇮🇹',
@@ -12,24 +9,6 @@ export const COUNTRY_FLAGS: Record<string, string> = {
   Grèce: '🇬🇷',
   Croatie: '🇭🇷',
 };
-
-export function confidenceLabel(pct: number): string {
-  if (pct >= 80) return 'Destination trouvée';
-  if (pct >= 50) return 'Tendance qui se confirme';
-  return 'Première tendance';
-}
-
-/** Why a destination is proposed, one short sentence per reason. */
-export function explanationLines(destination: Destination, month: number | null): string[] {
-  const lines = destination.tastes.map(
-    (taste) =>
-      `Tu as aimé ${taste.likedCount} ${taste.likedCount > 1 ? 'lieux' : 'lieu'} « ${taste.label} »`,
-  );
-  if (destination.tempHighC !== null && month !== null) {
-    lines.push(`${destination.tempHighC} °C en moyenne en ${monthName(month)}`);
-  }
-  return lines;
-}
 
 /** Label of the progress bar above the deck. */
 export function progressLabel(value: number, ready: boolean): string {

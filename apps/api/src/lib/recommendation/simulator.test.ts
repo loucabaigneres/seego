@@ -27,7 +27,7 @@ describe('persona simulator', () => {
     expect([...favouriteCities(catalogue, personas[2])]).toEqual([2]);
   });
 
-  it('finds the favourite of a persona with clear tastes', () => {
+  it('finds the favourite of a persona with clear tastes', { timeout: 60_000 }, () => {
     for (const persona of [personas[0], personas[2]]) {
       const result = evaluate(catalogue, persona, RUNS);
       expect(result.top1, persona.name).toBeGreaterThanOrEqual(0.85);

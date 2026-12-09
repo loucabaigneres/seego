@@ -1,30 +1,23 @@
 import { Image } from 'expo-image';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { pluralize } from '@/domain/date';
 import { countryFlag } from '@/domain/place';
 import { colors } from '@seego/ui';
 import { cn, IconButton, Text } from '@/ui';
 import { ImageIcon, XIcon } from '@/ui/icons';
 
 import {
-  confidenceLabel,
-  confidencePercent,
-  explanationLines,
   relaxedSentence,
   type Destination,
   type DestinationResult as Result,
 } from '../lib/recommendation';
 import { LikedPlacesThumbnails } from './LikedPlacesThumbnails';
-import { MatchRing } from './MatchRing';
 
 export interface DestinationResultProps {
   result: Result;
   destinations: Destination[];
   selected: Destination;
   onSelect: (cityId: number) => void;
-  likeCount: number;
-  seenCount: number;
   onClose: () => void;
 }
 
@@ -34,13 +27,9 @@ export function DestinationResult({
   destinations,
   selected,
   onSelect,
-  likeCount,
-  seenCount,
   onClose,
 }: DestinationResultProps) {
   const isFirst = selected.cityId === destinations[0]?.cityId;
-  const percent = confidencePercent(result.progress.confidence);
-  const reasons = explanationLines(selected, result.month);
   const relaxed = relaxedSentence(result.relaxed);
   const country = [countryFlag(selected.country), selected.country].filter(Boolean).join(' ');
 
@@ -136,36 +125,12 @@ export function DestinationResult({
         </View>
       )}
 
-      {isFirst && (
-        <View className="flex-row items-center gap-3.5">
-          <MatchRing percent={percent} />
-          <View className="flex-1 gap-0.5">
-            <Text variant="label" tone="inverse" className="text-control">
-              {confidenceLabel(percent)}
-            </Text>
-            <Text variant="caption" tone="inverse" className="opacity-75">
-              D’après tes {pluralize(likeCount, 'coup de cœur', 'coups de cœur')} parmi{' '}
-              {pluralize(seenCount, 'lieu', 'lieux')}.{percent < 80 && ' Continue pour affiner.'}
-            </Text>
-          </View>
-        </View>
-      )}
-
-      {reasons.length > 0 && (
-        <View className="gap-2.5">
-          <Text variant="overline" tone="accent" className="opacity-80">
-            Pourquoi {selected.city}
-          </Text>
-          {reasons.map((reason) => (
-            <View key={reason} className="flex-row items-start gap-2.5">
-              <View className="mt-2 size-1.5 rounded-full bg-cta" />
-              <Text tone="inverse" className="flex-1">
-                {reason}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
+      <View className="gap-2.5">
+        <Text variant="overline" tone="accent" className="opacity-80">
+          Pourquoi {selected.city}
+        </Text>
+        <Text tone="inverse">{selected.summary}</Text>
+      </View>
 
       {selected.likedHere.length > 0 && (
         <View className="gap-2.5">
@@ -173,6 +138,15 @@ export function DestinationResult({
             Tes coups de cœur à {selected.city}
           </Text>
           <LikedPlacesThumbnails places={selected.likedHere} />
+        </View>
+      )}
+
+      {selected.suggested.length > 0 && (
+        <View className="gap-2.5">
+          <Text variant="overline" tone="accent" className="opacity-80">
+            Aussi pour toi sur place
+          </Text>
+          <LikedPlacesThumbnails places={selected.suggested} />
         </View>
       )}
 

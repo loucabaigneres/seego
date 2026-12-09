@@ -124,7 +124,6 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
       <ResultSheet
         result={result}
         likeCount={deck.likeCount}
-        seenCount={deck.swipeCount}
         onRestart={onRestart}
       />
     </>

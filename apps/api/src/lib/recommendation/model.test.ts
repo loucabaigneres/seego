@@ -205,14 +205,59 @@ describe('nextCards', () => {
   });
 });
 
+describe('ranking', () => {
+  it('puts a city liked 4 times before one liked once', () => {
+    const swipes = [
+      ...catalogue.cityById
+        .get(5)!
+        .places.slice(0, 4)
+        .map((place) => swipe(place.id, true)),
+      swipe(catalogue.cityById.get(6)!.places[0].id, true),
+    ];
+    const order = computeState(catalogue, session(swipes)).estimates.map((e) => e.cityId);
+    expect(order.indexOf(5)).toBeLessThan(order.indexOf(6));
+  });
+
+  it('ranks by the prudent estimate, below the estimate itself', () => {
+    const { estimates } = computeState(catalogue, session(decisiveSwipes()));
+    for (let i = 1; i < estimates.length; i++) {
+      expect(estimates[i - 1].score).toBeGreaterThanOrEqual(estimates[i].score);
+    }
+    for (const estimate of estimates) expect(estimate.score).toBeLessThan(estimate.mean);
+  });
+});
+
 describe('proposals', () => {
-  it('proposes 3 cities of different countries, the best first', () => {
+  it('proposes the 3 best cities of the ranking, the best first', () => {
     const input = session(decisiveSwipes());
-    const result = proposals(catalogue, input, computeState(catalogue, input));
-    expect(result).toHaveLength(3);
+    const state = computeState(catalogue, input);
+    const result = proposals(catalogue, input, state);
+    expect(result.map((p) => p.cityId)).toEqual(state.estimates.slice(0, 3).map((e) => e.cityId));
     expect(result[0].cityId).toBe(3);
-    const countries = result.map((p) => catalogue.cityById.get(p.cityId)!.country);
-    expect(new Set(countries).size).toBe(3);
+  });
+
+  it('suggests places of the city not swiped yet, two per category at most', () => {
+    const liked = catalogue.cityById.get(3)!.places.slice(0, 3);
+    const input = session(liked.map((place) => swipe(place.id, true)));
+    const proposal = proposals(catalogue, input, computeState(catalogue, input)).find(
+      (p) => p.cityId === 3,
+    )!;
+    expect(proposal.suggestedPlaceIds.length).toBeGreaterThan(0);
+    expect(proposal.suggestedPlaceIds).not.toContain(liked[0].id);
+    const categories = proposal.suggestedPlaceIds.map(
+      (id) => catalogue.placeById.get(id)!.category,
+    );
+    for (const category of new Set(categories)) {
+      expect(categories.filter((c) => c === category).length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("gives the share of the city's places behind each taste", () => {
+    const input = session(decisiveSwipes());
+    const [first] = proposals(catalogue, input, computeState(catalogue, input));
+    const nature = first.tastes.find((taste) => taste.feature === 'theme:nature')!;
+    expect(nature.share).toBeGreaterThanOrEqual(0.75);
+    expect(nature.share).toBeLessThanOrEqual(1);
   });
 
   it('explains the first city with the tastes liked there', () => {

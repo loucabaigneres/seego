@@ -1,7 +1,5 @@
 import type { RouterOutputs } from '@/lib/trpc';
 
-import { monthName } from './constraints';
-
 export type DestinationResult = RouterOutputs['discovery']['result'];
 export type Destination = DestinationResult['destinations'][number];
 export type SessionProgress = DestinationResult['progress'];
@@ -9,28 +7,6 @@ export type SessionProgress = DestinationResult['progress'];
 /** The destinations to choose from, or none while the swipes are not telling enough. */
 export function proposedDestinations(result: DestinationResult | undefined): Destination[] {
   return result?.status === 'ok' ? result.destinations : [];
-}
-
-export function confidencePercent(confidence: number): number {
-  return Math.round(confidence * 100);
-}
-
-export function confidenceLabel(percent: number): string {
-  if (percent >= 80) return 'Destination trouvée';
-  if (percent >= 50) return 'Tendance qui se confirme';
-  return 'Première tendance';
-}
-
-/** Why a destination is proposed, one short sentence per reason. */
-export function explanationLines(destination: Destination, month: number | null): string[] {
-  const lines = destination.tastes.map(
-    (taste) =>
-      `Tu as aimé ${taste.likedCount} ${taste.likedCount > 1 ? 'lieux' : 'lieu'} « ${taste.label} »`,
-  );
-  if (destination.tempHighC !== null && month !== null) {
-    lines.push(`${destination.tempHighC} °C en moyenne en ${monthName(month)}`);
-  }
-  return lines;
 }
 
 /** Label of the progress bar above the deck. */

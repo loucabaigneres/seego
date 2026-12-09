@@ -1,9 +1,8 @@
 import { useId } from 'react'
 import { useEntrance } from '../hooks/useEntrance'
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll'
-import { COUNTRY_FLAGS, explanationLines, relaxedSentence } from '../lib/recommendation'
+import { COUNTRY_FLAGS, relaxedSentence } from '../lib/recommendation'
 import type { Destination, DestinationResult, LikedPlace, SaveState } from '../types'
-import { MatchSummary } from './MatchSummary'
 import { ResultState } from './ResultState'
 
 interface ResultOverlayProps {
@@ -15,8 +14,6 @@ interface ResultOverlayProps {
   }
   selected: Destination | null
   onSelect: (cityId: number) => void
-  likes: number
-  skips: number
   onClose: () => void
   onRestart: () => void
   onSave: () => void
@@ -32,8 +29,6 @@ export function ResultOverlay({
   query,
   selected,
   onSelect,
-  likes,
-  skips,
   onClose,
   onRestart,
   onSave,
@@ -159,60 +154,17 @@ export function ResultOverlay({
                   </section>
                 )}
 
-                {isFirst && (
-                  <MatchSummary
-                    confidence={result.progress.confidence}
-                    likes={likes}
-                    seen={likes + skips}
-                  />
-                )}
-
-                {explanationLines(selected, result.month).length > 0 && (
-                  <section>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pourquoi {selected.city}</h3>
-                    <ul className="mt-2.5 space-y-1.5">
-                      {explanationLines(selected, result.month).map((line) => (
-                        <li key={line} className="flex gap-2 text-sm text-ink">
-                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cta" aria-hidden />
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
+                <section>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pourquoi {selected.city}</h3>
+                  <p className="mt-2.5 text-[15px] leading-relaxed text-ink">{selected.summary}</p>
+                </section>
 
                 {selected.likedHere.length > 0 && (
-                  <section>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                      Tes coups de cœur à {selected.city}
-                    </h3>
-                    <ul className="-mx-5 mt-2.5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 scrollbar-none">
-                      {selected.likedHere.map((place: LikedPlace) => (
-                        <li key={place.id} className="w-36 shrink-0 snap-start">
-                          <a
-                            href={place.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group block overflow-hidden rounded-card border border-brand/15 bg-surface transition hover:border-brand"
-                          >
-                            <div className="h-24 overflow-hidden bg-surface">
-                              <img
-                                src={place.mainMediaUrl}
-                                alt=""
-                                loading="lazy"
-                                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                              />
-                            </div>
-                            <div className="px-2.5 py-2">
-                              <p className="line-clamp-2 min-h-[2.2rem] text-xs font-semibold leading-snug text-ink">
-                                {place.locationName}
-                              </p>
-                            </div>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
+                  <PlaceStrip title={`Tes coups de cœur à ${selected.city}`} places={selected.likedHere} />
+                )}
+
+                {selected.suggested.length > 0 && (
+                  <PlaceStrip title="Aussi pour toi sur place" places={selected.suggested} />
                 )}
 
                 {relaxedSentence(result.relaxed) && (
@@ -273,5 +225,40 @@ export function ResultOverlay({
         )}
       </div>
     </div>
+  )
+}
+
+/** A row of place cards, each opening the place's page. */
+function PlaceStrip({ title, places }: { title: string; places: LikedPlace[] }) {
+  return (
+    <section>
+      <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">{title}</h3>
+      <ul className="-mx-5 mt-2.5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 scrollbar-none">
+        {places.map((place) => (
+          <li key={place.id} className="w-36 shrink-0 snap-start">
+            <a
+              href={place.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group block overflow-hidden rounded-card border border-brand/15 bg-surface transition hover:border-brand"
+            >
+              <div className="h-24 overflow-hidden bg-surface">
+                <img
+                  src={place.mainMediaUrl}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                />
+              </div>
+              <div className="px-2.5 py-2">
+                <p className="line-clamp-2 min-h-[2.2rem] text-xs font-semibold leading-snug text-ink">
+                  {place.locationName}
+                </p>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

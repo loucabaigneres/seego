@@ -13,7 +13,13 @@ import { z } from 'zod';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { getModelCatalogue } from '../../lib/recommendation/catalogue.js';
-import { MODEL_VERSION, playableCities } from '../../lib/recommendation/model.js';
+import { explainDestination } from '../../lib/recommendation/explain.js';
+import {
+  featureShare,
+  MODEL_VERSION,
+  playableCities,
+  topTastes,
+} from '../../lib/recommendation/model.js';
 import {
   advance,
   averagePriceFor,
@@ -663,9 +669,17 @@ export const discoveryRouter = {
       const { input: session, catalogue } = await loadSession(ctx, input.sessionId);
       const { state } = advance(catalogue, session, [], 0);
       const items = await itemsById(ctx.db);
+      const labelOf = (feature: string) => catalogue.labels.get(feature) ?? feature.split(':')[1];
+      const userTastes = topTastes(catalogue, session, state);
       const destinations = proposals(catalogue, session, state).map((proposal) => {
         const city = catalogue.cityById.get(proposal.cityId)!;
         const liked = proposal.likedPlaceIds.flatMap((id) => items.get(id) ?? []);
+        const card = (item: DiscoveryItem) => ({
+          id: item.id,
+          locationName: item.locationName,
+          mainMediaUrl: item.mainMediaUrl,
+          url: item.url,
+        });
         // Hero: a liked place, else the best rated place of the city.
         const hero =
           liked.at(0) ??
@@ -680,17 +694,30 @@ export const discoveryRouter = {
           probability: proposal.pBest,
           match: proposal.mean,
           tempHighC: proposal.tempHighC,
-          tastes: proposal.tastes.map((taste) => ({
-            ...taste,
-            label: catalogue.labels.get(taste.feature) ?? taste.feature.split(':')[1],
-          })),
+          tastes: proposal.tastes.map((taste) => ({ ...taste, label: labelOf(taste.feature) })),
+          /** "Pourquoi {ville}": the user's tastes, then why this city matches them. */
+          summary: explainDestination({
+            city: city.name,
+            userTastes: userTastes.map(({ feature }) => ({
+              feature,
+              label: labelOf(feature),
+              share: featureShare(catalogue, city.id, feature),
+            })),
+            cityTastes: proposal.tastes.map((taste) => ({
+              ...taste,
+              label: labelOf(taste.feature),
+            })),
+            tempHighC: proposal.tempHighC,
+            month: session.constraints.month,
+            likedNames: liked.flatMap((item) => item.locationName ?? []),
+          }),
           heroImage: hero?.mainMediaUrl ?? null,
-          likedHere: liked.slice(0, 8).map((item) => ({
-            id: item.id,
-            locationName: item.locationName,
-            mainMediaUrl: item.mainMediaUrl,
-            url: item.url,
-          })),
+          likedHere: liked.slice(0, 8).map(card),
+          /** Places not swiped yet that match the tastes: fills a city liked only once or twice. */
+          suggested: proposal.suggestedPlaceIds
+            .flatMap((id) => items.get(id) ?? [])
+            .slice(0, 4)
+            .map(card),
         };
       });
       return {

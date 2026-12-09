@@ -10,7 +10,6 @@ import { DestinationResult } from './DestinationResult';
 export interface ResultSheetProps {
   result: ReturnType<typeof useDestinationResult>;
   likeCount: number;
-  seenCount: number;
   onRestart: () => void;
 }
 
@@ -33,7 +32,7 @@ function NotEnoughLikes({ likeCount, onContinue }: { likeCount: number; onContin
 }
 
 /** The 3 destinations matching the swipes, and the way to plan a trip to the one picked. */
-export function ResultSheet({ result, likeCount, seenCount, onRestart }: ResultSheetProps) {
+export function ResultSheet({ result, likeCount, onRestart }: ResultSheetProps) {
   const { selected } = result;
   const state = result.isLoading
     ? 'loading'
@@ -70,8 +69,6 @@ export function ResultSheet({ result, likeCount, seenCount, onRestart }: ResultS
               destinations={result.destinations}
               selected={selected}
               onSelect={result.select}
-              likeCount={likeCount}
-              seenCount={seenCount}
               onClose={result.close}
             />
             <View className="gap-1.5 px-6 pt-3">

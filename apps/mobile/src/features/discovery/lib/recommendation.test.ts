@@ -1,7 +1,4 @@
 import {
-  confidenceLabel,
-  confidencePercent,
-  explanationLines,
   progressLabel,
   proposedDestinations,
   relaxedSentence,
@@ -9,14 +6,7 @@ import {
   type DestinationResult,
 } from './recommendation';
 
-const rome = {
-  city: 'Rome',
-  tempHighC: 24,
-  tastes: [
-    { feature: 'theme:musees', likedCount: 3, label: 'Musées' },
-    { feature: 'ambiance:calme', likedCount: 1, label: 'Calme' },
-  ],
-} as Destination;
+const rome = { city: 'Rome' } as Destination;
 const result = (status: DestinationResult['status'], destinations: Destination[]) =>
   ({ status, destinations }) as DestinationResult;
 
@@ -28,33 +18,6 @@ describe('proposedDestinations', () => {
   it('returns none while the swipes are not telling enough', () => {
     expect(proposedDestinations(undefined)).toEqual([]);
     expect(proposedDestinations(result('not_enough', [rome]))).toEqual([]);
-  });
-});
-
-describe('confidence', () => {
-  it('rounds to a percentage', () => {
-    expect(confidencePercent(0.876)).toBe(88);
-  });
-
-  it('labels each threshold', () => {
-    expect(confidenceLabel(49)).toBe('Première tendance');
-    expect(confidenceLabel(50)).toBe('Tendance qui se confirme');
-    expect(confidenceLabel(79)).toBe('Tendance qui se confirme');
-    expect(confidenceLabel(80)).toBe('Destination trouvée');
-  });
-});
-
-describe('explanationLines', () => {
-  it('lists the tastes, then the temperature of the month', () => {
-    expect(explanationLines(rome, 6)).toEqual([
-      'Tu as aimé 3 lieux « Musées »',
-      'Tu as aimé 1 lieu « Calme »',
-      '24 °C en moyenne en juin',
-    ]);
-  });
-
-  it('leaves the temperature out without a month', () => {
-    expect(explanationLines(rome, null)).toHaveLength(2);
   });
 });
 
