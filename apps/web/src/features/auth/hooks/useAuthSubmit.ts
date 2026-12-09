@@ -1,9 +1,12 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import { authErrorMessage } from '../lib/errors';
 
 interface AuthFetchOptions {
   onSuccess: () => void;
-  onError: (ctx: { error: { message: string; code?: string } }) => void | Promise<void>;
+  onError: (ctx: {
+    error: { message: string; code?: string; status?: number };
+  }) => void | Promise<void>;
 }
 
 /**
@@ -38,7 +41,7 @@ export function useAuthSubmit(redirect: string | undefined) {
 
     await call({
       onSuccess: handlers.onSuccess ?? goNext,
-      onError: handlers.onError ?? ((ctx) => fail(ctx.error.message)),
+      onError: handlers.onError ?? ((ctx) => fail(authErrorMessage(ctx.error))),
     });
   };
 

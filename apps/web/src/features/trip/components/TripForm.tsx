@@ -9,6 +9,7 @@ import type { TripFormValues } from '../lib/tripForm';
 import {
   addDays,
   DIETARY_OPTIONS,
+  MAX_AGE,
   MAX_TRAVELERS,
   MAX_TRIP_DAYS,
   MEDICAL_OPTIONS,
@@ -44,6 +45,8 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
 
   const { register, handleSubmit, control, setValue, getValues, trigger, formState: { errors } } = useForm<TripFormValues>({
     resolver: zodResolver(tripFormSchema as never),
+    // Steps are checked with trigger(), not a submit: revalidate on change so a fixed field clears its error.
+    mode: 'onChange',
     defaultValues: {
       destination: 'Paris',
       startDate: '',
@@ -233,19 +236,32 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
             <div>
               <label className="block text-sm font-medium mb-3">Âge des voyageurs</label>
               <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
-                {ageFields.map((field, index) => (
-                  <div key={field.id}>
-                    <label htmlFor={`age-${field.id}`} className="mb-1 block text-xs text-ink-muted">
-                      Voyageur {index + 1}
-                    </label>
-                    <input
-                      id={`age-${field.id}`}
-                      type="number"
-                      {...register(`ages.${index}.value`, { valueAsNumber: true })}
-                      className={FIELD_CLASS}
-                    />
-                  </div>
-                ))}
+                {ageFields.map((field, index) => {
+                  const ageError = errors.ages?.[index]?.value?.message;
+                  return (
+                    <div key={field.id}>
+                      <label htmlFor={`age-${field.id}`} className="mb-1 block text-xs text-ink-muted">
+                        Voyageur {index + 1}
+                      </label>
+                      <input
+                        id={`age-${field.id}`}
+                        type="number"
+                        min={0}
+                        max={MAX_AGE}
+                        step={1}
+                        aria-invalid={!!ageError}
+                        aria-describedby={ageError ? `age-${field.id}-error` : undefined}
+                        {...register(`ages.${index}.value`, { valueAsNumber: true })}
+                        className={FIELD_CLASS}
+                      />
+                      {ageError && (
+                        <span id={`age-${field.id}-error`} className="text-brand text-xs">
+                          {ageError}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
