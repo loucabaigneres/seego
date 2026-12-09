@@ -14,7 +14,8 @@
     "dev": "tsx watch --import ./src/instrument.ts src/index.ts",
     "build": "tsc",
     "start": "node --import ./dist/instrument.js dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "apply-erasures": "tsx src/scripts/apply-erasures.ts"
   },
   "keywords": [],
   "author": "",
