@@ -8,6 +8,14 @@
   ],
   "rewrites": [
     {
+      "source": "/sg-x7k/static/:path*",
+      "destination": "https://eu-assets.i.posthog.com/static/:path*"
+    },
+    {
+      "source": "/sg-x7k/:path*",
+      "destination": "https://eu.i.posthog.com/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
