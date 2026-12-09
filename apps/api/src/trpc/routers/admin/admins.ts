@@ -1,8 +1,9 @@
-import { account, adminRoleEvents, user } from '@seego/database';
+import { account, adminRoleEvents, creatorProfile, user } from '@seego/database';
 import { TRPCError } from '@trpc/server';
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { fromNodeHeaders } from 'better-auth/node';
 import { grantRefusal, revokeRefusal } from '../../../lib/adminRoles.js';
+import { roleAfterAdminRevoke } from '../../../lib/creatorRoles.js';
 import { auth } from '../../../lib/auth.js';
 import { sendAdminRoleNotice } from '../../../lib/email.js';
 import type { Context } from '../../context.js';
@@ -25,7 +26,7 @@ async function assertPassword(ctx: Context, password: string) {
   }
 }
 
-const candidateColumns = {
+export const candidateColumns = {
   id: user.id,
   name: user.name,
   email: user.email,
@@ -51,7 +52,12 @@ export const adminsRouter = createTRPCRouter({
         .from(user)
         .where(eq(user.role, 'admin'))
         .orderBy(asc(user.email)),
-      ctx.db.select().from(adminRoleEvents).orderBy(desc(adminRoleEvents.createdAt)).limit(20),
+      ctx.db
+        .select()
+        .from(adminRoleEvents)
+        .where(eq(adminRoleEvents.role, 'admin'))
+        .orderBy(desc(adminRoleEvents.createdAt))
+        .limit(20),
     ]);
     return { admins, events };
   }),
@@ -142,9 +148,14 @@ export const adminsRouter = createTRPCRouter({
       const refusal = revokeRefusal(candidate, actor.id, adminIds);
       if (refusal) throw new TRPCError({ code: 'BAD_REQUEST', message: refusal });
 
+      // An admin who is also a creator keeps the creator role.
+      const [profile] = await tx
+        .select({ userId: creatorProfile.userId })
+        .from(creatorProfile)
+        .where(and(eq(creatorProfile.userId, candidate.id), isNull(creatorProfile.revokedAt)));
       await tx
         .update(user)
-        .set({ role: 'traveler', updatedAt: new Date() })
+        .set({ role: roleAfterAdminRevoke(profile !== undefined), updatedAt: new Date() })
         .where(eq(user.id, candidate.id));
       await tx.insert(adminRoleEvents).values({
         action: 'revoke',
