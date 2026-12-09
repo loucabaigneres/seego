@@ -1,4 +1,5 @@
 import { initTRPC, TRPCError } from '@trpc/server';
+import { isCreatorRole } from '../lib/creatorRoles.js';
 import { FixedWindowLimiter, RATE_LIMIT_MESSAGE } from '../lib/rateLimit.js';
 import type { Context } from './context.js';
 
@@ -69,3 +70,18 @@ const isAdmin = t.middleware(({ ctx, next }) => {
 
 // Admin route (requires an authenticated user with the 'admin' role)
 export const adminProcedure = protectedProcedure.use(isAdmin);
+
+// Middleware to check that the authenticated user is a creator (an admin also has the rights)
+const isCreator = t.middleware(({ ctx, next }) => {
+  if (!isCreatorRole(ctx.user?.role)) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'Accès réservé aux créateurs.',
+    });
+  }
+
+  return next();
+});
+
+// Creator route (requires an authenticated user with the 'creator' or 'admin' role)
+export const creatorProcedure = protectedProcedure.use(isCreator);

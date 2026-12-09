@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../lib/email.js', () => ({
   sendWaitlistConfirmation: vi.fn(),
   sendAdminRoleNotice: vi.fn(),
+  sendCreatorNotice: vi.fn(),
 }));
 // CI has no .env: env.ts would exit while the router's imports load.
 vi.mock('../../env.js', () => ({
@@ -131,5 +132,34 @@ describe('admin.email', () => {
     await expect(
       admin.sendBroadcast({ broadcastId: 'b', confirmation: 'ENVOYER' }),
     ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+  });
+});
+
+describe('admin.creators', () => {
+  const applicationId = '00000000-0000-4000-8000-000000000002';
+
+  it('reserves every procedure to admins', async () => {
+    await expect(callerAs(null).admin.creators.applications()).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    const traveler = callerAs('traveler').admin.creators;
+    await expect(traveler.list()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(traveler.applications()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(traveler.approve({ applicationId, handle: 'lea' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(traveler.reject({ applicationId, reason: 'non' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(
+      traveler.grant({ userId: 'u2', confirmEmail: 'a@seego.fr', handle: 'lea' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(traveler.revoke({ userId: 'u2' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('requires a reason to reject an application', async () => {
+    await expect(
+      callerAs('admin').admin.creators.reject({ applicationId, reason: '  ' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 });

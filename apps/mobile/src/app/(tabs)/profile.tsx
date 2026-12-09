@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { RefreshControl, View } from 'react-native';
 
+import { CreatorEntry } from '@/features/creator/components/CreatorEntry';
 import { InspirationList } from '@/features/inspirations/components/InspirationList';
 import { GuestInvite } from '@/features/profile/components/GuestInvite';
 import { ProfileHeader } from '@/features/profile/components/ProfileHeader';
@@ -78,6 +79,7 @@ export default function ProfileScreen() {
         </View>
         <InspirationList />
       </View>
+      <CreatorEntry />
     </Screen>
   );
 }

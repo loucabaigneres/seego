@@ -14,3 +14,10 @@ export const paymentStatusEnum = pgEnum('payment_status', [
 ]);
 export const documentTypeEnum = pgEnum('document_type', ['free_summary', 'premium_guide']);
 export const adminRoleActionEnum = pgEnum('admin_role_action', ['grant', 'revoke']);
+/** Roles whose grants and revocations are traced in `admin_role_events`. */
+export const managedRoleEnum = pgEnum('managed_role', ['admin', 'creator']);
+export const creatorApplicationStatusEnum = pgEnum('creator_application_status', [
+  'pending',
+  'approved',
+  'rejected',
+]);

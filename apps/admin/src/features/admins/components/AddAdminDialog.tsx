@@ -13,7 +13,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { CandidateLookupResult } from '@/features/admins/components/CandidateLookupResult';
-import { useAdminCandidate } from '@/features/admins/hooks/useAdminCandidate';
+import { useAccountLookup } from '@/hooks/useAccountLookup';
 import type { GrantMutation } from '@/features/admins/hooks/useAdmins';
 
 /**
@@ -23,7 +23,7 @@ import type { GrantMutation } from '@/features/admins/hooks/useAdmins';
 export function AddAdminDialog({ grant }: { grant: GrantMutation }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
-  const candidate = useAdminCandidate();
+  const candidate = useAccountLookup();
 
   const close = () => {
     setOpen(false);

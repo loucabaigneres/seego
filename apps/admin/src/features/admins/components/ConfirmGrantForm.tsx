@@ -6,10 +6,11 @@ import { DialogFooter } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import { CandidateSummary } from '@/features/admins/components/CandidateSummary';
+import { CandidateSummary } from '@/components/CandidateSummary';
 import type { GrantMutation } from '@/features/admins/hooks/useAdmins';
-import { type Candidate, grantBlockingReason } from '@/features/admins/lib/candidate';
-import { sameEmail } from '@/features/admins/lib/providers';
+import { grantBlockingReason } from '@/features/admins/lib/candidate';
+import type { Candidate } from '@/lib/candidate';
+import { sameEmail } from '@/lib/providers';
 
 /** Step 2: the e-mail typed again by hand + the admin's password. The API re-checks everything. */
 export function ConfirmGrantForm({

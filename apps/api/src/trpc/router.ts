@@ -9,6 +9,7 @@ import { discoveryRouter } from './routers/discovery.js';
 import { groupRouter } from './routers/group.js';
 import { inspirationRouter } from './routers/inspiration.js';
 import { itineraryRouter } from './routers/itinerary.js';
+import { creatorRouter } from './routers/creator.js';
 import { onboardingRouter } from './routers/onboarding.js';
 import { userRouter } from './routers/user.js';
 import { waitlistRouter } from './routers/waitlist.js';
@@ -179,6 +180,7 @@ export const appRouter = createTRPCRouter({
   inspiration: inspirationRouter,
   onboarding: onboardingRouter,
   waitlist: waitlistRouter,
+  creator: creatorRouter,
   admin: adminRouter,
 });
 
