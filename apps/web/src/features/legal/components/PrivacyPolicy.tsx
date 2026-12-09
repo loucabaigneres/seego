@@ -178,6 +178,7 @@ export function PrivacyPolicy() {
         <LegalList
           items={[
             'Compte, préférences, voyages et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
+            'Sauvegardes de la base de données : 30 jours. Après la suppression de ton compte, tes données peuvent y rester jusqu’à 30 jours, chiffrées et utilisées seulement pour restaurer le service en cas d’incident ; si une sauvegarde est restaurée, ton compte est effacé à nouveau avant la remise en service.',
             'Session de connexion : elle expire après 7 jours sans utilisation. L’adresse IP et le navigateur enregistrés avec elle sont effacés à ta déconnexion ou à la suppression de ton compte.',
             'Codes de confirmation envoyés par e-mail : 10 minutes.',
             'Données de mesure d’audience PostHog : 13 mois maximum ; enregistrements de sessions (replay) : 30 jours maximum.',
@@ -246,9 +247,9 @@ export function PrivacyPolicy() {
 
       <LegalSection title="9. Sécurité">
         <p>
-          Les échanges avec l’application sont chiffrés (HTTPS), les mots de passe sont hachés et
-          l’accès à la base de données est réservé aux personnes qui en ont besoin pour faire
-          fonctionner le service.
+          Les échanges avec l’application sont chiffrés (HTTPS), les mots de passe sont hachés,
+          les sauvegardes de la base de données sont chiffrées et l’accès à la base de données
+          est réservé aux personnes qui en ont besoin pour faire fonctionner le service.
         </p>
       </LegalSection>
 

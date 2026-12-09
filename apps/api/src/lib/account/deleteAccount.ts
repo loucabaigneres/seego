@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, like, ne, or, sql } from 'drizzle-orm';
 import type { db as appDb } from '../db.js';
 
 const {
+  accountErasure,
   activity,
   generatedDocument,
   importedInspiration,
@@ -150,6 +151,9 @@ export interface DeleteAccountResult {
  * transaction: either everything goes or nothing does. Several tables hold a `user_id` without a
  * foreign key, so they are cleaned here explicitly; the rest follows by cascade when the `user`
  * row goes (sessions, linked accounts, trip memberships, onboarding answers).
+ *
+ * The user ID is recorded in `privacy.account_erasure`, out of the backups, so that a restore can
+ * run this again for every account erased since the backup. Idempotent: an absent user is a no-op.
  */
 export async function deleteAccount(db: Database, userId: string): Promise<DeleteAccountResult> {
   return db.transaction(async (tx) => {
@@ -199,6 +203,9 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
     await tx.delete(legacyDiscoveryContent).where(eq(legacyDiscoveryContent.ownerUserId, userId));
     await deleteVerifications(tx, userId, account.email);
 
+    // Backups taken before now still hold the account: the journal lets a restore erase it again
+    // (scripts/apply-erasures.ts). Written in this transaction, so only a done erasure is listed.
+    await tx.insert(accountErasure).values({ userId }).onConflictDoNothing();
     await tx.delete(user).where(eq(user.id, userId));
 
     return { deletedTrips: plan.deletions.length, transferredTrips: plan.transfers.length };
