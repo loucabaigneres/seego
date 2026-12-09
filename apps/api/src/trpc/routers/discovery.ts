@@ -13,7 +13,11 @@ import { z } from 'zod';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { getModelCatalogue } from '../../lib/recommendation/catalogue.js';
-import { explainDestination } from '../../lib/recommendation/explain.js';
+import {
+  type PlaceKind,
+  type SummaryInput,
+  writeDestinationSummary,
+} from '../../lib/recommendation/summary.js';
 import {
   featureShare,
   MODEL_VERSION,
@@ -666,11 +670,10 @@ export const discoveryRouter = {
   result: publicProcedure
     .input(z.object({ sessionId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      const { input: session, catalogue } = await loadSession(ctx, input.sessionId);
+      const { row, input: session, catalogue } = await loadSession(ctx, input.sessionId);
       const { state } = advance(catalogue, session, [], 0);
       const items = await itemsById(ctx.db);
       const labelOf = (feature: string) => catalogue.labels.get(feature) ?? feature.split(':')[1];
-      const userTastes = topTastes(catalogue, session.swipes, state.preferences);
       const destinations = proposals(catalogue, session, state).map((proposal) => {
         const city = catalogue.cityById.get(proposal.cityId)!;
         const liked = proposal.likedPlaceIds.flatMap((id) => items.get(id) ?? []);
@@ -680,13 +683,13 @@ export const discoveryRouter = {
           mainMediaUrl: item.mainMediaUrl,
           url: item.url,
         });
-        // Hero: a liked place, else the best rated place of the city.
-        const hero =
-          liked.at(0) ??
-          [...city.places]
-            .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-            .map((place) => items.get(place.id))
-            .find(Boolean);
+        // Hero: the city's own photo, else the photo of its best known activity.
+        const famous = [...city.places]
+          .filter((place) => place.category === 'activity')
+          .sort((a, b) => (b.reviews ?? 0) - (a.reviews ?? 0))
+          .map((place) => items.get(place.id)?.mainMediaUrl)
+          .find(Boolean);
+        const cached = row.summaries[String(city.id)];
         return {
           cityId: city.id,
           city: city.name,
@@ -695,23 +698,12 @@ export const discoveryRouter = {
           match: proposal.mean,
           tempHighC: proposal.tempHighC,
           tastes: proposal.tastes.map((taste) => ({ ...taste, label: labelOf(taste.feature) })),
-          /** "Pourquoi {ville}": the user's tastes, then why this city matches them. */
-          summary: explainDestination({
-            city: city.name,
-            userTastes: userTastes.map(({ feature }) => ({
-              feature,
-              label: labelOf(feature),
-              share: featureShare(catalogue, city.id, feature),
-            })),
-            cityTastes: proposal.tastes.map((taste) => ({
-              ...taste,
-              label: labelOf(taste.feature),
-            })),
-            tempHighC: proposal.tempHighC,
-            month: session.constraints.month,
-            likedNames: liked.flatMap((item) => item.locationName ?? []),
-          }),
-          heroImage: hero?.mainMediaUrl ?? null,
+          /**
+           * "Pourquoi {ville}" if already written for these swipes; else null, and the app asks
+           * `discovery.summary` for it.
+           */
+          summary: cached?.swipeCount === session.swipes.length ? cached.text : null,
+          heroImage: city.photoUrl ?? famous ?? liked.at(0)?.mainMediaUrl ?? null,
           likedHere: liked.slice(0, 8).map(card),
           /** Places not swiped yet that match the tastes: fills a city liked only once or twice. */
           suggested: proposal.suggestedPlaceIds
@@ -740,6 +732,66 @@ export const discoveryRouter = {
         progress: progressOf(state),
         destinations,
       };
+    }),
+
+  /**
+   * "Pourquoi {ville}" of a proposed destination, written by the AI model for this user's tastes
+   * and kept in the session until the next swipe. Falls back to a text built by code (not kept).
+   */
+  summary: publicProcedure
+    .use(rateLimited('discovery-summary', 30))
+    .input(z.object({ sessionId: z.string().uuid(), cityId: z.number().int() }))
+    .query(async ({ ctx, input }) => {
+      const { row, input: session, catalogue } = await loadSession(ctx, input.sessionId);
+      const key = String(input.cityId);
+      const cached = row.summaries[key];
+      const swipeCount = session.swipes.length;
+      if (cached?.swipeCount === swipeCount) return { text: cached.text };
+
+      const { state } = advance(catalogue, session, [], 0);
+      const proposal = proposals(catalogue, session, state).find((p) => p.cityId === input.cityId);
+      const city = proposal && catalogue.cityById.get(proposal.cityId);
+      if (!proposal || !city) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Cette ville ne t’est pas proposée.' });
+      }
+      const items = await itemsById(ctx.db);
+      const labelOf = (feature: string) => catalogue.labels.get(feature) ?? feature.split(':')[1];
+      const KINDS: Record<string, PlaceKind> = {
+        activity: 'activité',
+        restaurant: 'restaurant',
+        hotel: 'hôtel',
+      };
+      const placesOf = (ids: string[]) =>
+        ids.flatMap((id) => {
+          const name = items.get(id)?.locationName;
+          const kind = KINDS[catalogue.placeById.get(id)?.category ?? ''];
+          return name && kind ? [{ name, kind }] : [];
+        });
+      const likedPlaces = placesOf(proposal.likedPlaceIds);
+      const facts: SummaryInput = {
+        city: city.name,
+        country: city.country,
+        userTastes: topTastes(catalogue, session.swipes, state.preferences).map(({ feature }) => ({
+          feature,
+          label: labelOf(feature),
+          share: featureShare(catalogue, city.id, feature),
+        })),
+        cityTastes: proposal.tastes.map((taste) => ({ ...taste, label: labelOf(taste.feature) })),
+        tempHighC: proposal.tempHighC,
+        month: session.constraints.month,
+        likedNames: likedPlaces.map((place) => place.name),
+        likedPlaces,
+        suggestedPlaces: placesOf(proposal.suggestedPlaceIds),
+      };
+      const { text, generated } = await writeDestinationSummary(facts);
+      if (generated) {
+        const entry = JSON.stringify({ [key]: { swipeCount, text } });
+        await ctx.db
+          .update(discoverySessions)
+          .set({ summaries: sql`${discoverySessions.summaries} || ${entry}::jsonb` })
+          .where(eq(discoverySessions.id, row.id));
+      }
+      return { text };
     }),
 
   /**

@@ -59,6 +59,8 @@ export interface ModelCity {
   name: string;
   country: string;
   profile: CityProfile | null;
+  /** Photo of the city shown on the result; absent for some cities. */
+  photoUrl?: string | null;
   places: ModelPlace[];
 }
 

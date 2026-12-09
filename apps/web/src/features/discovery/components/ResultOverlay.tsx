@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { useEntrance } from '../hooks/useEntrance'
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll'
 import { COUNTRY_FLAGS, relaxedSentence, undecidedSentence } from '../lib/recommendation'
-import type { Destination, DestinationResult, LikedPlace, SaveState } from '../types'
+import type { Destination, DestinationResult, LikedPlace, SaveState, SummaryState } from '../types'
 import { ResultState } from './ResultState'
 
 interface ResultOverlayProps {
@@ -13,6 +13,7 @@ interface ResultOverlayProps {
     refetch: () => unknown
   }
   selected: Destination | null
+  summary: SummaryState
   onSelect: (cityId: number) => void
   onClose: () => void
   onRestart: () => void
@@ -28,6 +29,7 @@ function flagged(country: string) {
 export function ResultOverlay({
   query,
   selected,
+  summary,
   onSelect,
   onClose,
   onRestart,
@@ -165,7 +167,7 @@ export function ResultOverlay({
 
                 <section>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pourquoi {selected.city}</h3>
-                  <p className="mt-2.5 text-[15px] leading-relaxed text-ink">{selected.summary}</p>
+                  <SummaryText summary={summary} />
                 </section>
 
                 {selected.likedHere.length > 0 && (
@@ -237,12 +239,36 @@ export function ResultOverlay({
   )
 }
 
+/** The AI paragraph, a skeleton while it is written, or a way to ask for it again. */
+function SummaryText({ summary }: { summary: SummaryState }) {
+  if (summary.text) {
+    return <p className="mt-2.5 text-[15px] leading-relaxed text-ink">{summary.text}</p>
+  }
+  if (summary.isError) {
+    return (
+      <p className="mt-2.5 text-sm text-ink-muted">
+        Impossible d’écrire ce texte pour le moment.{' '}
+        <button type="button" onClick={summary.retry} className="font-semibold text-brand underline">
+          Réessayer
+        </button>
+      </p>
+    )
+  }
+  return (
+    <div className="mt-3 space-y-2.5" role="status" aria-label="Rédaction en cours">
+      {['w-full', 'w-full', 'w-11/12', 'w-3/5'].map((width, index) => (
+        <div key={index} className={`h-3.5 animate-pulse rounded-full bg-surface ${width}`} />
+      ))}
+    </div>
+  )
+}
+
 /** A row of place cards, each opening the place's page. */
 function PlaceStrip({ title, places }: { title: string; places: LikedPlace[] }) {
   return (
     <section>
       <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">{title}</h3>
-      <ul className="-mx-5 mt-2.5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 scrollbar-none">
+      <ul className="mt-2.5 flex snap-x gap-3 overflow-x-auto rounded-card pb-1 scrollbar-none">
         {places.map((place) => (
           <li key={place.id} className="w-36 shrink-0 snap-start">
             <a

@@ -15,6 +15,8 @@ export type CityProfileData = {
   dailyCostEur: number;
   /** Trajet aller porte à porte estimé, en heures. */
   travelHours: Record<DepartureCity, number>;
+  /** Photo de la ville (Unsplash, licence libre), `null` si aucune ne convient. */
+  photoUrl: string | null;
 };
 
 /**
@@ -26,13 +28,19 @@ export type CityProfileData = {
  *   Lille) : 45 min + distance × 1,25 à 250 km/h. Avion : 2 h 30 d'aéroport + distance à
  *   750 km/h, + 1 h au départ d'une ville sans vols directs, + 45 min sans aéroport sur place.
  *   Le plus rapide des deux, arrondi à la demi-heure.
+ * - photo : choisie à la main sur Unsplash (licence libre, crédit non requis) ; Valence (France)
+ *   n'en a pas, son activité la plus connue la remplace.
  *
- * Insérés pour les villes existantes par la migration 0012 et par le seed (`upsertCityProfiles`).
+ * Insérés pour les villes existantes par les migrations 0012 et 0013, et par le seed
+ * (`upsertCityProfiles`).
  */
+const unsplash = (id: string) => `https://images.unsplash.com/photo-${id}`;
+
 export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Ajaccio',
     country: 'France',
+    photoUrl: unsplash('1590222808034-39725859323c'),
     settings: ['coast', 'nature'],
     tempHighC: [13, 14, 16, 18, 22, 26, 29, 29, 26, 22, 18, 15],
     seasonMonths: [4, 5, 6, 7, 8, 9, 10],
@@ -53,6 +61,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Annecy',
     country: 'France',
+    photoUrl: unsplash('1590274853934-90bff4d9ba9e'),
     settings: ['nature'],
     tempHighC: [5, 7, 12, 15, 20, 24, 27, 26, 21, 16, 9, 5],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -73,6 +82,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Athènes',
     country: 'Grèce',
+    photoUrl: unsplash('1603565816030-6b389eeb23cb'),
     settings: ['city'],
     tempHighC: [13, 14, 17, 20, 25, 30, 33, 33, 29, 24, 19, 15],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -93,6 +103,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Barcelone',
     country: 'Espagne',
+    photoUrl: unsplash('1583422409516-2895a77efded'),
     settings: ['city', 'coast'],
     tempHighC: [14, 15, 17, 19, 22, 26, 28, 29, 26, 22, 17, 14],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -113,6 +124,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Bayonne',
     country: 'France',
+    photoUrl: unsplash('1663843194169-2104ab058b5b'),
     settings: ['city', 'countryside'],
     tempHighC: [13, 14, 16, 17, 20, 23, 25, 26, 24, 21, 16, 13],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -133,6 +145,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Berlin',
     country: 'Allemagne',
+    photoUrl: unsplash('1599946347371-68eb71b16afc'),
     settings: ['city'],
     tempHighC: [3, 5, 9, 15, 19, 23, 25, 24, 20, 14, 8, 4],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -153,6 +166,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Biarritz',
     country: 'France',
+    photoUrl: unsplash('1603061624410-810aa248dd19'),
     settings: ['coast'],
     tempHighC: [13, 13, 15, 16, 19, 22, 24, 24, 23, 20, 16, 13],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -173,6 +187,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Bordeaux',
     country: 'France',
+    photoUrl: unsplash('1698608216843-67ae1151b2b8'),
     settings: ['city', 'countryside'],
     tempHighC: [10, 12, 15, 18, 21, 25, 27, 27, 24, 19, 14, 11],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -193,6 +208,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Dubrovnik',
     country: 'Croatie',
+    photoUrl: unsplash('1555990793-da11153b2473'),
     settings: ['coast', 'city'],
     tempHighC: [12, 13, 15, 18, 22, 26, 29, 29, 25, 21, 17, 13],
     seasonMonths: [4, 5, 6, 7, 8, 9, 10],
@@ -213,6 +229,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Florence',
     country: 'Italie',
+    photoUrl: unsplash('1476362174823-3a23f4aa6d76'),
     settings: ['city', 'countryside'],
     tempHighC: [10, 12, 16, 19, 24, 29, 32, 32, 27, 21, 15, 11],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -233,6 +250,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Ibiza',
     country: 'Espagne',
+    photoUrl: unsplash('1631444195070-225ba8898160'),
     settings: ['coast'],
     tempHighC: [15, 16, 17, 20, 23, 27, 30, 30, 28, 24, 19, 16],
     seasonMonths: [5, 6, 7, 8, 9, 10],
@@ -253,6 +271,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Lille',
     country: 'France',
+    photoUrl: unsplash('1709486815648-e34d369d7c6b'),
     settings: ['city'],
     tempHighC: [6, 7, 11, 14, 18, 21, 23, 23, 20, 15, 10, 7],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -273,6 +292,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Lisbonne',
     country: 'Portugal',
+    photoUrl: unsplash('1585208798174-6cedd86e019a'),
     settings: ['city', 'coast'],
     tempHighC: [15, 16, 19, 20, 23, 26, 28, 29, 27, 23, 18, 15],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -293,6 +313,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Londres',
     country: 'Royaume-Uni',
+    photoUrl: unsplash('1533929736458-ca588d08c8be'),
     settings: ['city'],
     tempHighC: [8, 9, 12, 15, 18, 22, 24, 23, 20, 16, 11, 8],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -313,6 +334,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Lyon',
     country: 'France',
+    photoUrl: unsplash('1602087594298-706ccc894bfd'),
     settings: ['city'],
     tempHighC: [7, 9, 14, 17, 21, 25, 28, 27, 23, 17, 11, 7],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -333,6 +355,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Madrid',
     country: 'Espagne',
+    photoUrl: unsplash('1539037116277-4db20889f2d4'),
     settings: ['city'],
     tempHighC: [10, 12, 16, 18, 22, 28, 32, 31, 26, 19, 13, 10],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -353,6 +376,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Malaga',
     country: 'Espagne',
+    photoUrl: unsplash('1738680980399-9f369130b359'),
     settings: ['city', 'coast'],
     tempHighC: [17, 18, 20, 22, 25, 28, 31, 31, 28, 24, 20, 18],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -373,6 +397,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Marbella',
     country: 'Espagne',
+    photoUrl: unsplash('1589642073293-d0d511afb66e'),
     settings: ['coast'],
     tempHighC: [17, 17, 19, 21, 24, 27, 30, 30, 28, 24, 20, 17],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -393,6 +418,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Marseille',
     country: 'France',
+    photoUrl: unsplash('1566838217578-1903568a76d9'),
     settings: ['city', 'coast'],
     tempHighC: [12, 13, 16, 19, 23, 27, 30, 30, 26, 21, 15, 12],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -413,6 +439,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Milan',
     country: 'Italie',
+    photoUrl: unsplash('1610016302534-6f67f1c968d8'),
     settings: ['city'],
     tempHighC: [6, 9, 14, 18, 23, 27, 30, 29, 24, 18, 11, 7],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -433,6 +460,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Munich',
     country: 'Allemagne',
+    photoUrl: unsplash('1595867818082-083862f3d630'),
     settings: ['city', 'nature'],
     tempHighC: [3, 5, 10, 14, 19, 22, 24, 24, 20, 14, 8, 4],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -453,6 +481,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Mykonos',
     country: 'Grèce',
+    photoUrl: unsplash('1601581875309-fafbf2d3ed3a'),
     settings: ['coast'],
     tempHighC: [14, 14, 16, 19, 22, 26, 27, 27, 25, 22, 19, 16],
     seasonMonths: [5, 6, 7, 8, 9, 10],
@@ -473,6 +502,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Naples',
     country: 'Italie',
+    photoUrl: unsplash('1768322264436-9b766658d037'),
     settings: ['city', 'coast'],
     tempHighC: [13, 14, 16, 19, 23, 27, 30, 30, 27, 23, 18, 14],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -493,6 +523,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Nice',
     country: 'France',
+    photoUrl: unsplash('1643914729809-4aa59fdc4c17'),
     settings: ['city', 'coast'],
     tempHighC: [13, 14, 16, 18, 22, 25, 28, 28, 25, 21, 17, 14],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -513,6 +544,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Palerme',
     country: 'Italie',
+    photoUrl: unsplash('1728822953022-cb255a2d7c79'),
     settings: ['city', 'coast'],
     tempHighC: [16, 16, 17, 20, 23, 27, 30, 30, 28, 25, 21, 17],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -533,6 +565,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Palma',
     country: 'Espagne',
+    photoUrl: unsplash('1791539251171-04c27686df9e'),
     settings: ['coast', 'nature'],
     tempHighC: [15, 15, 17, 20, 23, 28, 31, 31, 28, 24, 19, 16],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -553,6 +586,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Paris',
     country: 'France',
+    photoUrl: unsplash('1502602898657-3e91760cbb34'),
     settings: ['city'],
     tempHighC: [7, 9, 13, 16, 20, 23, 25, 25, 21, 16, 11, 8],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -573,6 +607,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Porto',
     country: 'Portugal',
+    photoUrl: unsplash('1555881400-74d7acaacd8b'),
     settings: ['city', 'coast'],
     tempHighC: [14, 15, 17, 18, 20, 23, 25, 25, 24, 21, 17, 15],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -593,6 +628,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Rome',
     country: 'Italie',
+    photoUrl: unsplash('1552832230-c0197dd311b5'),
     settings: ['city'],
     tempHighC: [12, 13, 16, 19, 24, 28, 31, 31, 27, 22, 16, 13],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -613,6 +649,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Santorin',
     country: 'Grèce',
+    photoUrl: unsplash('1570077188670-e3a8d69ac5ff'),
     settings: ['coast'],
     tempHighC: [14, 14, 16, 19, 23, 27, 28, 28, 26, 23, 19, 16],
     seasonMonths: [4, 5, 6, 7, 8, 9, 10],
@@ -633,6 +670,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Split',
     country: 'Croatie',
+    photoUrl: unsplash('1575540291670-8d3b26f7d327'),
     settings: ['coast', 'city'],
     tempHighC: [11, 12, 15, 18, 23, 27, 30, 30, 26, 21, 16, 12],
     seasonMonths: [4, 5, 6, 7, 8, 9, 10],
@@ -653,6 +691,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Séville',
     country: 'Espagne',
+    photoUrl: unsplash('1688404808661-92f72f2ea258'),
     settings: ['city'],
     tempHighC: [16, 18, 22, 24, 28, 33, 36, 36, 32, 26, 20, 16],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -673,6 +712,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Valence',
     country: 'Espagne',
+    photoUrl: unsplash('1761145190274-4558a9a2f74e'),
     settings: ['city', 'coast'],
     tempHighC: [16, 17, 19, 21, 24, 28, 30, 31, 28, 24, 19, 16],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -693,6 +733,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Valence',
     country: 'France',
+    photoUrl: null,
     settings: ['countryside'],
     tempHighC: [8, 10, 15, 18, 22, 26, 29, 29, 24, 18, 12, 8],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -713,6 +754,7 @@ export const CITY_PROFILES: CityProfileData[] = [
   {
     name: 'Venise',
     country: 'Italie',
+    photoUrl: unsplash('1514890547357-a9ee288728e0'),
     settings: ['city'],
     tempHighC: [7, 9, 13, 17, 22, 26, 29, 28, 24, 18, 12, 8],
     seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -754,6 +796,7 @@ export async function upsertCityProfiles(db: CatalogueExecutor): Promise<number>
         seasonMonths: sql`excluded.season_months`,
         dailyCostEur: sql`excluded.daily_cost_eur`,
         travelHours: sql`excluded.travel_hours`,
+        photoUrl: sql`excluded.photo_url`,
         updatedAt: sql`now()`,
       },
     });

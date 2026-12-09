@@ -120,6 +120,7 @@ function DiscoveryPage() {
         <ResultOverlay
           query={deck.resultQuery}
           selected={deck.selected}
+          summary={deck.summary}
           onSelect={deck.selectCity}
           onClose={deck.closeResult}
           onRestart={deck.restart}

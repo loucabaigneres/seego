@@ -102,6 +102,7 @@ export async function readModelCatalogue(db: Database): Promise<Catalogue> {
             travelHours: profile.travelHours,
           }
         : null,
+      photoUrl: profile?.photoUrl ?? null,
       places: [],
     });
   }

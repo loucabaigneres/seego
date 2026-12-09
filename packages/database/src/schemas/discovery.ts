@@ -62,6 +62,8 @@ export const cityProfiles = pgTable('city_profiles', {
   dailyCostEur: integer('daily_cost_eur').notNull(),
   // Trajet aller porte à porte estimé, en heures, depuis chaque ville de départ
   travelHours: jsonb('travel_hours').$type<Record<DepartureCity, number>>().notNull(),
+  // Photo de la ville (Unsplash, licence libre) ; à défaut, celle de son activité la plus connue
+  photoUrl: text('photo_url'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -87,6 +89,8 @@ export type DiscoveryQuiz = {
   climates: string[];
 };
 
+export type DestinationSummary = { swipeCount: number; text: string };
+
 export const discoverySessions = pgTable(
   'discovery_sessions',
   {
@@ -104,6 +108,12 @@ export const discoverySessions = pgTable(
       .notNull()
       .default(sql`'{}'::integer[]`),
     chosenCityId: integer('chosen_city_id').references(() => cities.id),
+    // Descriptions « Pourquoi {ville} » déjà rédigées, par ville, avec le nombre de swipes au moment
+    // de la rédaction : elles sont réécrites si l'utilisateur a swipé depuis
+    summaries: jsonb('summaries')
+      .$type<Record<string, DestinationSummary>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     algoVersion: text('algo_version').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp('ended_at', { withTimezone: true }),

@@ -22,6 +22,12 @@ export function useDestinationResult(sessionId: string) {
     destinations.find((destination) => destination.cityId === selectedCityId) ??
     destinations.at(0) ??
     null;
+  // "Pourquoi {ville}" is written by the AI on first opening (1 to 3 s), then kept by the API.
+  const summaryQuery = useQuery({
+    ...trpc.discovery.summary.queryOptions({ sessionId, cityId: selected?.cityId ?? 0 }),
+    enabled: isOpen && !!selected && selected.summary === null,
+    staleTime: Infinity,
+  });
 
   const save = useMutation(
     trpc.discovery.saveDestination.mutationOptions({
@@ -35,8 +41,9 @@ export function useDestinationResult(sessionId: string) {
   return {
     isOpen,
     open: () => {
-      // Fresh result for the swipes made since the last opening.
+      // Fresh result and texts for the swipes made since the last opening.
       queryClient.invalidateQueries({ queryKey: trpc.discovery.result.queryKey({ sessionId }) });
+      queryClient.removeQueries({ queryKey: trpc.discovery.summary.queryKey() });
       setSelectedCityId(null);
       setIsOpen(true);
     },
@@ -45,6 +52,12 @@ export function useDestinationResult(sessionId: string) {
     destinations,
     selected,
     select: setSelectedCityId,
+    /** "Pourquoi {ville}": null while the AI writes it. */
+    summary: {
+      text: selected?.summary ?? summaryQuery.data?.text ?? null,
+      hasFailed: summaryQuery.isError,
+      retry: () => summaryQuery.refetch(),
+    },
     isLoading: query.isPending,
     hasFailed: query.isError,
     retry: () => query.refetch(),

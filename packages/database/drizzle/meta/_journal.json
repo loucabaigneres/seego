@@ -92,6 +92,13 @@
       "when": 1796811636804,
       "tag": "0012_discovery_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796829871031,
+      "tag": "0013_city_photos_and_summaries",
+      "breakpoints": true
     }
   ]
 }

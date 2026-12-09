@@ -46,7 +46,7 @@ const envSchema = z.object({
     )
     .default('google:gemini-flash-lite-latest'),
   GEMINI_API_KEY: z.string().min(1).optional(),
-  // MISTRAL_API_KEY: z.string().min(1).optional(),
+  MISTRAL_API_KEY: z.string().min(1).optional(),
 
   RESEND_API_KEY: z.string().startsWith('re_', 'RESEND_API_KEY must start with "re_"'),
   // Newsletter audience. Set only in production: when absent, waitlist leads are never pushed

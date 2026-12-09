@@ -16,11 +16,11 @@ const marbella: ExplanationInput = {
 };
 
 describe('explainDestination', () => {
-  it('sums up the tastes, then how much the city has of them', () => {
+  it('sums up the tastes, then which of them the city has, without quoting the tags', () => {
     expect(explainDestination(marbella)).toBe(
-      'Tes coups de cœur vont surtout vers le bord de mer, « Nature & paysages » et ' +
-        '« Sport & aventure ». Marbella coche ces cases : elle est en bord de mer, et ' +
-        '« Sport & aventure » concerne 24 % de ses lieux, « Nature & paysages » 18 %. ' +
+      'Tes coups de cœur vont surtout vers le bord de mer, nature & paysages et ' +
+        'sport & aventure. Marbella coche ces cases : elle est en bord de mer, avec de quoi ' +
+        'te plaire côté sport & aventure et nature & paysages. ' +
         'En août, il y fait 30 °C en moyenne. Tu y as déjà aimé Casa Roberto.',
     );
   });
@@ -38,9 +38,9 @@ describe('explainDestination', () => {
       likedNames: ['A', 'B', 'C'],
     });
     expect(text).toBe(
-      'Tes coups de cœur vont surtout vers les villes et « Chic ». Séville coche ces cases : ' +
-        'c’est une vraie ville. Elle a aussi d’autres choses que tu as aimées : ' +
-        '« Espagnole & tapas » concerne 39 % de ses lieux. Tu y as déjà aimé 3 lieux, dont A et B.',
+      'Tes coups de cœur vont surtout vers les villes et chic. Séville coche ces cases : ' +
+        'c’est une vraie ville. Elle a aussi d’autres choses que tu as aimées, côté ' +
+        'espagnole & tapas. Tu y as déjà aimé 3 lieux, dont A et B.',
     );
   });
 
@@ -53,8 +53,8 @@ describe('explainDestination', () => {
       likedNames: [],
     });
     expect(text).toBe(
-      'Tes coups de cœur vont surtout vers « Sport & aventure ». Marbella réunit des choses que ' +
-        'tu as aimées : « Gastronomie » concerne 30 % de ses lieux.',
+      'Tes coups de cœur vont surtout vers sport & aventure. Marbella réunit des choses que ' +
+        'tu as aimées, côté gastronomie.',
     );
   });
 

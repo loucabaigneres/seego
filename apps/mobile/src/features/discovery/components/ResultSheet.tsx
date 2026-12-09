@@ -68,6 +68,7 @@ export function ResultSheet({ result, likeCount, onRestart }: ResultSheetProps) 
               result={result.result}
               destinations={result.destinations}
               selected={selected}
+              summary={result.summary}
               onSelect={result.select}
               onClose={result.close}
             />

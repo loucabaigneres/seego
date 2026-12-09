@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { countryFlag } from '@/domain/place';
 import { colors } from '@seego/ui';
-import { cn, IconButton, Text } from '@/ui';
+import { cn, IconButton, Skeleton, Text } from '@/ui';
 import { ImageIcon, XIcon } from '@/ui/icons';
 
 import {
@@ -14,10 +14,17 @@ import {
 } from '../lib/recommendation';
 import { LikedPlacesThumbnails } from './LikedPlacesThumbnails';
 
+export interface SummaryState {
+  text: string | null;
+  hasFailed: boolean;
+  retry: () => unknown;
+}
+
 export interface DestinationResultProps {
   result: Result;
   destinations: Destination[];
   selected: Destination;
+  summary: SummaryState;
   onSelect: (cityId: number) => void;
   onClose: () => void;
 }
@@ -27,6 +34,7 @@ export function DestinationResult({
   result,
   destinations,
   selected,
+  summary,
   onSelect,
   onClose,
 }: DestinationResultProps) {
@@ -137,7 +145,7 @@ export function DestinationResult({
         <Text variant="overline" tone="accent" className="opacity-80">
           Pourquoi {selected.city}
         </Text>
-        <Text tone="inverse">{selected.summary}</Text>
+        <SummaryText summary={summary} />
       </View>
 
       {selected.likedHere.length > 0 && (
@@ -164,5 +172,29 @@ export function DestinationResult({
         </Text>
       )}
     </ScrollView>
+  );
+}
+
+/** Widths of the lines standing for the paragraph while it is written. */
+const SKELETON_LINES = ['w-full', 'w-full', 'w-11/12', 'w-3/5'];
+
+/** The AI paragraph, a skeleton while it is written, or a way to ask for it again. */
+function SummaryText({ summary }: { summary: SummaryState }) {
+  if (summary.text) return <Text tone="inverse">{summary.text}</Text>;
+  if (summary.hasFailed) {
+    return (
+      <Pressable role="button" onPress={summary.retry} className="active:opacity-80">
+        <Text tone="inverse" className="opacity-75">
+          Impossible d’écrire ce texte pour le moment. <Text tone="accent">Réessayer</Text>
+        </Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View className="gap-2.5 pt-1" aria-label="Rédaction en cours">
+      {SKELETON_LINES.map((width, index) => (
+        <Skeleton key={index} className={cn('h-3.5 rounded-full bg-accent/20', width)} />
+      ))}
+    </View>
   );
 }

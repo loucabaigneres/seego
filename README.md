@@ -95,9 +95,12 @@ APPLE_KEY_ID=your_key_id
 APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
 FRONTEND_URL=http://localhost:5173
 
-# AI analysis (optional to start the server, required to analyze posts). Format: "provider:model"
+# AI (optional to start the server): post analysis and the "Pourquoi {ville}" texts of the swipe
+# result. Format: "provider:model", with that provider's key
 AI_MODEL=google:gemini-flash-lite-latest
 GEMINI_API_KEY=your_google_ai_studio_api_key
+# AI_MODEL=mistral:mistral-medium-latest
+# MISTRAL_API_KEY=your_mistral_api_key
 
 # Transactional emails via Resend (required: the server refuses to start without it, must start with "re_")
 RESEND_API_KEY=re_your_resend_api_key

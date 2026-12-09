@@ -8,6 +8,13 @@ export type Destination = DestinationResult['destinations'][number];
 export type LikedPlace = Destination['likedHere'][number];
 export type SaveDestinationOutput = RouterOutputs['discovery']['saveDestination'];
 
+/** "Pourquoi {ville}": null while the AI writes it. */
+export interface SummaryState {
+  text: string | null;
+  isError: boolean;
+  retry: () => unknown;
+}
+
 export interface SaveState {
   isPending: boolean;
   isError: boolean;

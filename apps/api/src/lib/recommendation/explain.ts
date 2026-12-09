@@ -1,7 +1,7 @@
 /**
- * The "Pourquoi {ville}" paragraph of a proposed destination: the user's tastes, how much the city
- * has of them, then what else it has that the user liked. Built from the model's figures, so it
- * never says anything untrue.
+ * The "Pourquoi {ville}" paragraph built by code: the user's tastes, which of them the city has,
+ * then what else it has that the user liked. Used when the AI text cannot be written
+ * (`summary.ts`); built from the model's figures, so it never says anything untrue.
  */
 
 export interface Taste {
@@ -24,7 +24,7 @@ export interface ExplanationInput {
   likedNames: string[];
 }
 
-const MONTHS = [
+export const MONTHS = [
   'janvier',
   'février',
   'mars',
@@ -55,52 +55,42 @@ function list(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} et ${items.at(-1)}`;
 }
 
-const percent = (share: number) => `${Math.round(share * 100)} %`;
-const quoted = (taste: Taste) => `« ${taste.label} »`;
-
-/** "elle est en bord de mer, et « A » concerne 40 % de ses lieux, « B » 20 %" */
-function cityFacts(tastes: Taste[]): string {
-  const settings = tastes.flatMap((taste) => SETTINGS[taste.feature]?.city ?? []);
-  const others = tastes
-    .filter((taste) => !(taste.feature in SETTINGS))
-    .sort((a, b) => b.share - a.share);
-  const parts = [...settings];
-  if (others.length > 0) {
-    const [first, ...rest] = others;
-    parts.push(
-      [
-        `${quoted(first)} concerne ${percent(first.share)} de ses lieux`,
-        ...rest.map((taste) => `${quoted(taste)} ${percent(taste.share)}`),
-      ].join(', '),
-    );
-  }
-  return parts.join(', et ');
-}
+/** A tag as plain words, never quoted as is: "Nature & paysages" becomes "nature & paysages". */
+const plain = (taste: Taste) => taste.label.toLowerCase();
 
 export function explainDestination(input: ExplanationInput): string {
   const sentences: string[] = [];
 
   if (input.userTastes.length > 0) {
-    const tastes = input.userTastes.map((taste) => SETTINGS[taste.feature]?.taste ?? quoted(taste));
+    const tastes = input.userTastes.map((taste) => SETTINGS[taste.feature]?.taste ?? plain(taste));
     sentences.push(`Tes coups de cœur vont surtout vers ${list(tastes)}.`);
   }
 
   // The user's tastes this city has a fair share of.
   const matches = input.userTastes.filter((taste) => taste.share >= MIN_SHARE);
-  if (matches.length > 0) {
-    sentences.push(`${input.city} coche ces cases : ${cityFacts(matches)}.`);
+  const settings = matches.flatMap((taste) => SETTINGS[taste.feature]?.city ?? []);
+  const others = matches
+    .filter((taste) => !(taste.feature in SETTINGS))
+    .sort((a, b) => b.share - a.share)
+    .map(plain);
+  if (settings.length > 0) {
+    const more = others.length > 0 ? `, avec de quoi te plaire côté ${list(others)}` : '';
+    sentences.push(`${input.city} coche ces cases : ${list(settings)}${more}.`);
+  } else if (others.length > 0) {
+    sentences.push(`${input.city} a de quoi te plaire côté ${list(others)}.`);
   }
 
   // What else explains the city, among what the user liked elsewhere.
   const userFeatures = new Set(input.userTastes.map((taste) => taste.feature));
   const extras = input.cityTastes
     .filter((taste) => !userFeatures.has(taste.feature) && taste.share >= MIN_SHARE)
-    .slice(0, 2);
+    .slice(0, 2)
+    .map(plain);
   if (extras.length > 0) {
     sentences.push(
       matches.length > 0
-        ? `Elle a aussi d’autres choses que tu as aimées : ${cityFacts(extras)}.`
-        : `${input.city} réunit des choses que tu as aimées : ${cityFacts(extras)}.`,
+        ? `Elle a aussi d’autres choses que tu as aimées, côté ${list(extras)}.`
+        : `${input.city} réunit des choses que tu as aimées, côté ${list(extras)}.`,
     );
   }
 
