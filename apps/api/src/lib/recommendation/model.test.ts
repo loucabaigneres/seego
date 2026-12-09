@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  computeState,
+  type Constraints,
+  eligibleCities,
+  maxTravelHours,
+  nextCards,
+  type Observation,
+  PARAMS,
+  proposals,
+  type SessionInput,
+} from './model.js';
+import { NO_CONSTRAINTS, syntheticCatalogue } from './simulator.js';
+
+const catalogue = syntheticCatalogue();
+
+function session(swipes: Observation[] = [], overrides: Partial<SessionInput> = {}): SessionInput {
+  return {
+    swipes,
+    constraints: NO_CONSTRAINTS,
+    quiz: null,
+    vetoedCityIds: [],
+    seed: 'test',
+    ...overrides,
+  };
+}
+
+const swipe = (placeId: string, liked: boolean): Observation => ({
+  placeId,
+  liked,
+  detailOpened: false,
+});
+
+/** Every place of city 3 liked, 3 places of every other city skipped. */
+function decisiveSwipes(): Observation[] {
+  const swipes: Observation[] = [];
+  for (const city of catalogue.cities) {
+    const places = city.id === 3 ? city.places : city.places.slice(0, 3);
+    for (const place of places) swipes.push(swipe(place.id, city.id === 3));
+  }
+  return swipes;
+}
+
+const ids = (cities: { id: number }[]) => cities.map((city) => city.id);
+const constraints = (partial: Partial<Constraints>): Constraints => ({
+  ...NO_CONSTRAINTS,
+  ...partial,
+});
+
+describe('eligibleCities', () => {
+  it('keeps every city without constraints', () => {
+    const { cities, relaxed } = eligibleCities(catalogue, NO_CONSTRAINTS, []);
+    expect(cities).toHaveLength(8);
+    expect(relaxed).toEqual([]);
+  });
+
+  it('leaves out the cities closed in the travel month', () => {
+    const { cities } = eligibleCities(catalogue, constraints({ month: 1 }), []);
+    expect(ids(cities)).not.toContain(1);
+    expect(cities).toHaveLength(7);
+  });
+
+  it('keeps the cities close enough for a short stay', () => {
+    // 1 h from Paris for city 1, then one more hour per city; a weekend allows 3.5 h.
+    const { cities, relaxed } = eligibleCities(
+      catalogue,
+      constraints({ departure: 'paris', durationDays: 2 }),
+      [],
+    );
+    expect(ids(cities)).toEqual([1, 2, 3]);
+    expect(relaxed).toEqual([]);
+  });
+
+  it('relaxes the filters in order while fewer than 3 cities remain', () => {
+    // 300 € for 4 days: only cities 1 (60 €/day) and 2 (85 €/day) fit.
+    const { cities, relaxed } = eligibleCities(catalogue, constraints({ budgetEur: 300 }), []);
+    expect(relaxed).toEqual(['travel', 'budget']);
+    expect(cities).toHaveLength(8);
+  });
+
+  it('never keeps a vetoed city', () => {
+    const { cities } = eligibleCities(catalogue, NO_CONSTRAINTS, [2, 5]);
+    expect(ids(cities)).not.toContain(2);
+    expect(ids(cities)).not.toContain(5);
+  });
+});
+
+describe('maxTravelHours', () => {
+  it('allows longer trips for longer stays', () => {
+    expect(maxTravelHours(2)).toBeLessThan(maxTravelHours(4));
+    expect(maxTravelHours(4)).toBeLessThan(maxTravelHours(10));
+  });
+});
+
+describe('computeState', () => {
+  it('is not ready before any swipe', () => {
+    const state = computeState(catalogue, session());
+    expect(state.ready).toBe(false);
+    expect(state.swipeCount).toBe(0);
+  });
+
+  it('is never ready before the minimum number of swipes', () => {
+    const likes = catalogue.cityById
+      .get(3)!
+      .places.slice(0, PARAMS.minSwipes - 1)
+      .map((place) => swipe(place.id, true));
+    expect(computeState(catalogue, session(likes)).ready).toBe(false);
+  });
+
+  it('becomes sure of a city liked everywhere and skipped elsewhere', () => {
+    const state = computeState(catalogue, session(decisiveSwipes()));
+    expect(state.estimates[0].cityId).toBe(3);
+    expect(state.confidence).toBeGreaterThanOrEqual(PARAMS.stopProbability);
+    expect(state.ready).toBe(true);
+  });
+
+  it('stops at the maximum number of swipes, even unsure', () => {
+    const swipes = catalogue.cities
+      .flatMap((city) => city.places.slice(0, 5))
+      .slice(0, PARAMS.maxSwipes)
+      .map((place, index) => swipe(place.id, index % 2 === 0));
+    expect(computeState(catalogue, session(swipes)).ready).toBe(true);
+  });
+
+  it('reads a quiz answer as a head start for the matching places', () => {
+    const quizState = computeState(
+      catalogue,
+      session([], {
+        quiz: { landscapes: ['plage'], vibes: [], travelWith: [], climates: [] },
+      }),
+    );
+    const plain = computeState(catalogue, session());
+    expect(quizState.estimates).toHaveLength(plain.estimates.length);
+  });
+});
+
+describe('nextCards', () => {
+  it('never returns a place swiped or already waiting, nor twice the same', () => {
+    const swipes = [swipe('1-0', true), swipe('2-0', false)];
+    const input = session(swipes);
+    const state = computeState(catalogue, input);
+    const cards = nextCards(catalogue, input, state, ['3-0', '4-0'], 3);
+    const placeIds = cards.map((card) => card.placeId);
+    expect(cards).toHaveLength(3);
+    expect(new Set(placeIds).size).toBe(3);
+    for (const id of ['1-0', '2-0', '3-0', '4-0']) expect(placeIds).not.toContain(id);
+  });
+
+  it('never shows a vetoed city', () => {
+    const input = session([], { vetoedCityIds: [1, 2, 3] });
+    const state = computeState(catalogue, input);
+    const cards = nextCards(catalogue, input, state, [], 30);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) expect([1, 2, 3]).not.toContain(card.cityId);
+  });
+
+  it('only shows the cities that fit the constraints', () => {
+    const input = session([], {
+      constraints: constraints({ departure: 'paris', durationDays: 2 }),
+    });
+    const state = computeState(catalogue, input);
+    for (const card of nextCards(catalogue, input, state, [], 20)) {
+      expect([1, 2, 3]).toContain(card.cityId);
+    }
+  });
+
+  it('is reproducible for the same session', () => {
+    const input = session([swipe('1-0', true)]);
+    const state = computeState(catalogue, input);
+    expect(nextCards(catalogue, input, state, [], 3)).toEqual(
+      nextCards(catalogue, input, state, [], 3),
+    );
+  });
+});
+
+describe('proposals', () => {
+  it('proposes 3 cities of different countries, the best first', () => {
+    const input = session(decisiveSwipes());
+    const result = proposals(catalogue, input, computeState(catalogue, input));
+    expect(result).toHaveLength(3);
+    expect(result[0].cityId).toBe(3);
+    const countries = result.map((p) => catalogue.cityById.get(p.cityId)!.country);
+    expect(new Set(countries).size).toBe(3);
+  });
+
+  it('explains the first city with the tastes liked there', () => {
+    const input = session(decisiveSwipes(), { constraints: constraints({ month: 7 }) });
+    const [first] = proposals(catalogue, input, computeState(catalogue, input));
+    expect(first.tastes.map((taste) => taste.feature)).toContain('theme:nature');
+    expect(first.tastes.every((taste) => taste.likedCount > 0)).toBe(true);
+    expect(first.tempHighC).toBe(catalogue.cityById.get(3)!.profile!.tempHighC[6]);
+    expect(first.likedPlaceIds).toHaveLength(12);
+  });
+
+  it('gives no temperature without a month', () => {
+    const input = session(decisiveSwipes());
+    const [first] = proposals(catalogue, input, computeState(catalogue, input));
+    expect(first.tempHighC).toBeNull();
+  });
+
+  it('never proposes a vetoed city', () => {
+    const input = session(decisiveSwipes(), { vetoedCityIds: [3] });
+    const result = proposals(catalogue, input, computeState(catalogue, input));
+    expect(result.map((p) => p.cityId)).not.toContain(3);
+  });
+});

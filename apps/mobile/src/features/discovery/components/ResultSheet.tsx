@@ -1,12 +1,10 @@
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { colors } from '@seego/ui';
 import { Button, cn, ErrorState, LoadingState, Notice, Sheet, Text } from '@/ui';
-import { ArrowRightIcon, HeartIcon } from '@/ui/icons';
+import { ArrowRightIcon } from '@/ui/icons';
 
 import type { useDestinationResult } from '../hooks/useDestinationResult';
-import { LIKE_GOAL } from '../lib/deck';
 import { DestinationResult } from './DestinationResult';
 
 export interface ResultSheetProps {
@@ -16,25 +14,10 @@ export interface ResultSheetProps {
   onRestart: () => void;
 }
 
-/** Too few likes for a match: one heart per like still needed, and back to the deck. */
+/** Too few likes for a match: back to the deck. */
 function NotEnoughLikes({ likeCount, onContinue }: { likeCount: number; onContinue: () => void }) {
-  const filled = Math.min(likeCount, LIKE_GOAL);
   return (
     <View className="items-center gap-[18px] px-6 pt-2.5">
-      <View
-        role="img"
-        aria-label={`${filled} coups de cœur sur ${LIKE_GOAL}`}
-        className="flex-row gap-1.5"
-      >
-        {Array.from({ length: LIKE_GOAL }, (_, index) => (
-          <HeartIcon
-            key={index}
-            size={24}
-            weight={index < filled ? 'fill' : 'regular'}
-            color={index < filled ? colors.cta : colors.line.strong}
-          />
-        ))}
-      </View>
       <Text variant="title" role="heading" className="text-center text-[32px] leading-9">
         Encore quelques swipes
       </Text>
@@ -49,14 +32,14 @@ function NotEnoughLikes({ likeCount, onContinue }: { likeCount: number; onContin
   );
 }
 
-/** The destination matching the swipes, and the way to plan a trip there. */
+/** The 3 destinations matching the swipes, and the way to plan a trip to the one picked. */
 export function ResultSheet({ result, likeCount, seenCount, onRestart }: ResultSheetProps) {
-  const { destination } = result;
+  const { selected } = result;
   const state = result.isLoading
     ? 'loading'
     : result.hasFailed
       ? 'error'
-      : destination
+      : selected && result.result
         ? 'ready'
         : 'empty';
 
@@ -75,16 +58,18 @@ export function ResultSheet({ result, likeCount, seenCount, onRestart }: ResultS
         entering={FadeIn.duration(220)}
         className={state === 'empty' ? undefined : 'flex-1'}
       >
-        {state === 'loading' && <LoadingState label="On calcule ta destination…" />}
+        {state === 'loading' && <LoadingState label="On cherche ta destination…" />}
         {state === 'error' && (
           <ErrorState title="Le calcul n’a pas abouti" onRetry={result.retry} />
         )}
         {state === 'empty' && <NotEnoughLikes likeCount={likeCount} onContinue={result.close} />}
-        {state === 'ready' && destination && (
+        {state === 'ready' && selected && result.result && (
           <>
             <DestinationResult
-              destination={destination}
-              confidence={result.confidence}
+              result={result.result}
+              destinations={result.destinations}
+              selected={selected}
+              onSelect={result.select}
               likeCount={likeCount}
               seenCount={seenCount}
               onClose={result.close}
@@ -94,7 +79,7 @@ export function ResultSheet({ result, likeCount, seenCount, onRestart }: ResultS
                 <Notice message="Impossible de créer ton voyage pour le moment. Réessaie dans un instant." />
               )}
               <Button
-                label={result.isSaving ? 'Création du voyage…' : 'On part quand ?'}
+                label={result.isSaving ? 'Création du voyage…' : `Partir à ${selected.city}`}
                 variant="onBrand"
                 icon={ArrowRightIcon}
                 loading={result.isSaving}

@@ -3,45 +3,61 @@ import { Pressable, View } from 'react-native';
 
 import { offerHost, placePhotos } from '@/domain/place';
 import { colors } from '@seego/ui';
-import { Text } from '@/ui';
+import { ErrorState, Text } from '@/ui';
 import { ArrowSquareOutIcon } from '@/ui/icons';
 
 import { useDestinationResult } from '../hooks/useDestinationResult';
+import type { StartedSession } from '../hooks/useDiscoverySession';
 import { useSwipeDeck } from '../hooks/useSwipeDeck';
-import type { DiscoveryPlace } from '../lib/discovery-place';
 import { DeckFinished } from './DeckFinished';
 import { DeckHeader } from './DeckHeader';
 import { ResultSheet } from './ResultSheet';
+import { SkeletonCard } from './SkeletonCard';
 import { SwipeActions } from './SwipeActions';
 import { SwipeDeck } from './SwipeDeck';
 
-/** The deck once the feed is loaded: the session starts with these places. */
-export function SwipeSession({ tripId, places }: { tripId: string; places: DiscoveryPlace[] }) {
-  // The deck opens the result on its 10th like, and the result reads the deck's swipes.
-  const openResult = () => result.open();
-  const deck = useSwipeDeck(places, { onLikeGoal: openResult });
-  const result = useDestinationResult(tripId, deck.swipes);
-  const detailsOpen = deck.detailsOpen;
-  const offerUrl = detailsOpen ? (deck.cards.at(0)?.url ?? null) : null;
-  const host = offerHost(offerUrl);
-  const photos = places.slice(0, 2).flatMap((place) => placePhotos(place).slice(0, 1));
+export interface SwipeSessionProps {
+  session: StartedSession;
+  /** Back to the constraints, for a new session. */
+  onRestart: () => void;
+}
 
-  const restart = () => {
-    deck.restart();
-    result.reset();
-  };
+/** The deck of a started session: cards chosen by the server, then the 3 destinations. */
+export function SwipeSession({ session, onRestart }: SwipeSessionProps) {
+  // The result opens by itself the first time the model is sure of the destination.
+  const openResult = () => result.open();
+  const deck = useSwipeDeck(session, { onReady: openResult });
+  const result = useDestinationResult(session.sessionId);
+  const { detailsOpen, topCard } = deck;
+  const offerUrl = detailsOpen ? (topCard?.url ?? null) : null;
+  const host = offerHost(offerUrl);
+  const photos = session.cards.slice(0, 2).flatMap((place) => placePhotos(place).slice(0, 1));
+  const isPlaying = !deck.isFinished && !deck.hasFailed && !deck.isWaiting;
 
   return (
     <>
-      <DeckHeader likeCount={deck.progressCount} onShowResult={result.open} />
+      <DeckHeader
+        progress={deck.progress.value}
+        ready={deck.progress.ready}
+        likeCount={deck.progressLikeCount}
+        onShowResult={result.open}
+      />
 
-      {deck.isFinished ? (
+      {deck.hasFailed ? (
+        <ErrorState
+          className="flex-1 rounded-card border border-brand/15 bg-surface"
+          title="Impossible de charger la suite"
+          onRetry={deck.retry}
+        />
+      ) : deck.isWaiting ? (
+        <SkeletonCard />
+      ) : deck.isFinished ? (
         <DeckFinished
-          seenCount={deck.swipes.length}
+          seenCount={deck.swipeCount}
           likeCount={deck.likeCount}
           photos={photos}
           onShowResult={result.open}
-          onRestart={restart}
+          onRestart={onRestart}
         />
       ) : (
         <SwipeDeck
@@ -60,14 +76,14 @@ export function SwipeSession({ tripId, places }: { tripId: string; places: Disco
           onSkip={deck.skip}
           onLike={deck.like}
           onDetails={deck.toggleDetails}
-          disabled={deck.isLeaving}
+          disabled={!isPlaying || deck.isLeaving}
           detailsOpen={detailsOpen}
           dragX={deck.dragX}
         />
       )}
 
-      {!deck.isFinished && (
-        // Fixed height: the deck keeps its size when the hint turns into the offer link.
+      {isPlaying && (
+        // Fixed height: the deck keeps its size when the hint turns into a link.
         <View className="h-11 items-center justify-center">
           {offerUrl ? (
             <Pressable
@@ -81,10 +97,24 @@ export function SwipeSession({ tripId, places }: { tripId: string; places: Disco
               </Text>
               <ArrowSquareOutIcon size={16} color={colors.brand} />
             </Pressable>
-          ) : (
+          ) : deck.swipeCount === 0 || !topCard?.city ? (
             !detailsOpen && (
               <Text variant="caption">Glisse la photo vers le haut pour les détails</Text>
             )
+          ) : (
+            // After the first card, the hint gives way to "not this city": the city is never
+            // shown nor proposed again in this session.
+            <Pressable
+              role="button"
+              onPress={deck.vetoTopCity}
+              disabled={deck.isLeaving}
+              hitSlop={8}
+              className="active:opacity-80"
+            >
+              <Text variant="label" tone="brand" className="text-control underline" numberOfLines={1}>
+                Pas {topCard.city}, merci
+              </Text>
+            </Pressable>
           )}
         </View>
       )}
@@ -92,8 +122,8 @@ export function SwipeSession({ tripId, places }: { tripId: string; places: Disco
       <ResultSheet
         result={result}
         likeCount={deck.likeCount}
-        seenCount={deck.swipes.length}
-        onRestart={restart}
+        seenCount={deck.swipeCount}
+        onRestart={onRestart}
       />
     </>
   );

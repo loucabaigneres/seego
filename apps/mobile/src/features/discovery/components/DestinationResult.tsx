@@ -1,40 +1,48 @@
 import { Image } from 'expo-image';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { pluralize } from '@/domain/date';
 import { countryFlag } from '@/domain/place';
 import { colors } from '@seego/ui';
-import { IconButton, Text } from '@/ui';
+import { cn, IconButton, Text } from '@/ui';
 import { ImageIcon, XIcon } from '@/ui/icons';
 
-import { confidenceLabel, confidencePercent, type Destination } from '../lib/recommendation';
+import {
+  confidenceLabel,
+  confidencePercent,
+  explanationLines,
+  relaxedSentence,
+  type Destination,
+  type DestinationResult as Result,
+} from '../lib/recommendation';
 import { LikedPlacesThumbnails } from './LikedPlacesThumbnails';
 import { MatchRing } from './MatchRing';
 
-/** Ambiance pills under the liked places. */
-const MAX_AMBIANCES = 6;
-
 export interface DestinationResultProps {
-  destination: Destination;
-  confidence: number;
+  result: Result;
+  destinations: Destination[];
+  selected: Destination;
+  onSelect: (cityId: number) => void;
   likeCount: number;
   seenCount: number;
   onClose: () => void;
 }
 
-/** Scrollable body of the result once a destination is found, on the vino sheet. */
+/** Scrollable body of the result once destinations are found, on the vino sheet. */
 export function DestinationResult({
-  destination,
-  confidence,
+  result,
+  destinations,
+  selected,
+  onSelect,
   likeCount,
   seenCount,
   onClose,
 }: DestinationResultProps) {
-  const percent = confidencePercent(confidence);
-  const ambiances = destination.topSubcategories.slice(0, MAX_AMBIANCES);
-  const country = [countryFlag(destination.country), destination.country]
-    .filter(Boolean)
-    .join(' ');
+  const isFirst = selected.cityId === destinations[0]?.cityId;
+  const percent = confidencePercent(result.progress.confidence);
+  const reasons = explanationLines(selected, result.month);
+  const relaxed = relaxedSentence(result.relaxed);
+  const country = [countryFlag(selected.country), selected.country].filter(Boolean).join(' ');
 
   return (
     <ScrollView className="flex-1" contentContainerClassName="gap-6 px-6 pb-6">
@@ -51,9 +59,9 @@ export function DestinationResult({
         <View className="absolute inset-x-2 inset-y-1.5 rotate-6 rounded-md bg-accent" />
         <View className="flex-1 -rotate-[4deg] gap-2.5 rounded-md bg-background p-2.5">
           <View className="flex-1 items-center justify-center overflow-hidden bg-ink">
-            {destination.heroImage ? (
+            {selected.heroImage ? (
               <Image
-                source={destination.heroImage}
+                source={selected.heroImage}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
               />
@@ -67,7 +75,7 @@ export function DestinationResult({
               numberOfLines={1}
               className="flex-1 font-display text-[30px] leading-8"
             >
-              {destination.city}
+              {selected.city}
             </Text>
             {country ? (
               <Text variant="caption" numberOfLines={1} className="text-[10px] tracking-[1.4px]">
@@ -80,7 +88,7 @@ export function DestinationResult({
 
       <View className="gap-1.5">
         <Text variant="overline" tone="accent">
-          Ta destination idéale
+          {isFirst ? 'Ta destination idéale' : 'Une autre piste'}
         </Text>
         <Text
           variant="title"
@@ -88,48 +96,90 @@ export function DestinationResult({
           role="heading"
           className="text-[52px] leading-[54px]"
         >
-          {'C’est un\nmatch.'}
+          {isFirst ? 'C’est un\nmatch.' : `Cap sur\n${selected.city} ?`}
         </Text>
       </View>
 
-      <View className="flex-row items-center gap-3.5">
-        <MatchRing percent={percent} />
-        <View className="flex-1 gap-0.5">
-          <Text variant="label" tone="inverse" className="text-control">
-            {confidenceLabel(percent)}
-          </Text>
-          <Text variant="caption" tone="inverse" className="opacity-75">
-            D’après tes {pluralize(likeCount, 'coup de cœur', 'coups de cœur')} parmi{' '}
-            {pluralize(seenCount, 'lieu', 'lieux')}.{percent < 90 && ' Continue pour affiner.'}
-          </Text>
-        </View>
-      </View>
-
-      {(destination.likedHere.length > 0 || ambiances.length > 0) && (
-        <View className="gap-2.5">
-          {destination.likedHere.length > 0 && (
-            <>
-              <Text variant="overline" tone="accent" className="opacity-80">
-                Tes coups de cœur à {destination.city}
-              </Text>
-              <LikedPlacesThumbnails places={destination.likedHere} />
-            </>
-          )}
-          {ambiances.length > 0 && (
-            <View className="flex-row flex-wrap gap-1.5 pt-1">
-              {ambiances.map((ambiance) => (
-                <View
-                  key={ambiance.name}
-                  className="h-[30px] justify-center rounded-full border border-accent/45 px-3"
+      {destinations.length > 1 && (
+        <View role="radiogroup" aria-label="Choisis ta destination" className="flex-row gap-2">
+          {destinations.map((destination, index) => {
+            const isSelected = destination.cityId === selected.cityId;
+            return (
+              <Pressable
+                key={destination.cityId}
+                role="radio"
+                aria-checked={isSelected}
+                onPress={() => onSelect(destination.cityId)}
+                className={cn(
+                  'flex-1 gap-0.5 rounded-card border px-3 py-2.5 active:opacity-80',
+                  isSelected ? 'border-accent bg-accent' : 'border-accent/45',
+                )}
+              >
+                <Text
+                  variant="caption"
+                  tone={isSelected ? 'brand' : 'accent'}
+                  className="text-[11px]"
                 >
-                  <Text tone="accent" className="font-sans-medium text-[13px] capitalize">
-                    {ambiance.name}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
+                  {index === 0 ? 'Le meilleur choix' : `Piste ${index + 1}`}
+                </Text>
+                <Text
+                  variant="label"
+                  tone={isSelected ? 'brand' : 'accent'}
+                  numberOfLines={1}
+                  className="text-control"
+                >
+                  {destination.city}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
+      )}
+
+      {isFirst && (
+        <View className="flex-row items-center gap-3.5">
+          <MatchRing percent={percent} />
+          <View className="flex-1 gap-0.5">
+            <Text variant="label" tone="inverse" className="text-control">
+              {confidenceLabel(percent)}
+            </Text>
+            <Text variant="caption" tone="inverse" className="opacity-75">
+              D’après tes {pluralize(likeCount, 'coup de cœur', 'coups de cœur')} parmi{' '}
+              {pluralize(seenCount, 'lieu', 'lieux')}.{percent < 80 && ' Continue pour affiner.'}
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {reasons.length > 0 && (
+        <View className="gap-2.5">
+          <Text variant="overline" tone="accent" className="opacity-80">
+            Pourquoi {selected.city}
+          </Text>
+          {reasons.map((reason) => (
+            <View key={reason} className="flex-row items-start gap-2.5">
+              <View className="mt-2 size-1.5 rounded-full bg-cta" />
+              <Text tone="inverse" className="flex-1">
+                {reason}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {selected.likedHere.length > 0 && (
+        <View className="gap-2.5">
+          <Text variant="overline" tone="accent" className="opacity-80">
+            Tes coups de cœur à {selected.city}
+          </Text>
+          <LikedPlacesThumbnails places={selected.likedHere} />
+        </View>
+      )}
+
+      {relaxed && (
+        <Text variant="caption" tone="inverse" className="opacity-75">
+          {relaxed}
+        </Text>
       )}
     </ScrollView>
   );

@@ -1,10 +1,30 @@
-import type { DiscoveryContentData } from '@seego/database';
+import {
+  type DiscoveryContentData,
+  departureCities,
+  discoverySessions,
+  discoverySwipes,
+  swipeReasons,
+  userOnboarding,
+} from '@seego/database';
 import type { TRPCRouterRecord } from '@trpc/server';
 import { TRPCError } from '@trpc/server';
-import { eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
+import { getModelCatalogue } from '../../lib/recommendation/catalogue.js';
+import { MODEL_VERSION } from '../../lib/recommendation/model.js';
+import {
+  advance,
+  averagePriceFor,
+  cleanConstraints,
+  loadSession,
+  progressOf,
+  proposals,
+  toCards,
+  toQuiz,
+  toSessionInput,
+} from '../../lib/recommendation/session.js';
 import { activity, discoveryContent, swipes, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip, requireCallerIdentity } from '../../lib/tripAccess.js';
 import type { Context } from '../context.js';
@@ -173,6 +193,107 @@ function buildSwipeHistory(
   return history;
 }
 
+// ─── Trip from a destination ────────────────────────────────────────────────────
+
+interface LikedPlaceRow {
+  id: string;
+  locationName: string | null;
+  coordinates: string | null;
+}
+
+/**
+ * Writes the destination into the trip (or a new draft trip), with the liked places of that city
+ * as activities of day 0. One transaction: a crash midway must not leave the trip without its
+ * liked places (old day 0 deleted, new one not created).
+ */
+async function writeDestinationTrip(
+  db: Context['db'],
+  {
+    targetTripId,
+    userId,
+    city,
+    likedPlaces,
+  }: {
+    targetTripId: string | undefined;
+    userId: string;
+    city: string;
+    likedPlaces: LikedPlaceRow[];
+  },
+): Promise<{ tripId: string; activityCount: number }> {
+  return db.transaction(async (tx) => {
+    let tripId = targetTripId;
+
+    if (tripId) {
+      const current = await tx.query.trip.findFirst({
+        where: (t, { eq }) => eq(t.id, tripId!),
+        columns: { title: true, destination: true },
+      });
+      // Mise à jour du voyage (conserve isGroup, inviteCode et un titre choisi)
+      await tx
+        .update(trip)
+        .set({
+          title: regeneratedTripTitle(current ?? { title: null, destination: null }, city),
+          destination: city,
+          status: 'draft',
+          updatedAt: new Date(),
+        })
+        .where(eq(trip.id, tripId));
+
+      // Nettoyage de l'ancien jour 0 pour éviter les doublons
+      const existingDay0 = await tx.query.tripDay.findFirst({
+        where: (td, { and, eq }) => and(eq(td.tripId, tripId!), eq(td.dayIndex, 0)),
+      });
+      if (existingDay0) {
+        // Its liked places first: they reference the day (foreign key).
+        await tx.delete(activity).where(eq(activity.tripDayId, existingDay0.id));
+        await tx.delete(tripDay).where(eq(tripDay.id, existingDay0.id));
+      }
+    } else {
+      const [createdTrip] = await tx
+        .insert(trip)
+        .values({ userId, title: `Voyage à ${city}`, destination: city, status: 'draft' })
+        .returning({ id: trip.id });
+      tripId = createdTrip.id;
+    }
+
+    // A single day to hold the liked places.
+    const [day] = await tx
+      .insert(tripDay)
+      .values({ tripId, dayIndex: 0, summary: `Lieux likés à ${city}` })
+      .returning({ id: tripDay.id });
+
+    const activityValues = likedPlaces.map((place, index) => ({
+      tripDayId: day.id,
+      discoveryContentId: place.id,
+      title: place.locationName ?? 'Lieu',
+      locationName: place.locationName,
+      coordinates: place.coordinates,
+      orderIndex: index,
+    }));
+    if (activityValues.length > 0) await tx.insert(activity).values(activityValues);
+
+    return { tripId, activityCount: activityValues.length };
+  });
+}
+
+// ─── Swipe sessions (Bayesian model) ────────────────────────────────────────────
+
+/** Cards waiting in the client's deck, never sent twice. */
+const upcomingIds = z.array(z.string().uuid()).max(10).default([]);
+
+const constraintsInput = z.object({
+  month: z.number().int().min(1).max(12).nullable(),
+  durationDays: z.number().int().min(1).max(60).nullable(),
+  budgetEur: z.number().int().min(50).max(50_000).nullable(),
+  departure: z.enum(departureCities).nullable(),
+});
+
+/** Cards of the deck, by place id (same shape as `discovery.feed`). */
+async function itemsById(db: Context['db']): Promise<Map<string, DiscoveryItem>> {
+  const items = await getActiveCatalog(db);
+  return new Map(items.map((item) => [item.id, item]));
+}
+
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 export const discoveryRouter = {
@@ -323,81 +444,14 @@ export const discoveryRouter = {
         .map((s) => s.item);
 
       // Only the trip the client names (access checked above): a group trip comes through the quiz with its id.
-      const targetTripId = inputTrip?.trip.id;
-
-      // Steps 2 to 4 run in one transaction: a crash midway must not leave the
-      // trip without its liked places (old day 0 deleted, new one not created).
-      const { tripId, activityCount } = await ctx.db.transaction(async (tx) => {
-        let tripId = targetTripId;
-
-        if (tripId) {
-          const current = await tx.query.trip.findFirst({
-            where: (t, { eq }) => eq(t.id, tripId!),
-            columns: { title: true, destination: true },
-          });
-          // Mise à jour du voyage (conserve isGroup, inviteCode et un titre choisi)
-          await tx
-            .update(trip)
-            .set({
-              title: regeneratedTripTitle(current ?? { title: null, destination: null }, top.city),
-              destination: top.city,
-              status: 'draft',
-              updatedAt: new Date(),
-            })
-            .where(eq(trip.id, tripId));
-
-          // Nettoyage de l'ancien jour 0 pour éviter les doublons
-          const existingDay0 = await tx.query.tripDay.findFirst({
-            where: (td, { and, eq }) => and(eq(td.tripId, tripId!), eq(td.dayIndex, 0)),
-          });
-          if (existingDay0) {
-            // Its liked places first: they reference the day (foreign key).
-            await tx.delete(activity).where(eq(activity.tripDayId, existingDay0.id));
-            await tx.delete(tripDay).where(eq(tripDay.id, existingDay0.id));
-          }
-        } else {
-          const [createdTrip] = await tx
-            .insert(trip)
-            .values({
-              userId,
-              title: `Voyage à ${top.city}`,
-              destination: top.city,
-              status: 'draft',
-            })
-            .returning({ id: trip.id });
-          tripId = createdTrip.id;
-        }
-
-        // 3. A single day to hold the liked places.
-        const [day] = await tx
-          .insert(tripDay)
-          .values({
-            tripId,
-            dayIndex: 0,
-            summary: `Lieux likés à ${top.city}`,
-          })
-          .returning({ id: tripDay.id });
-
-        // 4. One activity per liked place that exists in the database.
-        const activityValues = likedInCity.flatMap((item, index) => {
+      const { tripId, activityCount } = await writeDestinationTrip(ctx.db, {
+        targetTripId: inputTrip?.trip.id,
+        userId,
+        city: top.city,
+        likedPlaces: likedInCity.flatMap((item) => {
           const row = rowByUrl.get(item.url);
-          if (!row) return [];
-          return [
-            {
-              tripDayId: day.id,
-              discoveryContentId: row.id,
-              title: row.locationName ?? item.locationName ?? 'Lieu',
-              locationName: row.locationName,
-              coordinates: row.coordinates,
-              orderIndex: index,
-            },
-          ];
-        });
-        if (activityValues.length > 0) {
-          await tx.insert(activity).values(activityValues);
-        }
-
-        return { tripId, activityCount: activityValues.length };
+          return row ? [{ ...row, locationName: row.locationName ?? item.locationName }] : [];
+        }),
       });
 
       return {
@@ -407,6 +461,248 @@ export const discoveryRouter = {
         activityCount,
         swipesRecorded: swipeValues.length,
         unresolved: likedInCity.length - activityCount,
+      };
+    }),
+
+  // ─── Swipe sessions ────────────────────────────────────────────────────────────
+
+  /**
+   * Starts a swipe session for a trip, with the constraints asked before the swipe, and returns
+   * the first cards. The quiz answers of the trip, if any, give the model its head start.
+   */
+  start: publicProcedure
+    .use(rateLimited('trip-write', 20))
+    .input(z.object({ tripId: z.string().uuid(), constraints: constraintsInput }))
+    .mutation(async ({ ctx, input }) => {
+      const userId = requireCallerIdentity(ctx);
+      const { trip: tripRow, isOwner } = await getAccessibleTrip(ctx, input.tripId);
+      const constraints = cleanConstraints(input.constraints);
+
+      const [answers] = await ctx.db
+        .select()
+        .from(userOnboarding)
+        .where(eq(userOnboarding.tripId, tripRow.id))
+        .orderBy(desc(userOnboarding.createdAt))
+        .limit(1);
+
+      const [session] = await ctx.db
+        .insert(discoverySessions)
+        .values({
+          tripId: tripRow.id,
+          userId,
+          constraints,
+          quiz: toQuiz(answers),
+          algoVersion: MODEL_VERSION,
+        })
+        .returning();
+
+      // The answers prefill the trip form, without overwriting what the owner already chose.
+      if (isOwner) {
+        const prefill: Partial<typeof trip.$inferInsert> = {};
+        if (constraints.durationDays && tripRow.durationDays === null) {
+          prefill.durationDays = constraints.durationDays;
+        }
+        if (constraints.budgetEur && tripRow.averagePrice === null) {
+          prefill.averagePrice = averagePriceFor(constraints.budgetEur, constraints.durationDays);
+        }
+        if (Object.keys(prefill).length > 0) {
+          await ctx.db
+            .update(trip)
+            .set({ ...prefill, updatedAt: new Date() })
+            .where(eq(trip.id, tripRow.id));
+        }
+      }
+
+      const [catalogue, items] = await Promise.all([getModelCatalogue(ctx.db), itemsById(ctx.db)]);
+      const { state, picks } = advance(catalogue, toSessionInput(session, []), [], 3);
+      return {
+        sessionId: session.id,
+        cards: toCards(picks, items),
+        progress: progressOf(state),
+        relaxed: state.relaxed,
+      };
+    }),
+
+  /** Records a swipe and returns the next card, chosen with it. */
+  swipe: publicProcedure
+    .input(
+      z.object({
+        sessionId: z.string().uuid(),
+        placeId: z.string().uuid(),
+        liked: z.boolean(),
+        viewDurationMs: z.number().int().nonnegative().max(3_600_000).nullable().default(null),
+        detailOpened: z.boolean().default(false),
+        reason: z.enum(swipeReasons).nullable().default(null),
+        upcomingIds,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { row, input: session, catalogue } = await loadSession(ctx, input.sessionId);
+      if (row.endedAt) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Cette session est terminée.' });
+      }
+      const place = catalogue.placeById.get(input.placeId);
+      if (!place) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Ce lieu ne fait pas partie du jeu.' });
+      }
+
+      if (!session.swipes.some((swipe) => swipe.placeId === place.id)) {
+        // A replayed request (network retry) finds its swipe already there and adds nothing.
+        await ctx.db
+          .insert(discoverySwipes)
+          .values({
+            sessionId: row.id,
+            placeId: place.id,
+            cityId: place.cityId,
+            liked: input.liked,
+            viewDurationMs: input.viewDurationMs,
+            detailOpened: input.detailOpened,
+            reason: input.reason,
+            position: session.swipes.length,
+          })
+          .onConflictDoNothing();
+        session.swipes.push({
+          placeId: place.id,
+          liked: input.liked,
+          detailOpened: input.detailOpened,
+        });
+      }
+
+      const { state, picks } = advance(catalogue, session, input.upcomingIds, 1);
+      return { cards: toCards(picks, await itemsById(ctx.db)), progress: progressOf(state) };
+    }),
+
+  /**
+   * "Pas cette ville": the city is never shown nor proposed again in this session. Returns
+   * `count` cards to replace the ones of that city still waiting in the deck.
+   */
+  vetoCity: publicProcedure
+    .input(
+      z.object({
+        sessionId: z.string().uuid(),
+        cityId: z.number().int(),
+        upcomingIds,
+        count: z.number().int().min(0).max(3),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { row, input: session, catalogue } = await loadSession(ctx, input.sessionId);
+      if (!session.vetoedCityIds.includes(input.cityId)) {
+        await ctx.db
+          .update(discoverySessions)
+          .set({
+            vetoedCityIds: sql`array_append(${discoverySessions.vetoedCityIds}, ${input.cityId})`,
+          })
+          .where(eq(discoverySessions.id, row.id));
+        session.vetoedCityIds = [...session.vetoedCityIds, input.cityId];
+      }
+      const { state, picks } = advance(catalogue, session, input.upcomingIds, input.count);
+      return { cards: toCards(picks, await itemsById(ctx.db)), progress: progressOf(state) };
+    }),
+
+  /** The destination found so far and 2 alternatives, each with what explains it. */
+  result: publicProcedure
+    .input(z.object({ sessionId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const { input: session, catalogue } = await loadSession(ctx, input.sessionId);
+      const { state } = advance(catalogue, session, [], 0);
+      const items = await itemsById(ctx.db);
+      const destinations = proposals(catalogue, session, state).map((proposal) => {
+        const city = catalogue.cityById.get(proposal.cityId)!;
+        const liked = proposal.likedPlaceIds.flatMap((id) => items.get(id) ?? []);
+        // Hero: a liked place, else the best rated place of the city.
+        const hero =
+          liked.at(0) ??
+          [...city.places]
+            .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+            .map((place) => items.get(place.id))
+            .find(Boolean);
+        return {
+          cityId: city.id,
+          city: city.name,
+          country: city.country,
+          probability: proposal.pBest,
+          match: proposal.mean,
+          tempHighC: proposal.tempHighC,
+          tastes: proposal.tastes.map((taste) => ({
+            ...taste,
+            label: catalogue.labels.get(taste.feature) ?? taste.feature.split(':')[1],
+          })),
+          heroImage: hero?.mainMediaUrl ?? null,
+          likedHere: liked.slice(0, 8).map((item) => ({
+            id: item.id,
+            locationName: item.locationName,
+            mainMediaUrl: item.mainMediaUrl,
+            url: item.url,
+          })),
+        };
+      });
+      return {
+        status:
+          state.likeCount > 0 && destinations.length > 0
+            ? ('ok' as const)
+            : ('not_enough' as const),
+        month: session.constraints.month,
+        relaxed: state.relaxed,
+        progress: progressOf(state),
+        destinations,
+      };
+    }),
+
+  /**
+   * Saves the city the user chose among the 3 proposed as the trip's destination, with the
+   * places liked there as activities, and closes the session.
+   */
+  saveDestination: publicProcedure
+    .use(rateLimited('trip-write', 20))
+    .input(z.object({ sessionId: z.string().uuid(), cityId: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const userId = requireCallerIdentity(ctx);
+      const { row, input: session, catalogue } = await loadSession(ctx, input.sessionId);
+      // The session's trip must still be the caller's (or a group trip they belong to).
+      const { trip: tripRow } = await getAccessibleTrip(ctx, row.tripId);
+      const { state } = advance(catalogue, session, [], 0);
+      const proposal = proposals(catalogue, session, state).find((p) => p.cityId === input.cityId);
+      const city = proposal ? catalogue.cityById.get(proposal.cityId) : undefined;
+      if (!proposal || !city) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Cette ville ne fait pas partie des destinations proposées.',
+        });
+      }
+
+      const likedRows = proposal.likedPlaceIds.length
+        ? await ctx.db
+            .select({
+              id: discoveryContent.id,
+              locationName: discoveryContent.locationName,
+              coordinates: discoveryContent.coordinates,
+            })
+            .from(discoveryContent)
+            .where(inArray(discoveryContent.id, proposal.likedPlaceIds))
+        : [];
+      // Activities in the order the places were liked.
+      const rowById = new Map(likedRows.map((r) => [r.id, r]));
+      const likedPlaces = proposal.likedPlaceIds.flatMap((id) => rowById.get(id) ?? []);
+
+      const { tripId, activityCount } = await writeDestinationTrip(ctx.db, {
+        targetTripId: tripRow.id,
+        userId,
+        city: city.name,
+        likedPlaces,
+      });
+      await ctx.db
+        .update(discoverySessions)
+        .set({ chosenCityId: city.id, endedAt: new Date() })
+        .where(eq(discoverySessions.id, row.id));
+
+      return {
+        tripId,
+        destination: city.name,
+        country: city.country,
+        activityCount,
+        /** False when the user kept another city than the first proposed. */
+        keptFirst: proposals(catalogue, session, state)[0]?.cityId === city.id,
       };
     }),
 

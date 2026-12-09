@@ -1,10 +1,10 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
+import { ConstraintsStep } from '@/features/discovery/components/ConstraintsStep'
 import { DeckEnd } from '@/features/discovery/components/DeckEnd'
+import { DeckProgress } from '@/features/discovery/components/DeckProgress'
 import { DetailSheet } from '@/features/discovery/components/DetailSheet'
 import { DiscoveryCard } from '@/features/discovery/components/DiscoveryCard'
-import { FeedError } from '@/features/discovery/components/FeedError'
-import { LikeProgress } from '@/features/discovery/components/LikeProgress'
 import { ResultOverlay } from '@/features/discovery/components/ResultOverlay'
 import { SkeletonCard } from '@/features/discovery/components/SkeletonCard'
 import { SwipeActions } from '@/features/discovery/components/SwipeActions'
@@ -34,23 +34,33 @@ export const Route = createFileRoute('/discovery')({
 
 function DiscoveryPage() {
   const { tripId } = Route.useSearch()
-  const deck = useDiscoveryDeck(tripId)
+  // `beforeLoad` redirects without a trip.
+  const deck = useDiscoveryDeck(tripId!)
+
+  if (!deck.hasStarted) {
+    return (
+      <div className="h-[calc(100dvh-61px)] w-full">
+        <ConstraintsStep
+          value={deck.constraints}
+          onChange={deck.setConstraints}
+          onStart={deck.startSession}
+          isStarting={deck.isStarting}
+          errorMessage={deck.startError}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="flex h-[calc(100dvh-61px)] w-full justify-center overflow-hidden bg-background px-4 pb-4 pt-3 md:pb-6 md:pt-5">
       <div className="flex h-full w-full max-w-105 flex-col">
-        <LikeProgress likes={deck.likes} goalReached={deck.goalReached} onShowResult={deck.triggerResult} />
+        <DeckProgress progress={deck.progress} canShowResult={deck.likes > 0} onShowResult={deck.triggerResult} />
 
         {/* ── Card stack ── */}
         <div className="relative mt-4 min-h-0 flex-1">
-          {deck.feedQuery.isLoading && <SkeletonCard />}
-          {deck.feedQuery.isError && <FeedError onRetry={() => deck.feedQuery.refetch()} />}
+          {deck.isWaitingForCards && <SkeletonCard />}
           {deck.noMoreCards && (
-            <DeckEnd
-              canShowResult={deck.likes > 0}
-              onShowResult={deck.triggerResult}
-              onRestart={deck.restart}
-            />
+            <DeckEnd canShowResult={deck.likes > 0} onShowResult={deck.triggerResult} onRestart={deck.restart} />
           )}
 
           {deck.stack
@@ -67,6 +77,17 @@ function DiscoveryPage() {
             ))
             .reverse()}
         </div>
+
+        {deck.topItem?.city && (
+          <button
+            type="button"
+            onClick={deck.vetoTopCity}
+            disabled={!!deck.leaving}
+            className="mx-auto mt-3 rounded-full px-3 py-1 text-xs font-semibold text-ink-muted underline-offset-4 transition hover:text-brand hover:underline disabled:opacity-40"
+          >
+            Pas {deck.topItem.city}, merci
+          </button>
+        )}
 
         <SwipeActions
           disabled={!deck.topItem || !!deck.leaving}
@@ -94,7 +115,9 @@ function DiscoveryPage() {
       )}
       {deck.showResult && (
         <ResultOverlay
-          query={deck.recommendationQuery}
+          query={deck.resultQuery}
+          selected={deck.selected}
+          onSelect={deck.selectCity}
           likes={deck.likes}
           skips={deck.skips}
           onClose={deck.closeResult}

@@ -5,24 +5,26 @@ import { colors } from '@seego/ui';
 import { cn, IconButton, ProgressBar, Text } from '@/ui';
 import { ArrowLeftIcon, CompassIcon } from '@/ui/icons';
 
-import { LIKE_GOAL } from '../lib/deck';
+import { progressLabel } from '../lib/recommendation';
 
-function leaveDeck() {
+export function leaveDeck() {
   // Opened from a link, the deck has nothing to go back to.
   if (router.canGoBack()) router.back();
   else router.replace('/');
 }
 
 export interface DeckHeaderProps {
+  /** How far the model is from a sure destination, between 0 and 1. */
+  progress: number;
+  ready: boolean;
   likeCount: number;
-  /** Absent while the feed loads: the button stays disabled. */
+  /** Absent while the deck loads: the button stays disabled. */
   onShowResult?: () => void;
 }
 
-export function DeckHeader({ likeCount, onShowResult }: DeckHeaderProps) {
-  const progress = Math.min(likeCount, LIKE_GOAL);
-  const goalReached = progress === LIKE_GOAL;
+export function DeckHeader({ progress, ready, likeCount, onShowResult }: DeckHeaderProps) {
   const isResultDisabled = !onShowResult || likeCount === 0;
+  const value = ready ? 1 : Math.min(Math.max(progress, 0), 1);
 
   return (
     <View className="flex-row items-center gap-3">
@@ -37,15 +39,15 @@ export function DeckHeader({ likeCount, onShowResult }: DeckHeaderProps) {
       <View
         className="flex-1 gap-2"
         role="progressbar"
-        aria-label="Coups de cœur"
+        aria-label="Recherche de ta destination"
         aria-valuemin={0}
-        aria-valuemax={LIKE_GOAL}
-        aria-valuenow={progress}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(value * 100)}
       >
         <Text variant="label" className="text-control">
-          {goalReached ? 'Assez de coups de cœur !' : 'Like ce qui te fait envie'}
+          {progressLabel(value, ready)}
         </Text>
-        <ProgressBar value={progress / LIKE_GOAL} className="h-1.5" />
+        <ProgressBar value={value} className="h-1.5" />
       </View>
 
       {/* Icon only: a labelled pill squeezes the progress label onto two lines. */}
@@ -58,14 +60,14 @@ export function DeckHeader({ likeCount, onShowResult }: DeckHeaderProps) {
         hitSlop={4}
         className={cn(
           'size-11 items-center justify-center rounded-full active:opacity-80',
-          goalReached ? 'bg-brand' : 'border-[1.5px] border-brand',
+          ready ? 'bg-brand' : 'border-[1.5px] border-brand',
           isResultDisabled && 'opacity-40',
         )}
       >
         <CompassIcon
           size={20}
-          weight={goalReached ? 'fill' : 'regular'}
-          color={goalReached ? colors.ink.inverse : colors.brand}
+          weight={ready ? 'fill' : 'regular'}
+          color={ready ? colors.ink.inverse : colors.brand}
         />
       </Pressable>
     </View>

@@ -4,22 +4,27 @@ import { useState } from 'react';
 
 import { trpc } from '@/lib/trpc';
 
-import type { Swipe } from '../lib/deck';
-import { bestDestination } from '../lib/recommendation';
+import { proposedDestinations } from '../lib/recommendation';
 
-/** The destination computed from the swipes, and the trip created from it. */
-export function useDestinationResult(tripId: string, swipes: Swipe[]) {
+/** The 3 destinations proposed by the session, the one picked, and the trip created from it. */
+export function useDestinationResult(sessionId: string) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedCityId, setSelectedCityId] = useState<number | null>(null);
 
-  // The swipes are part of the key: reopening after more swipes computes again.
-  const recommendation = useQuery({
-    ...trpc.discovery.recommendation.queryOptions({ swipes, topN: 3 }),
+  const query = useQuery({
+    ...trpc.discovery.result.queryOptions({ sessionId }),
     enabled: isOpen,
   });
+  const destinations = proposedDestinations(query.data);
+  // The first city is selected until the user picks another one.
+  const selected =
+    destinations.find((destination) => destination.cityId === selectedCityId) ??
+    destinations.at(0) ??
+    null;
 
-  const saveTrip = useMutation(
-    trpc.discovery.saveTrip.mutationOptions({
+  const save = useMutation(
+    trpc.discovery.saveDestination.mutationOptions({
       onSuccess: (data) => {
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
         router.push({ pathname: '/trip/configure', params: { tripId: data.tripId } });
@@ -29,19 +34,24 @@ export function useDestinationResult(tripId: string, swipes: Swipe[]) {
 
   return {
     isOpen,
-    open: () => setIsOpen(true),
-    close: () => setIsOpen(false),
-    destination: bestDestination(recommendation.data),
-    confidence: recommendation.data?.confidence ?? 0,
-    isLoading: recommendation.isPending,
-    hasFailed: recommendation.isError,
-    retry: () => recommendation.refetch(),
-    save: () => saveTrip.mutate({ tripId, swipes }),
-    isSaving: saveTrip.isPending,
-    saveFailed: saveTrip.isError,
-    reset: () => {
-      setIsOpen(false);
-      saveTrip.reset();
+    open: () => {
+      // Fresh result for the swipes made since the last opening.
+      queryClient.invalidateQueries({ queryKey: trpc.discovery.result.queryKey({ sessionId }) });
+      setSelectedCityId(null);
+      setIsOpen(true);
     },
+    close: () => setIsOpen(false),
+    result: query.data,
+    destinations,
+    selected,
+    select: setSelectedCityId,
+    isLoading: query.isPending,
+    hasFailed: query.isError,
+    retry: () => query.refetch(),
+    save: () => {
+      if (selected) save.mutate({ sessionId, cityId: selected.cityId });
+    },
+    isSaving: save.isPending,
+    saveFailed: save.isError,
   };
 }

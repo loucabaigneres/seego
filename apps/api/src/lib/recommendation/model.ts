@@ -1,0 +1,796 @@
+/**
+ * Destination model: finds THE city a traveller prefers, from swipes on places.
+ *
+ * Pure logic, no database. Each call rebuilds the whole state from the session's swipes
+ * (40 at most), so the server keeps nothing in memory between two cards.
+ *
+ * 1. Filter. Cities outside the season, the budget or the travel time allowed by the trip
+ *    length are never shown. When fewer than 3 cities remain, the filters are relaxed (travel
+ *    time first, then budget, then season) and the result says so.
+ * 2. Tastes. Each place is described by features (themes, ambiance, cuisine, hotel style, price
+ *    level, location, and the setting of its city: coast, city, nature, countryside). Comfort
+ *    amenities and the place category are left out: they describe the imported content, not the
+ *    destination. A preference per feature is the log-odds of liking a place with it, against the
+ *    user's own like rate, with the quiz answers as a head start.
+ * 3. City estimate. A Beta distribution of the share of the city's cards the user likes. Its
+ *    starting point comes from the tastes learnt on the OTHER cities' swipes, weighted like K
+ *    swipes; the swipes on the city itself then take over. A skip lowers the estimate, it never
+ *    eliminates the city: only "Pas cette ville" does.
+ * 4. Next card. Thompson sampling, top-two: a city drawn from the estimates, and half of the time
+ *    its closest rival, so the swipes settle "which of the 2 or 3 best". In that city, the most
+ *    representative place not shown yet, in a category not seen yet.
+ * 5. Stop. When the best city is the best with 80 % probability (8 swipes at least, 40 at most).
+ */
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export type ModelCategory = 'hotel' | 'restaurant' | 'activity';
+
+export interface ModelPlace {
+  id: string;
+  cityId: number;
+  category: ModelCategory;
+  /** `kind:slug` features, the city's settings (`decor:coast`…) included. */
+  features: string[];
+  /** Out of 5, null when unknown. */
+  rating: number | null;
+}
+
+export interface CityProfile {
+  settings: string[];
+  tempHighC: number[];
+  seasonMonths: number[];
+  dailyCostEur: number;
+  travelHours: Record<string, number>;
+}
+
+export interface ModelCity {
+  id: number;
+  name: string;
+  country: string;
+  profile: CityProfile | null;
+  places: ModelPlace[];
+}
+
+export interface Constraints {
+  month: number | null;
+  durationDays: number | null;
+  budgetEur: number | null;
+  departure: string | null;
+}
+
+export interface Quiz {
+  landscapes: string[];
+  vibes: string[];
+  travelWith: string[];
+  climates: string[];
+}
+
+export interface Observation {
+  placeId: string;
+  liked: boolean;
+  detailOpened: boolean;
+}
+
+export interface SessionInput {
+  swipes: Observation[];
+  constraints: Constraints;
+  quiz: Quiz | null;
+  vetoedCityIds: number[];
+  /** Seeds the random draws: the same session state always gives the same answer. */
+  seed: string;
+}
+
+export type CardReason = 'best' | 'rival' | 'explore';
+
+export interface Catalogue {
+  cities: ModelCity[];
+  cityById: Map<number, ModelCity>;
+  placeById: Map<string, ModelPlace>;
+  /** Rarity weight of each feature (inverse frequency, average 1). */
+  rarity: Map<string, number>;
+  /** Each city's taste profile: share of its places with the feature × its rarity. */
+  cityTastes: Map<number, Map<string, number>>;
+  /** Display label of each feature (French), filled by the loader. */
+  labels: Map<string, string>;
+}
+
+export type RelaxedFilter = 'travel' | 'budget' | 'season';
+
+export interface CityEstimate {
+  cityId: number;
+  /** Starting point given by the tastes, before the city's own swipes. */
+  priorMean: number;
+  alpha: number;
+  beta: number;
+  /** Estimated share of this city's cards the user likes. */
+  mean: number;
+  /** Probability that this city is the user's best. */
+  pBest: number;
+  likes: number;
+  skips: number;
+}
+
+export interface ModelState {
+  eligibleCityIds: number[];
+  relaxed: RelaxedFilter[];
+  /** Eligible cities, best first (by probability of being the best, then estimate). */
+  estimates: CityEstimate[];
+  /** Feature preferences learnt from every swipe (log-odds against the user's like rate). */
+  preferences: Map<string, number>;
+  swipeCount: number;
+  likeCount: number;
+  confidence: number;
+  ready: boolean;
+}
+
+// ─── Parameters ───────────────────────────────────────────────────────────────
+
+export const MODEL_VERSION = 'bayes-1';
+
+export const PARAMS = {
+  /** Weight of the taste-based starting point of a city, in swipes, until it can be estimated. */
+  cityPriorStrength: 5,
+  /** Bounds of that weight once estimated from the swipes. */
+  priorStrengthRange: [2, 40] as [number, number],
+  /** Cities with swipes needed before the weight is estimated. */
+  empiricalMinCities: 5,
+  /**
+   * Use the estimated weight (false: always `cityPriorStrength`). Off: combined with the
+   * leave-one-out tastes, it stopped early on the wrong city in the persona simulations.
+   */
+  empiricalPrior: false,
+  /** Pseudo-swipes pulling each feature towards the user's like rate. */
+  featurePriorStrength: 2,
+  /** The tastes that set a city's starting point ignore that city's own swipes. */
+  leaveOneOut: true,
+  /** Pseudo-likes given by a quiz answer to each of its features. */
+  quizPseudoLikes: 1,
+  /** How strongly the tastes move a city's starting point (log-odds per unit of preference). */
+  tasteGain: 1.5,
+  /** Log-odds added (or removed) when the month's temperature matches the climate wanted. */
+  climateBonus: 0.4,
+  /** A like after opening the details counts more; a skip after it counts less. */
+  detailLikeWeight: 1.25,
+  detailSkipWeight: 0.5,
+  /** Bounds of the category correction (a user who skips most hotels…). */
+  categoryWeightRange: [0.5, 1.5] as const,
+  stopProbability: 0.8,
+  /**
+   * Two cities closer than this (share of cards liked) are as good as each other: the result is
+   * "sure" when no other city is better than the first by more than that.
+   */
+  indifference: 0.05,
+  minSwipes: 8,
+  maxSwipes: 40,
+  monteCarloDraws: 1000,
+  /** Share of cards given to the rival of the city drawn first. */
+  rivalShare: 0.5,
+  /** A city needs this many active places to be proposed. */
+  minPlaces: 5,
+  /** Budget tolerance before a city is filtered out. */
+  budgetTolerance: 1.15,
+  /** Trip length assumed for the budget filter when the duration is not given. */
+  defaultDurationDays: 4,
+};
+
+/** Features each quiz answer gives a head start to. */
+export const QUIZ_FEATURES: Record<string, Record<string, string[]>> = {
+  landscapes: {
+    city: ['decor:city', 'theme:visite-ville'],
+    coast: ['decor:coast', 'theme:plage-mer', 'loc:bord-de-plage', 'loc:vue-mer'],
+    nature: ['decor:nature', 'theme:nature-paysages'],
+    countryside: ['decor:countryside'],
+  },
+  vibes: {
+    culture: ['theme:culture-musees', 'theme:monuments-histoire', 'theme:visite-ville'],
+    food: [
+      'theme:gastronomie',
+      'cuisine:gastronomique',
+      'cuisine:locale-traditionnelle',
+      'ambiance:traditionnelle',
+    ],
+    outdoor: ['theme:nature-paysages', 'theme:sport-aventure', 'theme:excursion-journee'],
+    relax: ['theme:bien-etre', 'ambiance:calme', 'hotel:charme'],
+    nightlife: ['theme:vie-nocturne', 'ambiance:branchee', 'cuisine:bar-vins'],
+  },
+  travelWith: {
+    family: ['theme:famille-enfants', 'ambiance:familiale', 'hotel:familial'],
+    couple: ['ambiance:romantique'],
+    friends: ['ambiance:conviviale'],
+  },
+};
+
+/** Temperature (°C, monthly average high) of each quiz climate. */
+export function climateOf(tempHighC: number): 'warm' | 'mild' | 'cold' {
+  if (tempHighC >= 25) return 'warm';
+  if (tempHighC >= 16) return 'mild';
+  return 'cold';
+}
+
+// ─── Small maths ──────────────────────────────────────────────────────────────
+
+const logit = (p: number) => Math.log(p / (1 - p));
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+const clamp = (x: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, x));
+
+/** Deterministic PRNG (mulberry32) seeded from a string. */
+export function createRandom(seed: string): () => number {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function normal(random: () => number): number {
+  const u = 1 - random();
+  const v = random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+/**
+ * Fast draw from a Beta, by its normal approximation (same mean and variance): the model draws
+ * thousands per swipe, and the exact shape of the tails does not change which city comes first.
+ */
+function betaApprox(estimate: { alpha: number; beta: number }, random: () => number): number {
+  const n = estimate.alpha + estimate.beta;
+  const mean = estimate.alpha / n;
+  const sd = Math.sqrt((mean * (1 - mean)) / (n + 1));
+  return mean + sd * normal(random);
+}
+
+// ─── Catalogue ────────────────────────────────────────────────────────────────
+
+/** Indexes the catalogue and computes feature rarity and city taste profiles. */
+export function buildCatalogue(cities: ModelCity[]): Catalogue {
+  const kept = cities.filter((city) => city.places.length > 0);
+  const placeById = new Map<string, ModelPlace>();
+  const counts = new Map<string, number>();
+  let total = 0;
+  for (const city of kept) {
+    for (const place of city.places) {
+      placeById.set(place.id, place);
+      total++;
+      for (const feature of new Set(place.features)) {
+        counts.set(feature, (counts.get(feature) ?? 0) + 1);
+      }
+    }
+  }
+  const raw = new Map(
+    [...counts].map(([feature, count]) => [feature, Math.log((total + 1) / (count + 1))]),
+  );
+  const meanRaw = raw.size ? [...raw.values()].reduce((a, b) => a + b, 0) / raw.size : 1;
+  const rarity = new Map(
+    [...raw].map(([feature, value]) => [feature, meanRaw > 0 ? value / meanRaw : 1]),
+  );
+
+  const cityTastes = new Map<number, Map<string, number>>();
+  for (const city of kept) {
+    const shares = new Map<string, number>();
+    for (const place of city.places) {
+      for (const feature of new Set(place.features)) {
+        shares.set(feature, (shares.get(feature) ?? 0) + 1);
+      }
+    }
+    cityTastes.set(
+      city.id,
+      new Map(
+        [...shares].map(([feature, n]) => [
+          feature,
+          (n / city.places.length) * (rarity.get(feature) ?? 1),
+        ]),
+      ),
+    );
+  }
+
+  return {
+    cities: kept,
+    cityById: new Map(kept.map((city) => [city.id, city])),
+    placeById,
+    rarity,
+    cityTastes,
+    labels: new Map(),
+  };
+}
+
+// ─── Filters ──────────────────────────────────────────────────────────────────
+
+/** Longest one-way trip worth it for a stay of `days` days, in hours. */
+export function maxTravelHours(days: number): number {
+  if (days <= 2) return 3.5;
+  if (days <= 3) return 4.5;
+  if (days <= 5) return 6;
+  return 10;
+}
+
+function passes(city: ModelCity, constraints: Constraints, filter: RelaxedFilter): boolean {
+  const profile = city.profile;
+  if (!profile) return true; // no profile yet: never filtered out
+  switch (filter) {
+    case 'season':
+      return constraints.month === null || profile.seasonMonths.includes(constraints.month);
+    case 'budget': {
+      if (constraints.budgetEur === null) return true;
+      const days = constraints.durationDays ?? PARAMS.defaultDurationDays;
+      return profile.dailyCostEur * days <= constraints.budgetEur * PARAMS.budgetTolerance;
+    }
+    case 'travel': {
+      if (constraints.departure === null || constraints.durationDays === null) return true;
+      const hours = profile.travelHours[constraints.departure];
+      return hours === undefined || hours <= maxTravelHours(constraints.durationDays);
+    }
+  }
+}
+
+/** Cities that can be proposed, relaxing the filters while fewer than 3 remain. */
+export function eligibleCities(
+  catalogue: Catalogue,
+  constraints: Constraints,
+  vetoedCityIds: number[],
+): { cities: ModelCity[]; relaxed: RelaxedFilter[] } {
+  const vetoed = new Set(vetoedCityIds);
+  const base = catalogue.cities.filter(
+    (city) => !vetoed.has(city.id) && city.places.length >= PARAMS.minPlaces,
+  );
+  const order: RelaxedFilter[] = ['travel', 'budget', 'season'];
+  for (let relaxedCount = 0; relaxedCount <= order.length; relaxedCount++) {
+    const active = order.slice(relaxedCount);
+    const cities = base.filter((city) =>
+      active.every((filter) => passes(city, constraints, filter)),
+    );
+    if (cities.length >= 3 || relaxedCount === order.length) {
+      return { cities, relaxed: order.slice(0, relaxedCount) };
+    }
+  }
+  return { cities: base, relaxed: order };
+}
+
+// ─── Tastes ───────────────────────────────────────────────────────────────────
+
+interface Counts {
+  likes: number;
+  skips: number;
+}
+
+interface WeightedSwipe {
+  place: ModelPlace;
+  liked: boolean;
+  weight: number;
+}
+
+/**
+ * Weight of each swipe. The category is the user's own bias, not a city's: someone who skips
+ * most hotels should not see a city fall because its card was a hotel.
+ */
+function weighSwipes(catalogue: Catalogue, swipes: Observation[]): WeightedSwipe[] {
+  const known = swipes.flatMap((swipe) => {
+    const place = catalogue.placeById.get(swipe.placeId);
+    return place ? [{ ...swipe, place }] : [];
+  });
+  const likes = known.filter((s) => s.liked).length;
+  const base = (likes + 1) / (known.length + 2);
+  const byCategory = new Map<ModelCategory, Counts>();
+  for (const { place, liked } of known) {
+    const counts = byCategory.get(place.category) ?? { likes: 0, skips: 0 };
+    if (liked) counts.likes++;
+    else counts.skips++;
+    byCategory.set(place.category, counts);
+  }
+  return known.map(({ place, liked, detailOpened }) => {
+    const counts = byCategory.get(place.category)!;
+    const rate = (counts.likes + 2 * base) / (counts.likes + counts.skips + 2);
+    let weight = liked
+      ? clamp(base / rate, PARAMS.categoryWeightRange)
+      : clamp((1 - base) / (1 - rate), PARAMS.categoryWeightRange);
+    if (detailOpened) weight *= liked ? PARAMS.detailLikeWeight : PARAMS.detailSkipWeight;
+    return { place, liked, weight };
+  });
+}
+
+function quizPseudoLikes(quiz: Quiz | null): Map<string, number> {
+  const pseudo = new Map<string, number>();
+  if (!quiz) return pseudo;
+  for (const [question, options] of Object.entries(QUIZ_FEATURES)) {
+    const answers = (quiz as unknown as Record<string, string[]>)[question] ?? [];
+    for (const answer of answers) {
+      for (const feature of options[answer] ?? []) {
+        pseudo.set(feature, (pseudo.get(feature) ?? 0) + PARAMS.quizPseudoLikes);
+      }
+    }
+  }
+  return pseudo;
+}
+
+function addCounts(target: Map<string, Counts>, swipe: WeightedSwipe, sign: 1 | -1) {
+  for (const feature of new Set(swipe.place.features)) {
+    const counts = target.get(feature) ?? { likes: 0, skips: 0 };
+    if (swipe.liked) counts.likes += sign * swipe.weight;
+    else counts.skips += sign * swipe.weight;
+    target.set(feature, counts);
+  }
+}
+
+/** Log-odds of liking a place with each feature, against the like rate `base`. */
+function preferencesFrom(
+  counts: Map<string, Counts>,
+  pseudo: Map<string, number>,
+  base: number,
+): Map<string, number> {
+  const a = PARAMS.featurePriorStrength;
+  const prefs = new Map<string, number>();
+  const features = new Set([...counts.keys(), ...pseudo.keys()]);
+  for (const feature of features) {
+    const { likes, skips } = counts.get(feature) ?? { likes: 0, skips: 0 };
+    const extra = pseudo.get(feature) ?? 0;
+    const pLike =
+      (Math.max(0, likes) + extra + a * base) /
+      (Math.max(0, likes) + extra + Math.max(0, skips) + a);
+    prefs.set(feature, logit(pLike) - logit(base));
+  }
+  return prefs;
+}
+
+/** How much a city matches the preferences: weighted mean over its taste profile. */
+function tasteMatch(tastes: Map<string, number> | undefined, prefs: Map<string, number>): number {
+  if (!tastes) return 0;
+  let num = 0;
+  let den = 0;
+  for (const [feature, weight] of tastes) {
+    num += weight * (prefs.get(feature) ?? 0);
+    den += weight;
+  }
+  return den > 0 ? num / den : 0;
+}
+
+function climateShift(city: ModelCity, constraints: Constraints, quiz: Quiz | null): number {
+  if (!quiz?.climates.length || constraints.month === null || !city.profile) return 0;
+  const temp = city.profile.tempHighC[constraints.month - 1];
+  if (temp === undefined) return 0;
+  return quiz.climates.includes(climateOf(temp)) ? PARAMS.climateBonus : -PARAMS.climateBonus;
+}
+
+/**
+ * Weight of a city's starting point, estimated from how much the user's like rate varies from one
+ * city to another (beta-binomial method of moments). A user who likes about as much everywhere
+ * gets tight starting points, so one city that stands out is soon "sure"; a user whose likes vary
+ * a lot keeps wide ones. `cityPriorStrength` until there is enough data.
+ */
+export function empiricalPriorStrength(swipesByCity: WeightedSwipe[][]): number {
+  const rows = swipesByCity
+    .map((swipes) => {
+      let likes = 0;
+      let n = 0;
+      for (const swipe of swipes) {
+        n += swipe.weight;
+        if (swipe.liked) likes += swipe.weight;
+      }
+      return { likes, n };
+    })
+    .filter((row) => row.n > 0);
+  const total = rows.reduce((sum, row) => sum + row.n, 0);
+  if (rows.length < PARAMS.empiricalMinCities || total < PARAMS.minSwipes) {
+    return PARAMS.cityPriorStrength;
+  }
+  const mean = rows.reduce((sum, row) => sum + row.likes, 0) / total;
+  const spread = rows.reduce((sum, row) => sum + row.n * (row.likes / row.n - mean) ** 2, 0);
+  const squares = rows.reduce((sum, row) => sum + row.n * row.n, 0);
+  const between = (spread - mean * (1 - mean) * (rows.length - 1)) / (total - squares / total);
+  const [lo, hi] = PARAMS.priorStrengthRange;
+  if (between <= 0) return hi;
+  return clamp((mean * (1 - mean)) / between - 1, [lo, hi]);
+}
+
+// ─── State ────────────────────────────────────────────────────────────────────
+
+/** Rebuilds the model state from a session's swipes. */
+export function computeState(catalogue: Catalogue, session: SessionInput): ModelState {
+  const { cities, relaxed } = eligibleCities(catalogue, session.constraints, session.vetoedCityIds);
+  const weighted = weighSwipes(catalogue, session.swipes);
+  const likeCount = weighted.filter((s) => s.liked).length;
+  const base = (likeCount + 1) / (weighted.length + 2);
+  const pseudo = quizPseudoLikes(session.quiz);
+
+  const allCounts = new Map<string, Counts>();
+  const byCity = new Map<number, WeightedSwipe[]>();
+  for (const swipe of weighted) {
+    addCounts(allCounts, swipe, 1);
+    const list = byCity.get(swipe.place.cityId) ?? [];
+    list.push(swipe);
+    byCity.set(swipe.place.cityId, list);
+  }
+
+  const priorStrength = PARAMS.empiricalPrior
+    ? empiricalPriorStrength([...byCity.values()])
+    : PARAMS.cityPriorStrength;
+  const estimates: CityEstimate[] = cities.map((city) => {
+    const own = byCity.get(city.id) ?? [];
+    // Tastes learnt on the other cities only: a city's own swipes count once, below.
+    const counts = new Map([...allCounts].map(([f, c]) => [f, { ...c }]));
+    if (PARAMS.leaveOneOut) for (const swipe of own) addCounts(counts, swipe, -1);
+    const prefs = preferencesFrom(counts, pseudo, base);
+    const priorMean = sigmoid(
+      logit(base) +
+        PARAMS.tasteGain * tasteMatch(catalogue.cityTastes.get(city.id), prefs) +
+        climateShift(city, session.constraints, session.quiz),
+    );
+    let likes = 0;
+    let skips = 0;
+    for (const swipe of own) {
+      if (swipe.liked) likes += swipe.weight;
+      else skips += swipe.weight;
+    }
+    const k = priorStrength;
+    const alpha = priorMean * k + likes;
+    const beta = (1 - priorMean) * k + skips;
+    return {
+      cityId: city.id,
+      priorMean,
+      alpha,
+      beta,
+      mean: alpha / (alpha + beta),
+      pBest: 0,
+      likes,
+      skips,
+    };
+  });
+
+  // Probability of being the best: share of joint draws where the city comes first.
+  if (estimates.length > 0) {
+    const random = createRandom(`${session.seed}:pbest:${session.swipes.length}`);
+    const wins = new Array<number>(estimates.length).fill(0);
+    for (let draw = 0; draw < PARAMS.monteCarloDraws; draw++) {
+      let best = 0;
+      let bestValue = -1;
+      estimates.forEach((estimate, i) => {
+        const value = betaApprox(estimate, random);
+        if (value > bestValue) {
+          bestValue = value;
+          best = i;
+        }
+      });
+      wins[best]++;
+    }
+    estimates.forEach((estimate, i) => {
+      estimate.pBest = wins[i] / PARAMS.monteCarloDraws;
+    });
+  }
+  estimates.sort((a, b) => b.pBest - a.pBest || b.mean - a.mean);
+
+  // Confidence: probability that no other city beats the first by more than `indifference`.
+  let confidence = estimates.length === 1 ? 1 : 0;
+  if (estimates.length > 1) {
+    const random = createRandom(`${session.seed}:confidence:${session.swipes.length}`);
+    let sure = 0;
+    for (let draw = 0; draw < PARAMS.monteCarloDraws; draw++) {
+      const first = betaApprox(estimates[0], random);
+      let others = -Infinity;
+      for (let i = 1; i < estimates.length; i++) {
+        others = Math.max(others, betaApprox(estimates[i], random));
+      }
+      if (first + PARAMS.indifference >= others) sure++;
+    }
+    confidence = sure / PARAMS.monteCarloDraws;
+  }
+  const swipeCount = session.swipes.length;
+  return {
+    eligibleCityIds: cities.map((city) => city.id),
+    relaxed,
+    estimates,
+    preferences: preferencesFrom(allCounts, pseudo, base),
+    swipeCount,
+    likeCount,
+    confidence,
+    ready:
+      estimates.length > 0 &&
+      (swipeCount >= PARAMS.maxSwipes ||
+        (swipeCount >= PARAMS.minSwipes && confidence >= PARAMS.stopProbability)),
+  };
+}
+
+/** Progress towards a sure result, from 0 to 1, for the progress bar. */
+export function progressValue(state: ModelState): number {
+  if (state.ready) return 1;
+  const bySwipes = state.swipeCount / PARAMS.maxSwipes;
+  const byConfidence =
+    Math.min(state.swipeCount / PARAMS.minSwipes, 1) * (state.confidence / PARAMS.stopProbability);
+  return Math.min(0.95, Math.max(bySwipes, byConfidence));
+}
+
+// ─── Next card ────────────────────────────────────────────────────────────────
+
+/** Draws the city to show next: Thompson sampling, top-two. */
+function drawCity(state: ModelState, random: () => number): { cityId: number; reason: CardReason } {
+  const sample = () => {
+    let best = state.estimates[0];
+    let bestValue = -1;
+    for (const estimate of state.estimates) {
+      const value = betaApprox(estimate, random);
+      if (value > bestValue) {
+        bestValue = value;
+        best = estimate;
+      }
+    }
+    return best.cityId;
+  };
+  const leader = sample();
+  let cityId = leader;
+  if (random() < PARAMS.rivalShare) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const other = sample();
+      if (other !== leader) {
+        cityId = other;
+        break;
+      }
+    }
+  }
+  const rank = state.estimates.findIndex((estimate) => estimate.cityId === cityId);
+  const reason: CardReason = rank === 0 ? 'best' : rank === 1 ? 'rival' : 'explore';
+  return { cityId, reason };
+}
+
+/** The most telling place of a city: a category not seen there yet, typical features, rated. */
+function pickPlace(
+  catalogue: Catalogue,
+  city: ModelCity,
+  excluded: Set<string>,
+  seenCategories: Map<ModelCategory, number>,
+  random: () => number,
+): ModelPlace | null {
+  const tastes = catalogue.cityTastes.get(city.id);
+  let best: ModelPlace | null = null;
+  let bestScore = -Infinity;
+  for (const place of city.places) {
+    if (excluded.has(place.id)) continue;
+    let typical = 0;
+    for (const feature of place.features) typical += tastes?.get(feature) ?? 0;
+    typical /= Math.sqrt(place.features.length + 1);
+    const score =
+      -1.5 * (seenCategories.get(place.category) ?? 0) +
+      typical +
+      0.3 * ((place.rating ?? 3.5) / 5) +
+      0.2 * random();
+    if (score > bestScore) {
+      bestScore = score;
+      best = place;
+    }
+  }
+  return best;
+}
+
+export interface NextCard {
+  placeId: string;
+  cityId: number;
+  reason: CardReason;
+}
+
+/**
+ * The next `count` cards, never one of `excludeIds` (swiped or already waiting in the deck).
+ * Each card is chosen as if the previous ones had not been answered yet.
+ */
+export function nextCards(
+  catalogue: Catalogue,
+  session: SessionInput,
+  state: ModelState,
+  excludeIds: string[],
+  count: number,
+): NextCard[] {
+  const random = createRandom(`${session.seed}:next:${session.swipes.length}:${excludeIds.length}`);
+  const excluded = new Set([...excludeIds, ...session.swipes.map((s) => s.placeId)]);
+  const eligible = new Set(state.eligibleCityIds);
+
+  // Categories already shown per city, waiting cards included.
+  const seen = new Map<number, Map<ModelCategory, number>>();
+  for (const id of excluded) {
+    const place = catalogue.placeById.get(id);
+    if (!place) continue;
+    const perCity = seen.get(place.cityId) ?? new Map<ModelCategory, number>();
+    perCity.set(place.category, (perCity.get(place.category) ?? 0) + 1);
+    seen.set(place.cityId, perCity);
+  }
+
+  const cards: NextCard[] = [];
+  let estimates = state.estimates;
+  for (let attempt = 0; cards.length < count && attempt < count * 10; attempt++) {
+    if (estimates.length === 0) break;
+    const { cityId, reason } = drawCity({ ...state, estimates }, random);
+    const city = catalogue.cityById.get(cityId);
+    const place =
+      city && eligible.has(cityId)
+        ? pickPlace(catalogue, city, excluded, seen.get(cityId) ?? new Map(), random)
+        : null;
+    if (!place) {
+      // Every place of this city was shown: draw among the others.
+      estimates = estimates.filter((estimate) => estimate.cityId !== cityId);
+      continue;
+    }
+    excluded.add(place.id);
+    const perCity = seen.get(cityId) ?? new Map<ModelCategory, number>();
+    perCity.set(place.category, (perCity.get(place.category) ?? 0) + 1);
+    seen.set(cityId, perCity);
+    cards.push({ placeId: place.id, cityId, reason });
+  }
+  return cards;
+}
+
+// ─── Result ───────────────────────────────────────────────────────────────────
+
+export interface TasteReason {
+  feature: string;
+  /** Places liked during the session that have this feature. */
+  likedCount: number;
+}
+
+export interface Proposal {
+  cityId: number;
+  pBest: number;
+  mean: number;
+  /** Features the user liked that this city has a lot of, most telling first. */
+  tastes: TasteReason[];
+  /** Average high of the travel month, when the month is known. */
+  tempHighC: number | null;
+  likedPlaceIds: string[];
+}
+
+/**
+ * The best city and 2 alternatives of another country when possible ("not three Italian
+ * cities"), each with what explains it.
+ */
+export function proposals(
+  catalogue: Catalogue,
+  session: SessionInput,
+  state: ModelState,
+  count = 3,
+): Proposal[] {
+  const chosen: CityEstimate[] = [];
+  const countries = new Set<string>();
+  for (const estimate of state.estimates) {
+    if (chosen.length >= count) break;
+    const country = catalogue.cityById.get(estimate.cityId)?.country ?? '';
+    if (chosen.length === 0 || !countries.has(country)) {
+      chosen.push(estimate);
+      countries.add(country);
+    }
+  }
+  for (const estimate of state.estimates) {
+    if (chosen.length >= count) break;
+    if (!chosen.includes(estimate)) chosen.push(estimate);
+  }
+
+  const liked = session.swipes.filter((s) => s.liked);
+  return chosen.map((estimate) => {
+    const city = catalogue.cityById.get(estimate.cityId)!;
+    const tastes = catalogue.cityTastes.get(city.id) ?? new Map<string, number>();
+    const reasons = [...tastes]
+      .map(([feature, weight]) => ({
+        feature,
+        score: weight * (state.preferences.get(feature) ?? 0),
+        likedCount: liked.filter((s) =>
+          catalogue.placeById.get(s.placeId)?.features.includes(feature),
+        ).length,
+      }))
+      .filter((reason) => reason.score > 0 && reason.likedCount > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(({ feature, likedCount }) => ({ feature, likedCount }));
+    const month = session.constraints.month;
+    return {
+      cityId: city.id,
+      pBest: estimate.pBest,
+      mean: estimate.mean,
+      tastes: reasons,
+      tempHighC:
+        month !== null && city.profile ? (city.profile.tempHighC[month - 1] ?? null) : null,
+      likedPlaceIds: liked
+        .filter((s) => catalogue.placeById.get(s.placeId)?.cityId === city.id)
+        .map((s) => s.placeId),
+    };
+  });
+}

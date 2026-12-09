@@ -1,7 +1,7 @@
 import type { RouterOutputs } from '@/lib/trpc';
 
-/** A place of the swipe deck, as returned by `discovery.feed`. */
-export type DiscoveryPlace = RouterOutputs['discovery']['feed'][number];
+/** A card of the swipe deck, as returned by `discovery.start` and `discovery.swipe`. */
+export type DiscoveryPlace = RouterOutputs['discovery']['start']['cards'][number];
 
 /** `tags` is an untyped jsonb column: every value is checked before use. */
 type Tagged = { tags: { [key: string]: unknown } | null };

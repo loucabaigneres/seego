@@ -1,42 +1,41 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
-import { DeckHeader } from '@/features/discovery/components/DeckHeader';
-import { SkeletonCard } from '@/features/discovery/components/SkeletonCard';
-import { SwipeActions } from '@/features/discovery/components/SwipeActions';
+import { ConstraintsStep } from '@/features/discovery/components/ConstraintsStep';
 import { SwipeSession } from '@/features/discovery/components/SwipeSession';
-import { useDiscoveryFeed } from '@/features/discovery/hooks/useDiscoveryFeed';
-import { ErrorState, Screen } from '@/ui';
+import { useDiscoverySession } from '@/features/discovery/hooks/useDiscoverySession';
+import { Screen } from '@/ui';
 
 export default function DiscoveryScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   // Same guard as the web's `beforeLoad`: the deck always belongs to a trip.
-  // The deck is a child so its feed query only starts once the guard has passed.
   if (!tripId) return <Redirect href="/onboarding" />;
-  return <DiscoveryDeck tripId={tripId} />;
+  return <Discovery tripId={tripId} />;
 }
 
-function DiscoveryDeck({ tripId }: { tripId: string }) {
-  const feed = useDiscoveryFeed();
+/** The constraints first, then the deck of the session they start. */
+function Discovery({ tripId }: { tripId: string }) {
+  const discovery = useDiscoverySession(tripId);
+
+  if (!discovery.session) {
+    return (
+      <ConstraintsStep
+        constraints={discovery.constraints}
+        onToggle={discovery.toggle}
+        onStart={discovery.start}
+        isStarting={discovery.isStarting}
+        startFailed={discovery.startFailed}
+      />
+    );
+  }
 
   return (
     <Screen contentClassName="gap-5 pt-3 pb-4">
-      {feed.places ? (
-        <SwipeSession tripId={tripId} places={feed.places} />
-      ) : (
-        <>
-          <DeckHeader likeCount={0} />
-          {feed.hasFailed ? (
-            <ErrorState
-              className="rounded-card border border-brand/15 bg-surface"
-              title="Impossible de charger les lieux"
-              onRetry={feed.retry}
-            />
-          ) : (
-            <SkeletonCard />
-          )}
-          <SwipeActions disabled />
-        </>
-      )}
+      {/* Keyed by session: a new session starts from a fresh deck and a closed result. */}
+      <SwipeSession
+        key={discovery.session.sessionId}
+        session={discovery.session}
+        onRestart={discovery.restart}
+      />
     </Screen>
   );
 }

@@ -1,28 +1,25 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 
-import { trpc } from '@/lib/trpc';
+import { trpc, type RouterOutputs } from '@/lib/trpc';
 
 import type { SwipeCardHandle } from '../components/SwipeCard';
-import {
-  deckReducer,
-  EXPLORATION_SIZE,
-  likeCount,
-  reachedLikeGoal,
-  startDeck,
-  visibleCards,
-  type Swipe,
-} from '../lib/deck';
-import type { DiscoveryPlace } from '../lib/discovery-place';
+import { appendCards, DECK_SIZE, visibleCards, withoutCity } from '../lib/deck';
+import type { StartedSession } from './useDiscoverySession';
 
-/** One swipe session over the feed: card order, decisions, and the animation that ends each one. */
-export function useSwipeDeck(
-  places: DiscoveryPlace[],
-  { onLikeGoal }: { onLikeGoal?: () => void } = {},
-) {
-  const [deck, dispatch] = useReducer(deckReducer, places, startDeck);
-  const queryClient = useQueryClient();
+type NextCards = RouterOutputs['discovery']['swipe'];
+
+/**
+ * One swipe session driven by the server: each decision is recorded by `discovery.swipe`, which
+ * answers with the next card chosen with it. `onReady` runs when the model becomes sure.
+ */
+export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: () => void } = {}) {
+  const { sessionId } = session;
+  const [deck, setDeck] = useState(session.cards);
+  const [progress, setProgress] = useState(session.progress);
+  const [likeCount, setLikeCount] = useState(0);
+  const [swipeCount, setSwipeCount] = useState(0);
   const topCardRef = useRef<SwipeCardHandle>(null);
   /** Horizontal drag of the top card, read by the action buttons. */
   const dragX = useSharedValue(0);
@@ -30,7 +27,19 @@ export function useSwipeDeck(
   const [leaving, setLeaving] = useState<'like' | 'skip' | null>(null);
   const isLeaving = leaving !== null;
   const shownAt = useRef(0);
-  const latestRanking = useRef(0);
+  /** Cards whose details were opened: a sign of interest the model reads. */
+  const lookedAt = useRef(new Set<string>());
+
+  // On the options, not on `mutate`: callbacks given to `mutate` only run for the latest call,
+  // and the card answered to an earlier swipe would be lost when two are in flight.
+  const onNextCards = (data: NextCards) => {
+    setDeck((current) => appendCards(current, data.cards));
+    // Answers can cross on a slow network: an older progress (fewer swipes) never wins.
+    setProgress((current) => (data.progress.swipes >= current.swipes ? data.progress : current));
+    if (data.progress.ready && !progress.ready) onReady?.();
+  };
+  const swipe = useMutation(trpc.discovery.swipe.mutationOptions({ onSuccess: onNextCards }));
+  const veto = useMutation(trpc.discovery.vetoCity.mutationOptions({ onSuccess: onNextCards }));
 
   const cards = visibleCards(deck);
   const topCard = cards.at(0);
@@ -38,63 +47,80 @@ export function useSwipeDeck(
   // Keyed by card: the next card arrives closed, whatever the last one was.
   const [openDetailsId, setOpenDetailsId] = useState<string | null>(null);
 
-  // Times how long the top card stays on screen (`viewDurationMs`, used by the ranking).
+  // Times how long the top card stays on screen (`viewDurationMs`).
   useEffect(() => {
     shownAt.current = Date.now();
   }, [topCardId]);
-
-  const reorderUpcomingCards = (swipes: Swipe[]) => {
-    const request = ++latestRanking.current;
-    queryClient
-      .fetchQuery(trpc.discovery.rankCities.queryOptions({ swipes }))
-      .then((ranks) => {
-        // Answers can cross on a slow network: only the latest ranking counts.
-        if (request === latestRanking.current) dispatch({ type: 'citiesRanked', ranks });
-      })
-      // Without a ranking the deck simply keeps its current order.
-      .catch(() => {});
-  };
 
   /** Single entry point for a decision: drag, buttons and screen reader actions all end here. */
   const decide = (liked: boolean) => {
     const card = topCardRef.current;
     if (!topCard || !card || isLeaving) return;
 
-    const swipe: Swipe = { id: topCard.id, liked, viewDurationMs: Date.now() - shownAt.current };
+    swipe.mutate({
+      sessionId,
+      placeId: topCard.id,
+      liked,
+      viewDurationMs: Date.now() - shownAt.current,
+      detailOpened: lookedAt.current.has(topCard.id),
+      reason: topCard.reason,
+      upcomingIds: deck.slice(1).map((place) => place.id),
+    });
     setLeaving(liked ? 'like' : 'skip');
     card.flyOut(liked ? 'like' : 'skip', () => {
       dragX.set(0);
       setLeaving(null);
-      dispatch({ type: 'swiped', swipe });
-
-      const swipes = [...deck.swipes, swipe];
-      if (swipes.length >= EXPLORATION_SIZE) reorderUpcomingCards(swipes);
-      if (reachedLikeGoal(swipes)) onLikeGoal?.();
+      setDeck((current) => current.filter((place) => place.id !== topCard.id));
+      setSwipeCount((count) => count + 1);
+      if (liked) setLikeCount((count) => count + 1);
     });
   };
 
-  const restart = () => {
-    // A ranking still on its way belongs to the previous session.
-    latestRanking.current++;
-    dispatch({ type: 'restarted' });
+  /** "Pas cette ville": the top card's city never comes back. */
+  const vetoTopCity = () => {
+    if (!topCard || isLeaving) return;
+    const rest = withoutCity(deck, topCard.cityId);
+    setDeck(rest);
+    veto.mutate({
+      sessionId,
+      cityId: topCard.cityId,
+      upcomingIds: rest.map((place) => place.id),
+      count: Math.max(0, DECK_SIZE - rest.length),
+    });
   };
 
+  const isWaiting = deck.length === 0 && (swipe.isPending || veto.isPending);
+  const hasFailed = deck.length === 0 && !isWaiting && (swipe.isError || veto.isError);
+
   return {
+    sessionId,
     cards,
-    swipes: deck.swipes,
-    likeCount: likeCount(deck.swipes),
-    /** Likes shown by the progress bar: moves on the tap, not 320 ms later when the card is gone. */
-    progressCount: likeCount(deck.swipes) + (leaving === 'like' ? 1 : 0),
-    isFinished: deck.queue.length === 0,
+    topCard,
+    progress,
+    likeCount,
+    /** Likes shown by the header: moves on the tap, not 320 ms later when the card is gone. */
+    progressLikeCount: likeCount + (leaving === 'like' ? 1 : 0),
+    swipeCount,
+    isWaiting,
+    hasFailed,
+    /** Replays the failed request: the server records a swipe only once. */
+    retry: () => {
+      if (swipe.isError && swipe.variables) swipe.mutate(swipe.variables);
+      else if (veto.variables) veto.mutate(veto.variables);
+    },
+    isFinished: deck.length === 0 && !isWaiting && !hasFailed,
     isLeaving,
     topCardRef,
     dragX,
     decide,
     like: () => decide(true),
     skip: () => decide(false),
+    vetoTopCity,
     detailsOpen: !!topCardId && openDetailsId === topCardId,
-    setDetailsOpen: (open: boolean) => setOpenDetailsId(open ? (topCardId ?? null) : null),
+    setDetailsOpen: (open: boolean) => {
+      if (open && topCardId) lookedAt.current.add(topCardId);
+      setOpenDetailsId(open ? (topCardId ?? null) : null);
+    },
     toggleDetails: () => topCardRef.current?.toggleDetails(),
-    restart,
   };
 }
