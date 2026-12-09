@@ -96,6 +96,12 @@
       "matchPackageNames": ["turbo"]
     },
     {
+      "description": "Tous les patchs dans une seule PR par semaine. Placée après les groupes nommés pour passer devant eux ; mineures et majeures gardent une PR par paquet ou par groupe. Les PR de sécurité restent séparées.",
+      "matchUpdateTypes": ["patch"],
+      "groupName": "patchs",
+      "groupSlug": "patchs"
+    },
+    {
       "description": "React suit la version du SDK Expo, dans toutes les apps pour garder une seule version : mise à jour à la main lors d'une montée de SDK",
       "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"],
       "enabled": false
