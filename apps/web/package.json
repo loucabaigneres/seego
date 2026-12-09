@@ -23,7 +23,7 @@
     "@trpc/tanstack-react-query": "^11.19.0",
     "@types/leaflet": "^1.9.22",
     "@vercel/analytics": "^2.0.1",
-    "better-auth": "^1.7.7",
+    "better-auth": "^1.7.30",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.577.0",
     "motion": "^12.42.2",
