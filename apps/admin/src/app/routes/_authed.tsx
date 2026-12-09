@@ -21,6 +21,7 @@ const NAV_LINKS = [
   { to: '/waitlist', label: 'Waitlist' },
   { to: '/emails', label: 'Emails' },
   { to: '/admins', label: 'Administrateurs' },
+  { to: '/creators', label: 'Créateurs' },
 ] as const;
 
 function AuthedLayout() {
