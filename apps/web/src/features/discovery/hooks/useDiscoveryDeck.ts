@@ -3,7 +3,12 @@ import { trpc } from '@/lib/trpc';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Constraints, NO_CONSTRAINTS } from '../lib/constraints';
+import {
+  type ConstraintsErrors,
+  type ConstraintsForm,
+  EMPTY_FORM,
+  toConstraints,
+} from '../lib/constraints';
 import { appendCards, DECK_SIZE } from '../lib/deck';
 import { photosOf } from '../lib/item';
 import type {
@@ -27,7 +32,8 @@ export function useDiscoveryDeck(tripId: string) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [constraints, setConstraints] = useState<Constraints>(NO_CONSTRAINTS);
+  const [form, setForm] = useState<ConstraintsForm>(EMPTY_FORM);
+  const [formErrors, setFormErrors] = useState<ConstraintsErrors>({});
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [deck, setDeck] = useState<DiscoveryItem[]>([]);
   const [progress, setProgress] = useState<SessionProgress | null>(null);
@@ -60,9 +66,9 @@ export function useDiscoveryDeck(tripId: string) {
 
   const start = useMutation(
     trpc.discovery.start.mutationOptions({
-      onSuccess: (data) => {
+      onSuccess: (data, { constraints }) => {
         track('discovery_session_started', {
-          has_month: constraints.month !== null,
+          has_month: constraints.startDate !== null,
           has_duration: constraints.durationDays !== null,
           has_budget: constraints.budgetEur !== null,
           has_departure: constraints.departure !== null,
@@ -271,7 +277,14 @@ export function useDiscoveryDeck(tripId: string) {
     setShowResult(false);
     setDetail(null);
     save.reset();
-    start.mutate({ tripId, constraints });
+    start.mutate({ tripId, constraints: toConstraints(form).constraints });
+  }
+
+  /** Checks the answers, then starts the session with them. */
+  function startSession() {
+    const { constraints, errors } = toConstraints(form);
+    setFormErrors(errors);
+    if (Object.keys(errors).length === 0) start.mutate({ tripId, constraints });
   }
 
   const saveState: SaveState = { isPending: save.isPending, isError: save.isError };
@@ -280,11 +293,15 @@ export function useDiscoveryDeck(tripId: string) {
   return {
     // Before the swipe
     hasStarted: sessionId !== null,
-    constraints,
-    setConstraints,
-    startSession: () => start.mutate({ tripId, constraints }),
+    form,
+    setForm,
+    formErrors,
+    startSession,
     isStarting: start.isPending,
-    startError: start.isError ? start.error.message || 'Impossible de lancer la session.' : null,
+    // Never the server's message: it can be a technical one.
+    startError: start.isError
+      ? 'Impossible de lancer la session pour le moment. Réessaie dans un instant.'
+      : null,
     // The deck
     stack: deck.slice(0, DECK_SIZE),
     topItem,

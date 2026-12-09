@@ -323,9 +323,12 @@ function passes(city: ModelCity, constraints: Constraints, filter: RelaxedFilter
       return profile.dailyCostEur * days <= constraints.budgetEur * PARAMS.budgetTolerance;
     }
     case 'travel': {
-      if (constraints.departure === null || constraints.durationDays === null) return true;
+      if (constraints.departure === null) return true;
       const hours = profile.travelHours[constraints.departure];
-      return hours === undefined || hours <= maxTravelHours(constraints.durationDays);
+      if (hours === undefined) return true;
+      // The departure city itself is not a trip.
+      if (hours === 0) return false;
+      return constraints.durationDays === null || hours <= maxTravelHours(constraints.durationDays);
     }
   }
 }

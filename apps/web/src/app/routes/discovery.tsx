@@ -41,8 +41,9 @@ function DiscoveryPage() {
     return (
       <div className="h-[calc(100dvh-61px)] w-full">
         <ConstraintsStep
-          value={deck.constraints}
-          onChange={deck.setConstraints}
+          value={deck.form}
+          onChange={deck.setForm}
+          errors={deck.formErrors}
           onStart={deck.startSession}
           isStarting={deck.isStarting}
           errorMessage={deck.startError}

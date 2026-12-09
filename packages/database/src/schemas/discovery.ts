@@ -67,8 +67,11 @@ export const cityProfiles = pgTable('city_profiles', {
 
 /** Contraintes posées avant le swipe. Toutes facultatives. */
 export type DiscoveryConstraints = {
-  month: number | null; // 1 à 12
-  durationDays: number | null;
+  // Dates saisies (AAAA-MM-JJ) ; absentes des sessions créées avant leur ajout
+  startDate?: string | null;
+  endDate?: string | null;
+  month: number | null; // 1 à 12, mois de départ
+  durationDays: number | null; // en jours, déduite des dates quand les deux sont connues
   budgetEur: number | null; // par personne pour le séjour, hors transport
   departure: DepartureCity | null;
 };

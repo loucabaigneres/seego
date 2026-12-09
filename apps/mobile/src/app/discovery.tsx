@@ -19,8 +19,9 @@ function Discovery({ tripId }: { tripId: string }) {
   if (!discovery.session) {
     return (
       <ConstraintsStep
-        constraints={discovery.constraints}
-        onToggle={discovery.toggle}
+        form={discovery.form}
+        onChange={discovery.setForm}
+        errors={discovery.errors}
         onStart={discovery.start}
         isStarting={discovery.isStarting}
         startFailed={discovery.startFailed}

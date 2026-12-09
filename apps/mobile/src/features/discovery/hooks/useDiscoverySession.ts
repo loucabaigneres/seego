@@ -3,7 +3,12 @@ import { useState } from 'react';
 
 import { trpc, type RouterOutputs } from '@/lib/trpc';
 
-import { NO_CONSTRAINTS, toggleConstraint, type Constraints } from '../lib/constraints';
+import {
+  EMPTY_FORM,
+  toConstraints,
+  type ConstraintsErrors,
+  type ConstraintsForm,
+} from '../lib/constraints';
 
 export type StartedSession = RouterOutputs['discovery']['start'];
 
@@ -12,16 +17,24 @@ export type StartedSession = RouterOutputs['discovery']['start'];
  * constraints ("Recommencer") keeps the answers, so only what changed needs a tap.
  */
 export function useDiscoverySession(tripId: string) {
-  const [constraints, setConstraints] = useState<Constraints>(NO_CONSTRAINTS);
+  const [form, setForm] = useState<ConstraintsForm>(EMPTY_FORM);
+  /** Shown once the user tried to start. */
+  const [errors, setErrors] = useState<ConstraintsErrors>({});
   const [session, setSession] = useState<StartedSession | null>(null);
   const start = useMutation(trpc.discovery.start.mutationOptions({ onSuccess: setSession }));
 
   return {
-    constraints,
-    toggle: <K extends keyof Constraints>(key: K, value: NonNullable<Constraints[K]>) =>
-      setConstraints((current) => toggleConstraint(current, key, value)),
+    form,
+    setForm,
+    errors,
     session,
-    start: () => start.mutate({ tripId, constraints }),
+    start: () => {
+      const checked = toConstraints(form);
+      setErrors(checked.errors);
+      if (Object.keys(checked.errors).length === 0) {
+        start.mutate({ tripId, constraints: checked.constraints });
+      }
+    },
     isStarting: start.isPending,
     startFailed: start.isError,
     restart: () => {

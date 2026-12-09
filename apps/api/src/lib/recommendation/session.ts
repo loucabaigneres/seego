@@ -106,13 +106,34 @@ export function advance(
 
 export { proposals };
 
-/** Normalises the constraints sent by the client. */
-export function cleanConstraints(constraints: DiscoveryConstraints): DiscoveryConstraints {
+/** The constraints as typed by the user: dates (YYYY-MM-DD), stay length and budget. */
+export interface ConstraintsInput {
+  startDate: string | null;
+  endDate: string | null;
+  durationDays: number | null;
+  budgetEur: number | null;
+  departure: DiscoveryConstraints['departure'];
+}
+
+/** Days of a stay from its first to its last day, both included. */
+export function stayDays(startDate: string, endDate: string): number {
+  const day = 86_400_000;
+  return Math.round((Date.parse(endDate) - Date.parse(startDate)) / day) + 1;
+}
+
+/**
+ * The constraints the model reads: the travel month comes from the departure date, the length of
+ * the stay from the two dates when both are known, else from the length typed.
+ */
+export function cleanConstraints(input: ConstraintsInput): DiscoveryConstraints {
+  const { startDate, endDate } = input;
   return {
-    month: constraints.month ?? null,
-    durationDays: constraints.durationDays ?? null,
-    budgetEur: constraints.budgetEur ?? null,
-    departure: constraints.departure ?? null,
+    startDate,
+    endDate,
+    month: startDate ? Number(startDate.slice(5, 7)) : null,
+    durationDays: startDate && endDate ? stayDays(startDate, endDate) : input.durationDays,
+    budgetEur: input.budgetEur,
+    departure: input.departure,
   };
 }
 

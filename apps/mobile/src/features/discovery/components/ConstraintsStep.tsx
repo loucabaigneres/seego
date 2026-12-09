@@ -1,53 +1,23 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Button, Chip, IconButton, Notice, Screen, Text } from '@/ui';
+import { addDays, parseIsoDate } from '@/domain/date';
+import { Button, Chip, DateField, IconButton, Notice, Screen, Text, TextField } from '@/ui';
 import { ArrowLeftIcon, ArrowRightIcon } from '@/ui/icons';
 
 import {
-  BUDGET_OPTIONS,
   DEPARTURE_OPTIONS,
-  DURATION_OPTIONS,
-  upcomingMonths,
-  type ChoiceOption,
-  type Constraints,
+  MAX_STAY_DAYS,
+  shownDuration,
+  withStartDate,
+  type ConstraintsErrors,
+  type ConstraintsForm,
 } from '../lib/constraints';
 import { leaveDeck } from './DeckHeader';
 
-interface ChoiceGroupProps<T> {
-  title: string;
-  options: ChoiceOption<T>[];
-  value: T | null;
-  onSelect: (value: T) => void;
-}
-
-/** One question: a tap selects an option, a second tap clears it. */
-function ChoiceGroup<T extends string | number>({
-  title,
-  options,
-  value,
-  onSelect,
-}: ChoiceGroupProps<T>) {
-  return (
-    <View className="gap-3">
-      <Text variant="overline">{title}</Text>
-      <View role="radiogroup" aria-label={title} className="flex-row flex-wrap gap-2">
-        {options.map((option) => (
-          <Chip
-            key={option.value}
-            label={option.label}
-            selected={value === option.value}
-            onPress={() => onSelect(option.value)}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
 export interface ConstraintsStepProps {
-  constraints: Constraints;
-  onToggle: <K extends keyof Constraints>(key: K, value: NonNullable<Constraints[K]>) => void;
+  form: ConstraintsForm;
+  onChange: (form: ConstraintsForm) => void;
+  errors: ConstraintsErrors;
   onStart: () => void;
   isStarting: boolean;
   startFailed: boolean;
@@ -55,14 +25,16 @@ export interface ConstraintsStepProps {
 
 /** The questions asked before the swipe, all optional: they set which cities are in play. */
 export function ConstraintsStep({
-  constraints,
-  onToggle,
+  form,
+  onChange,
+  errors,
   onStart,
   isStarting,
   startFailed,
 }: ConstraintsStepProps) {
-  // Computed once: the list does not shift if the month changes while the screen is open.
-  const [months] = useState(() => upcomingMonths(new Date()));
+  const hasBothDates = !!form.startDate && !!form.endDate;
+  const set = <K extends keyof ConstraintsForm>(key: K, value: ConstraintsForm[K]) =>
+    onChange({ ...form, [key]: value });
 
   return (
     <Screen
@@ -98,30 +70,78 @@ export function ConstraintsStep({
         </Text>
       </View>
 
-      <ChoiceGroup
-        title="Quand pars-tu ?"
-        options={months}
-        value={constraints.month}
-        onSelect={(month) => onToggle('month', month)}
+      <View className="gap-2.5">
+        <DateField
+          label="Date de départ"
+          value={form.startDate || null}
+          minimumDate={new Date()}
+          onChange={(iso) => onChange(withStartDate(form, iso))}
+        />
+        <DateField
+          label="Date de retour"
+          value={form.endDate || null}
+          placeholder={form.startDate ? 'Choisir une date' : 'Choisis d’abord le départ'}
+          minimumDate={form.startDate ? parseIsoDate(form.startDate) : new Date()}
+          maximumDate={
+            form.startDate ? parseIsoDate(addDays(form.startDate, MAX_STAY_DAYS - 1)) : undefined
+          }
+          error={errors.endDate}
+          onChange={(iso) => set('endDate', iso)}
+        />
+        {(form.startDate || form.endDate) && (
+          <Pressable
+            role="button"
+            onPress={() => onChange({ ...form, startDate: '', endDate: '' })}
+            hitSlop={8}
+            className="self-start active:opacity-80"
+          >
+            <Text variant="label" tone="brand" className="text-control underline">
+              Effacer les dates
+            </Text>
+          </Pressable>
+        )}
+      </View>
+
+      <TextField
+        label="Durée du séjour"
+        value={shownDuration(form)}
+        onChangeText={(text) => set('durationDays', text)}
+        editable={!hasBothDates}
+        keyboardType="number-pad"
+        placeholder="4"
+        suffix="jours"
+        error={errors.durationDays}
+        counter={hasBothDates ? 'D’après tes dates' : undefined}
       />
-      <ChoiceGroup
-        title="Combien de temps ?"
-        options={DURATION_OPTIONS}
-        value={constraints.durationDays}
-        onSelect={(days) => onToggle('durationDays', days)}
-      />
-      <ChoiceGroup
-        title="Ton budget sur place, par personne"
-        options={BUDGET_OPTIONS}
-        value={constraints.budgetEur}
-        onSelect={(budget) => onToggle('budgetEur', budget)}
-      />
-      <ChoiceGroup
-        title="Tu pars d’où ?"
-        options={DEPARTURE_OPTIONS}
-        value={constraints.departure}
-        onSelect={(departure) => onToggle('departure', departure)}
-      />
+
+      <View className="gap-1.5">
+        <TextField
+          label="Ton budget sur place, par personne"
+          value={form.budgetEur}
+          onChangeText={(text) => set('budgetEur', text)}
+          keyboardType="number-pad"
+          placeholder="600"
+          suffix="€"
+          error={errors.budgetEur}
+        />
+        <Text variant="caption">Hébergement, repas et visites, sans le transport.</Text>
+      </View>
+
+      <View className="gap-3">
+        <Text variant="overline">Tu pars d’où ?</Text>
+        <View role="radiogroup" aria-label="Ville de départ" className="flex-row flex-wrap gap-2">
+          {DEPARTURE_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              selected={form.departure === option.value}
+              onPress={() =>
+                set('departure', form.departure === option.value ? null : option.value)
+              }
+            />
+          ))}
+        </View>
+      </View>
     </Screen>
   );
 }

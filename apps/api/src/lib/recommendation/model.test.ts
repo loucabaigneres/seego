@@ -72,6 +72,19 @@ describe('eligibleCities', () => {
     expect(relaxed).toEqual([]);
   });
 
+  it('leaves out the departure city itself', () => {
+    const ownCity = catalogue.cityById.get(4)!;
+    const profile = ownCity.profile!;
+    ownCity.profile = { ...profile, travelHours: { ...profile.travelHours, lyon: 0 } };
+    try {
+      const { cities } = eligibleCities(catalogue, constraints({ departure: 'lyon' }), []);
+      expect(ids(cities)).not.toContain(4);
+      expect(cities).toHaveLength(7);
+    } finally {
+      ownCity.profile = profile;
+    }
+  });
+
   it('relaxes the filters in order while fewer than 3 cities remain', () => {
     // 300 € for 4 days: only cities 1 (60 €/day) and 2 (85 €/day) fit.
     const { cities, relaxed } = eligibleCities(catalogue, constraints({ budgetEur: 300 }), []);

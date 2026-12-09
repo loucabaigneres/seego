@@ -18,6 +18,7 @@ import {
   advance,
   averagePriceFor,
   cleanConstraints,
+  stayDays,
   loadSession,
   progressOf,
   proposals,
@@ -281,12 +282,29 @@ async function writeDestinationTrip(
 /** Cards waiting in the client's deck, never sent twice. */
 const upcomingIds = z.array(z.string().uuid()).max(10).default([]);
 
-const constraintsInput = z.object({
-  month: z.number().int().min(1).max(12).nullable(),
-  durationDays: z.number().int().min(1).max(60).nullable(),
-  budgetEur: z.number().int().min(50).max(50_000).nullable(),
-  departure: z.enum(departureCities).nullable(),
-});
+/** Longest stay, as in the trip form. */
+const MAX_STAY_DAYS = 14;
+
+const constraintsInput = z
+  .object({
+    startDate: z.iso.date().nullable(),
+    endDate: z.iso.date().nullable(),
+    durationDays: z.number().int().min(1).max(MAX_STAY_DAYS).nullable(),
+    budgetEur: z.number().int().min(50).max(50_000).nullable(),
+    departure: z.enum(departureCities).nullable(),
+  })
+  .refine((c) => !c.endDate || !!c.startDate, {
+    message: 'Indique aussi la date de départ.',
+    path: ['startDate'],
+  })
+  .refine((c) => !c.startDate || !c.endDate || stayDays(c.startDate, c.endDate) >= 1, {
+    message: 'La date de retour doit suivre la date de départ.',
+    path: ['endDate'],
+  })
+  .refine((c) => !c.startDate || !c.endDate || stayDays(c.startDate, c.endDate) <= MAX_STAY_DAYS, {
+    message: `Un séjour dure ${MAX_STAY_DAYS} jours au plus.`,
+    path: ['endDate'],
+  });
 
 /** Cards of the deck, by place id (same shape as `discovery.feed`). */
 async function itemsById(db: Context['db']): Promise<Map<string, DiscoveryItem>> {
@@ -499,6 +517,9 @@ export const discoveryRouter = {
       // The answers prefill the trip form, without overwriting what the owner already chose.
       if (isOwner) {
         const prefill: Partial<typeof trip.$inferInsert> = {};
+        if (constraints.startDate && tripRow.startDate === null) {
+          prefill.startDate = constraints.startDate;
+        }
         if (constraints.durationDays && tripRow.durationDays === null) {
           prefill.durationDays = constraints.durationDays;
         }
