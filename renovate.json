@@ -7,11 +7,13 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "automerge": false,
+  "rangeStrategy": "bump",
   "minimumReleaseAge": "3 days",
   "labels": ["dépendances"],
   "postUpdateOptions": ["pnpmDedupe"],
   "vulnerabilityAlerts": {
-    "labels": ["dépendances", "sécurité"]
+    "labels": ["dépendances", "sécurité"],
+    "rangeStrategy": "bump"
   },
   "lockFileMaintenance": {
     "enabled": true,
@@ -94,6 +96,12 @@
       "description": "Même version de turbo dans le lockfile et dans le Dockerfile",
       "groupName": "turbo",
       "matchPackageNames": ["turbo"]
+    },
+    {
+      "description": "Tous les patchs dans une seule PR par semaine. Placée après les groupes nommés pour passer devant eux ; mineures et majeures gardent une PR par paquet ou par groupe. Les PR de sécurité restent séparées.",
+      "matchUpdateTypes": ["patch"],
+      "groupName": "patchs",
+      "groupSlug": "patchs"
     },
     {
       "description": "React suit la version du SDK Expo, dans toutes les apps pour garder une seule version : mise à jour à la main lors d'une montée de SDK",

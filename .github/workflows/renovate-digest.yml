@@ -1,7 +1,8 @@
 # Récap Renovate sur Discord (T-887).
 # - Le lundi, après le passage de Renovate (PR créées avant 9h) : la liste des PR Renovate ouvertes,
 #   sécurité en tête, avec le type de mise à jour, l'état de la CI et le lien du Dependency Dashboard.
-# - Tout de suite, quand Renovate ouvre une PR de sécurité (titre qui finit par [SECURITY]).
+# - Tout de suite, quand Renovate ouvre une PR de sécurité (titre qui finit par [security],
+#   casse ignorée : contains() de GitHub ne la distingue pas).
 # Lancé à la main (Actions > Renovate digest > Run workflow), il envoie le récap : utile pour tester.
 # Le webhook Discord est dans le secret DISCORD_WEBHOOK_URL.
 name: Renovate digest
@@ -55,7 +56,7 @@ jobs:
             }
 
             function isSecurity(pr) {
-              return pr.title.includes('[SECURITY]') || pr.labels.some((label) => label.name === 'sécurité');
+              return /\[security\]/i.test(pr.title) || pr.labels.some((label) => label.name === 'sécurité');
             }
 
             /** State of the CI check on the PR's last commit. */
@@ -71,9 +72,9 @@ jobs:
               return run.conclusion === 'success' ? 'CI verte' : 'CI rouge';
             }
 
-            /** "chore(deps): update dependency x to v2 [SECURITY]" -> "update dependency x to v2". */
+            /** "chore(deps): update dependency x to v2 [security]" -> "update dependency x to v2". */
             function shortTitle(title) {
-              return title.replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '').replace(/\s*\[SECURITY\]\s*$/, '');
+              return title.replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '').replace(/\s*\[security\]\s*$/i, '');
             }
 
             async function post(embed) {
