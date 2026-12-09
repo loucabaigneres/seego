@@ -96,7 +96,7 @@ Whoever merged the migration leads, with a second person checking each command a
 
 ### Testing a restore locally
 
-Do it from time to time: a backup that was never restored is not a backup. With the Docker database running (`docker-compose up -d db`):
+Do it from time to time: a backup that was never restored is not a backup. With the Docker database running (`docker compose up -d db`):
 
 ```bash
 docker cp backup.dump seego_db:/tmp/backup.dump
