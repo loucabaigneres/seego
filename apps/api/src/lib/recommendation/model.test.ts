@@ -235,6 +235,20 @@ describe('nextCards', () => {
     }
   });
 
+  it('opens with activities while the destination is to find', () => {
+    const input = session();
+    const cards = nextCards(catalogue, input, computeState(catalogue, input), [], 3);
+    const categories = cards.map((card) => catalogue.placeById.get(card.placeId)!.category);
+    expect(categories).toEqual(['activity', 'activity', 'activity']);
+  });
+
+  it('mixes the categories once the city is picked', () => {
+    const input = session([], { constraints: constraints({ cityId: 3 }) });
+    const cards = nextCards(catalogue, input, computeState(catalogue, input), [], 3);
+    const categories = cards.map((card) => catalogue.placeById.get(card.placeId)!.category);
+    expect(new Set(categories).size).toBe(3);
+  });
+
   it('is reproducible for the same session', () => {
     const input = session([swipe('1-0', true)]);
     const state = computeState(catalogue, input);

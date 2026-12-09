@@ -72,6 +72,7 @@ export async function readModelCatalogue(db: Database): Promise<Catalogue> {
         hotelStyle: places.hotelStyle,
         priceLevel: places.priceLevel,
         rating: places.rating,
+        ratingCount: places.ratingCount,
       })
       .from(places)
       .where(
@@ -113,6 +114,7 @@ export async function readModelCatalogue(db: Database): Promise<Catalogue> {
       category: row.category as ModelCategory,
       features: placeFeatures(row, city.profile?.settings ?? []),
       rating: row.rating === null ? null : Number(row.rating),
+      reviews: row.ratingCount,
     });
   }
   const catalogue = buildCatalogue([...byCity.values()]);

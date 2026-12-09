@@ -18,7 +18,9 @@
  *    eliminates the city: only "Pas cette ville" does.
  * 4. Next card. Thompson sampling, top-two: a city drawn from the estimates, and half of the time
  *    its closest rival, so the swipes settle "which of the 2 or 3 best". In that city, the most
- *    representative place not shown yet, in a category not seen yet.
+ *    representative place not shown yet, in a category not seen yet. While the destination is to
+ *    find, the first 10 cards are touristic activities (an activity says which city, a restaurant
+ *    or a hotel mostly says which style), then about one card in two.
  * 5. Stop. When the best ranked city holds at least 20 % of the likes and 4 of them (15 swipes
  *    at least, 50 at most: past that, the result says the user is still hesitating). With the city
  *    picked, the swipe learns the tastes instead: it stops once they are known (15 swipes, 6
@@ -40,6 +42,8 @@ export interface ModelPlace {
   features: string[];
   /** Out of 5, null when unknown. */
   rating: number | null;
+  /** Number of reviews behind the rating: how touristic the place is. Null when unknown. */
+  reviews: number | null;
 }
 
 export interface CityProfile {
@@ -212,6 +216,16 @@ export const PARAMS = {
   monteCarloDraws: 1000,
   /** Share of cards given to the rival of the city drawn first. */
   rivalShare: 0.5,
+  /**
+   * Destination to find: the first cards are activities (when the city has some left), the
+   * touristic and typical ones first, then about this share of the cards. Simulated on the real
+   * catalogue: the personas' favourite city found 1.92 times out of 4 instead of 1.48 (0.92
+   * instead of 0.60 for personas who like restaurants and hotels less). Counting the skips of
+   * restaurants and hotels half against their city was simulated too and dropped: the category
+   * correction of `weighSwipes` already covers it, halving them lost information.
+   */
+  openingActivities: 10,
+  activityShare: 0.5,
   /** A city needs this many active places to be proposed. */
   minPlaces: 5,
   /** Budget tolerance before a city is filtered out. */
@@ -856,26 +870,41 @@ function drawCity(state: ModelState, random: () => number): { cityId: number; re
   return { cityId, reason };
 }
 
-/** The most telling place of a city: a category not seen there yet, typical features, rated. */
+/** 0 to 1: how touristic a place is, from its number of reviews (10 000 or more: 1). */
+function touristic(place: ModelPlace): number {
+  return place.reviews ? Math.min(1, Math.log10(1 + place.reviews) / 4) : 0;
+}
+
+/**
+ * The most telling place of a city: a category not seen there yet, typical features, rated. With
+ * `activity`, an activity if the city has one left, the most touristic first; otherwise its most
+ * telling place of any category.
+ */
 function pickPlace(
   catalogue: Catalogue,
   city: ModelCity,
   excluded: Set<string>,
   seenCategories: Map<ModelCategory, number>,
   random: () => number,
+  activity = false,
 ): ModelPlace | null {
   const tastes = catalogue.cityTastes.get(city.id);
+  const onlyActivities =
+    activity &&
+    city.places.some((place) => place.category === 'activity' && !excluded.has(place.id));
   let best: ModelPlace | null = null;
   let bestScore = -Infinity;
   for (const place of city.places) {
     if (excluded.has(place.id)) continue;
+    if (onlyActivities && place.category !== 'activity') continue;
     let typical = 0;
     for (const feature of place.features) typical += tastes?.get(feature) ?? 0;
     typical /= Math.sqrt(place.features.length + 1);
     const score =
-      -1.5 * (seenCategories.get(place.category) ?? 0) +
+      (onlyActivities ? 0 : -1.5 * (seenCategories.get(place.category) ?? 0)) +
       typical +
       0.3 * ((place.rating ?? 3.5) / 5) +
+      (activity ? 0.6 * touristic(place) : 0) +
       0.2 * random();
     if (score > bestScore) {
       bestScore = score;
@@ -916,6 +945,17 @@ export function nextCards(
     seen.set(place.cityId, perCity);
   }
 
+  // Destination to find: activities first, then about one card in two (waiting cards included).
+  const findsCity = session.constraints.cityId == null;
+  let shown = 0;
+  let activities = 0;
+  for (const id of excluded) {
+    shown++;
+    if (catalogue.placeById.get(id)?.category === 'activity') activities++;
+  }
+  const wantsActivity = () =>
+    findsCity && (shown < PARAMS.openingActivities || activities < PARAMS.activityShare * shown);
+
   const cards: NextCard[] = [];
   let estimates = state.estimates;
   for (let attempt = 0; cards.length < count && attempt < count * 10; attempt++) {
@@ -924,7 +964,14 @@ export function nextCards(
     const city = catalogue.cityById.get(cityId);
     const place =
       city && eligible.has(cityId)
-        ? pickPlace(catalogue, city, excluded, seen.get(cityId) ?? new Map(), random)
+        ? pickPlace(
+            catalogue,
+            city,
+            excluded,
+            seen.get(cityId) ?? new Map(),
+            random,
+            wantsActivity(),
+          )
         : null;
     if (!place) {
       // Every place of this city was shown: draw among the others.
@@ -932,6 +979,8 @@ export function nextCards(
       continue;
     }
     excluded.add(place.id);
+    shown++;
+    if (place.category === 'activity') activities++;
     const perCity = seen.get(cityId) ?? new Map<ModelCategory, number>();
     perCity.set(place.category, (perCity.get(place.category) ?? 0) + 1);
     seen.set(cityId, perCity);

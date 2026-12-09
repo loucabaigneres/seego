@@ -280,6 +280,7 @@ export function syntheticCatalogue(): Catalogue {
         category: SYNTHETIC_CATEGORIES[n % 3],
         features: [...new Set([n < 9 ? own : other, ambiance])],
         rating: 3.5 + random(),
+        reviews: null,
       });
     }
   }
