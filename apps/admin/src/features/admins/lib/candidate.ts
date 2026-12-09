@@ -1,6 +1,4 @@
-import type { RouterOutputs } from '@/lib/trpc';
-
-export type Candidate = NonNullable<RouterOutputs['admin']['admins']['lookup']>;
+import type { Candidate } from '@/lib/candidate';
 
 /** Same rules as the API (`grantRefusal`), so the admin knows before typing their password. */
 export function grantBlockingReason(candidate: Candidate) {

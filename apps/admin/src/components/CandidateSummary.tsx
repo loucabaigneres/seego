@@ -1,9 +1,9 @@
 import { Badge } from '@/components/ui/badge';
-import type { Candidate } from '@/features/admins/lib/candidate';
-import { providerLabel } from '@/features/admins/lib/providers';
+import type { Candidate } from '@/lib/candidate';
+import { providerLabel } from '@/lib/providers';
 import { formatDateTime } from '@/lib/format';
 
-/** What the admin needs to recognise the account before promoting it. */
+/** What the admin needs to recognise the account before changing its role. */
 export function CandidateSummary({ candidate }: { candidate: Candidate }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border p-3">
@@ -23,6 +23,7 @@ export function CandidateSummary({ candidate }: { candidate: Candidate }) {
           <Badge variant="secondary">E-mail non vérifié</Badge>
         )}
         {candidate.role === 'admin' && <Badge>Administrateur</Badge>}
+        {candidate.role === 'creator' && <Badge>Créateur</Badge>}
         {candidate.banned && <Badge variant="destructive">Banni</Badge>}
       </dd>
     </dl>
