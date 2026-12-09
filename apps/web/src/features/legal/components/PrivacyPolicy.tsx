@@ -143,8 +143,8 @@ export function PrivacyPolicy() {
               réinitialisation du mot de passe).
             </>,
             <>
-              <strong>Google</strong> (États-Unis, modèle d’IA Gemini) : analyse du contenu public des
-              publications que tu importes. Seul ce contenu lui est transmis, jamais les
+              <strong>Mistral AI</strong> (France, modèle d’IA Mistral) : analyse du contenu public
+              des publications que tu importes. Seul ce contenu lui est transmis, jamais les
               informations de ton compte.
             </>,
             <>
@@ -166,11 +166,10 @@ export function PrivacyPolicy() {
 
       <LegalSection title="5. Transferts hors de l’Union européenne">
         <p>
-          Certains prestataires sont établis aux États-Unis : Vercel, Render, Resend, Sentry et
-          Google, à qui est envoyé le contenu public des publications que tu importes pour être
-          analysé par Gemini. Ces transferts sont encadrés par les
-          clauses contractuelles types de la Commission européenne et, le cas échéant, par le Data
-          Privacy Framework UE–États-Unis auquel ces prestataires adhèrent.
+          Certains prestataires sont établis aux États-Unis : Vercel, Render, Resend et Sentry.
+          Ces transferts sont encadrés par les clauses contractuelles types de la Commission
+          européenne et, le cas échéant, par le Data Privacy Framework UE–États-Unis auquel ces
+          prestataires adhèrent.
         </p>
       </LegalSection>
 
