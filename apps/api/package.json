@@ -23,6 +23,8 @@
   "packageManager": "pnpm@10.33.2",
   "dependencies": {
     "@ai-sdk/google": "^4.0.97",
+    "@aws-sdk/client-s3": "^3.1187.0",
+    "@aws-sdk/s3-request-presigner": "^3.1187.0",
     "@better-auth/drizzle-adapter": "^1.7.30",
     "@better-auth/expo": "~1.7.30",
     "@fastify/cors": "^11.2.0",
