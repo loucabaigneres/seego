@@ -32,3 +32,15 @@ export function relaxedSentence(relaxed: readonly string[]): string | null {
     labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} et ${labels.at(-1)}`;
   return `Peu de villes collaient à tous tes critères : on a élargi ${list}.`;
 }
+
+/** Why no destination is proposed as THE one yet, and what would confirm it. */
+export function undecidedSentence(
+  toConfirm: { city: string; missingLikes: number } | null,
+): string {
+  const lead = 'Aucune ville ne se détache encore de tes coups de cœur.';
+  const end = 'Continue à swiper, ou choisis parmi ces pistes.';
+  if (!toConfirm || toConfirm.missingLikes === 0) return `${lead} ${end}`;
+  const likes =
+    toConfirm.missingLikes > 1 ? `${toConfirm.missingLikes} coups de cœur` : '1 coup de cœur';
+  return `${lead} Encore ${likes} à ${toConfirm.city} pour la confirmer. ${end}`;
+}

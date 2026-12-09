@@ -670,7 +670,7 @@ export const discoveryRouter = {
       const { state } = advance(catalogue, session, [], 0);
       const items = await itemsById(ctx.db);
       const labelOf = (feature: string) => catalogue.labels.get(feature) ?? feature.split(':')[1];
-      const userTastes = topTastes(catalogue, session, state);
+      const userTastes = topTastes(catalogue, session.swipes, state.preferences);
       const destinations = proposals(catalogue, session, state).map((proposal) => {
         const city = catalogue.cityById.get(proposal.cityId)!;
         const liked = proposal.likedPlaceIds.flatMap((id) => items.get(id) ?? []);
@@ -720,11 +720,21 @@ export const discoveryRouter = {
             .map(card),
         };
       });
+      const closestCity = state.closest && catalogue.cityById.get(state.closest.cityId);
       return {
+        // ok: a destination holds enough of the likes (or the city picked has its tastes known);
+        // undecided: none yet, the user can keep swiping or choose among the cities proposed.
         status:
-          state.likeCount > 0 && destinations.length > 0
-            ? ('ok' as const)
-            : ('not_enough' as const),
+          state.likeCount === 0 || destinations.length === 0
+            ? ('not_enough' as const)
+            : state.confirmedCityId !== null
+              ? ('ok' as const)
+              : ('undecided' as const),
+        /** The city closest to being confirmed and the likes it still needs there. */
+        toConfirm:
+          state.confirmedCityId === null && state.closest && closestCity
+            ? { city: closestCity.name, missingLikes: state.closest.missingLikes }
+            : null,
         month: session.constraints.month,
         relaxed: state.relaxed,
         progress: progressOf(state),

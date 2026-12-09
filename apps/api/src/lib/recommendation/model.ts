@@ -19,7 +19,11 @@
  * 4. Next card. Thompson sampling, top-two: a city drawn from the estimates, and half of the time
  *    its closest rival, so the swipes settle "which of the 2 or 3 best". In that city, the most
  *    representative place not shown yet, in a category not seen yet.
- * 5. Stop. When the best city is the best with 80 % probability (8 swipes at least, 40 at most).
+ * 5. Stop. When the best ranked city holds at least 20 % of the likes and 4 of them (15 swipes
+ *    at least, 50 at most: past that, the result says the user is still hesitating). With the city
+ *    picked, the swipe learns the tastes instead: it stops once they are known (15 swipes, 6
+ *    likes with a restaurant and an activity, the same 3 main tastes over the last 5 swipes) or
+ *    at 30 swipes.
  * 6. Result. The cities ranked by a prudent estimate (the estimate minus its uncertainty): a city
  *    proven by several likes comes before one liked once, whose estimate is still mostly a guess.
  */
@@ -129,6 +133,15 @@ export interface ModelState {
   swipeCount: number;
   likeCount: number;
   confidence: number;
+  /**
+   * The city that holds enough of the likes to be proposed as THE destination (the city picked
+   * once its tastes are known), null while none does.
+   */
+  confirmedCityId: number | null;
+  /** The best ranked city, and the likes it still needs there to be confirmed. */
+  closest: { cityId: number; missingLikes: number } | null;
+  /** Progress towards the stop, from 0 to 1, for the progress bar. */
+  progress: number;
   ready: boolean;
 }
 
@@ -163,7 +176,6 @@ export const PARAMS = {
   detailSkipWeight: 0.5,
   /** Bounds of the category correction (a user who skips most hotels…). */
   categoryWeightRange: [0.5, 1.5] as const,
-  stopProbability: 0.8,
   /**
    * Standard deviations taken off a city's estimate to rank it. Ranking by the probability of
    * being the best put a city liked once (1 card, still uncertain) before one liked 4 times.
@@ -174,8 +186,29 @@ export const PARAMS = {
    * "sure" when no other city is better than the first by more than that.
    */
   indifference: 0.05,
-  minSwipes: 8,
-  maxSwipes: 40,
+  minSwipes: 15,
+  maxSwipes: 50,
+  /**
+   * The destination proposed holds at least this share of the likes, and this many likes: one
+   * like does not make a destination. 20 % is about twice what a city gets when the likes are
+   * spread over the 7 to 10 cities shown. Simulated: 4 likes rather than 3 finds the persona's
+   * favourite more often (synthetic catalogue 3.60 vs 3.33 out of 4 personas, the first
+   * algorithm 3.30), for about 7 more swipes on the real one.
+   */
+  minLikeShare: 0.2,
+  minCityLikes: 4,
+  /** The 2 alternatives proposed with it. */
+  altLikeShare: 0.1,
+  altCityLikes: 2,
+  /**
+   * City picked: the tastes are known after this many swipes and likes, a restaurant and an
+   * activity liked, and the same 3 main tastes over the last `tasteStableOver` swipes. At 8
+   * swipes the persona's taste was among the 3 found 1 time in 3; with this rule, 3 times in 4.
+   */
+  tasteMinSwipes: 15,
+  tasteMinLikes: 6,
+  tasteStableOver: 5,
+  tasteMaxSwipes: 30,
   monteCarloDraws: 1000,
   /** Share of cards given to the rival of the city drawn first. */
   rivalShare: 0.5,
@@ -619,28 +652,176 @@ export function computeState(catalogue: Catalogue, session: SessionInput): Model
     confidence = sure / PARAMS.monteCarloDraws;
   }
   const swipeCount = session.swipes.length;
+  const preferences = preferencesFrom(allCounts, pseudo, base);
+  const stop =
+    session.constraints.cityId != null
+      ? tasteStop(catalogue, session, estimates, preferences, likeCount)
+      : destinationStop(catalogue, session, estimates, likeCount);
   return {
     eligibleCityIds: cities.map((city) => city.id),
     relaxed,
     estimates,
-    preferences: preferencesFrom(allCounts, pseudo, base),
+    preferences,
     swipeCount,
     likeCount,
     confidence,
-    ready:
-      estimates.length > 0 &&
-      (swipeCount >= PARAMS.maxSwipes ||
-        (swipeCount >= PARAMS.minSwipes && confidence >= PARAMS.stopProbability)),
+    ...stop,
   };
 }
 
-/** Progress towards a sure result, from 0 to 1, for the progress bar. */
+type Stop = Pick<ModelState, 'confirmedCityId' | 'closest' | 'progress' | 'ready'>;
+
+/** Likes still needed in a city to hold `share` of the likes and `min` of them. */
+export function missingLikes(cityLikes: number, totalLikes: number, share: number, min: number) {
+  const forShare = Math.ceil((share * totalLikes - cityLikes) / (1 - share) - 1e-9);
+  return Math.max(0, min - cityLikes, forShare);
+}
+
+/** Whether a city holds `share` of the likes and `min` of them. */
+function holds(cityLikes: number, totalLikes: number, share: number, min: number): boolean {
+  return missingLikes(cityLikes, totalLikes, share, min) === 0;
+}
+
+/**
+ * Destination to find: stops once the best ranked city holds enough of the likes. Any of the 3
+ * best was simulated too: it confirmed a city ranked lower more often wrongly.
+ */
+function destinationStop(
+  catalogue: Catalogue,
+  session: SessionInput,
+  estimates: CityEstimate[],
+  likeCount: number,
+): Stop {
+  const best = estimates[0];
+  const closest = best
+    ? {
+        cityId: best.cityId,
+        missingLikes: missingLikes(
+          likesByCity(catalogue, session).get(best.cityId) ?? 0,
+          likeCount,
+          PARAMS.minLikeShare,
+          PARAMS.minCityLikes,
+        ),
+      }
+    : null;
+  const confirmedCityId = closest?.missingLikes === 0 ? closest.cityId : null;
+  const swipeCount = session.swipes.length;
+  const ready =
+    estimates.length > 0 &&
+    likeCount > 0 &&
+    ((swipeCount >= PARAMS.minSwipes && confirmedCityId !== null) ||
+      swipeCount >= PARAMS.maxSwipes);
+  // 1 once the closest city holds enough likes, lower the more it still needs.
+  const toward =
+    closest && likeCount > 0
+      ? PARAMS.minCityLikes / (closest.missingLikes + PARAMS.minCityLikes)
+      : 0;
+  const progress = ready
+    ? 1
+    : Math.min(
+        0.95,
+        Math.max(
+          swipeCount / PARAMS.maxSwipes,
+          Math.min(swipeCount / PARAMS.minSwipes, 1) * toward,
+        ),
+      );
+  return { confirmedCityId, closest, progress, ready };
+}
+
+/** City picked: stops once the tastes are known. */
+function tasteStop(
+  catalogue: Catalogue,
+  session: SessionInput,
+  estimates: CityEstimate[],
+  preferences: Map<string, number>,
+  likeCount: number,
+): Stop {
+  const cityId = estimates[0]?.cityId;
+  if (cityId === undefined)
+    return { confirmedCityId: null, closest: null, progress: 0, ready: false };
+  const swipeCount = session.swipes.length;
+  const city = catalogue.cityById.get(cityId)!;
+
+  // A restaurant and an activity liked, when the city has some.
+  const needed = (['restaurant', 'activity'] as const).filter((category) =>
+    city.places.some((place) => place.category === category),
+  );
+  const likedCategories = new Set(
+    session.swipes
+      .filter((swipe) => swipe.liked)
+      .map((swipe) => catalogue.placeById.get(swipe.placeId)?.category),
+  );
+  const categoriesMet = needed.filter((category) => likedCategories.has(category)).length;
+
+  // Swipes over which the 3 main tastes have not changed.
+  const signature = (swipes: Observation[], prefs: Map<string, number>) =>
+    topTastes(catalogue, swipes, prefs)
+      .map((taste) => taste.feature)
+      .join('|');
+  const current = signature(session.swipes, preferences);
+  let stableFor = 0;
+  if (current !== '') {
+    while (
+      stableFor < PARAMS.tasteStableOver &&
+      stableFor < swipeCount &&
+      signature(
+        session.swipes.slice(0, swipeCount - stableFor - 1),
+        sessionPreferences(
+          catalogue,
+          session.swipes.slice(0, swipeCount - stableFor - 1),
+          session.quiz,
+        ),
+      ) === current
+    ) {
+      stableFor++;
+    }
+  }
+
+  // A small city runs out of places first.
+  const minSwipes = Math.min(PARAMS.tasteMinSwipes, city.places.length);
+  const maxSwipes = Math.min(PARAMS.tasteMaxSwipes, city.places.length);
+  const known =
+    swipeCount >= minSwipes &&
+    likeCount >= PARAMS.tasteMinLikes &&
+    categoriesMet === needed.length &&
+    stableFor >= PARAMS.tasteStableOver;
+  const ready = likeCount > 0 && (known || swipeCount >= maxSwipes);
+  const parts = [
+    Math.min(1, swipeCount / minSwipes),
+    Math.min(1, likeCount / PARAMS.tasteMinLikes),
+    needed.length === 0 ? 1 : categoriesMet / needed.length,
+    stableFor / PARAMS.tasteStableOver,
+  ];
+  const progress = ready
+    ? 1
+    : Math.min(
+        0.95,
+        Math.max(swipeCount / maxSwipes, parts.reduce((a, b) => a + b) / parts.length),
+      );
+  return {
+    confirmedCityId: known || ready ? cityId : null,
+    closest: { cityId, missingLikes: Math.max(0, PARAMS.tasteMinLikes - likeCount) },
+    progress,
+    ready,
+  };
+}
+
+/** Feature preferences learnt from swipes (and the quiz), as `computeState` learns them. */
+export function sessionPreferences(
+  catalogue: Catalogue,
+  swipes: Observation[],
+  quiz: Quiz | null,
+): Map<string, number> {
+  const weighted = weighSwipes(catalogue, swipes);
+  const likes = weighted.filter((s) => s.liked).length;
+  const counts = new Map<string, Counts>();
+  for (const swipe of weighted) addCounts(counts, swipe, 1);
+  return preferencesFrom(counts, quizPseudoLikes(quiz), (likes + 1) / (weighted.length + 2));
+}
+
+/** Progress towards the stop, from 0 to 1, for the progress bar. */
 export function progressValue(state: ModelState): number {
-  if (state.ready) return 1;
-  const bySwipes = state.swipeCount / PARAMS.maxSwipes;
-  const byConfidence =
-    Math.min(state.swipeCount / PARAMS.minSwipes, 1) * (state.confidence / PARAMS.stopProbability);
-  return Math.min(0.95, Math.max(bySwipes, byConfidence));
+  return state.progress;
 }
 
 // ─── Next card ────────────────────────────────────────────────────────────────
@@ -789,10 +970,20 @@ export function featureShare(catalogue: Catalogue, cityId: number, feature: stri
   return rarity > 0 ? weight / rarity : 0;
 }
 
-/** Places liked with each feature. */
-function likedCounts(catalogue: Catalogue, session: SessionInput): Map<string, number> {
-  const counts = new Map<string, number>();
+/** Likes in each city. */
+function likesByCity(catalogue: Catalogue, session: SessionInput): Map<number, number> {
+  const counts = new Map<number, number>();
   for (const swipe of session.swipes) {
+    const cityId = swipe.liked ? catalogue.placeById.get(swipe.placeId)?.cityId : undefined;
+    if (cityId !== undefined) counts.set(cityId, (counts.get(cityId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Places liked with each feature. */
+function likedCounts(catalogue: Catalogue, swipes: Observation[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const swipe of swipes) {
     if (!swipe.liked) continue;
     for (const feature of new Set(catalogue.placeById.get(swipe.placeId)?.features ?? [])) {
       counts.set(feature, (counts.get(feature) ?? 0) + 1);
@@ -807,15 +998,15 @@ function likedCounts(catalogue: Catalogue, session: SessionInput): Map<string, n
  */
 export function topTastes(
   catalogue: Catalogue,
-  session: SessionInput,
-  state: ModelState,
+  swipes: Observation[],
+  preferences: Map<string, number>,
   count = 3,
 ): { feature: string; likedCount: number }[] {
-  return [...likedCounts(catalogue, session)]
+  return [...likedCounts(catalogue, swipes)]
     .map(([feature, likedCount]) => ({
       feature,
       likedCount,
-      score: likedCount * (state.preferences.get(feature) ?? 0),
+      score: likedCount * (preferences.get(feature) ?? 0),
     }))
     .filter((taste) => taste.likedCount >= 2 && taste.score > 0)
     .sort((a, b) => b.score - a.score)
@@ -853,7 +1044,37 @@ function suggestedPlaces(
     .map(({ place }) => place.id);
 }
 
-/** The best `count` cities of the ranking, whatever their country, each with what explains it. */
+/**
+ * The cities to propose, whatever their country, each with what explains it. Once a city is
+ * confirmed: that city, then the best ranked with enough likes to be alternatives. Before: the
+ * best ranked cities the user liked something in, for the user to choose among.
+ */
+export function proposedCityIds(
+  catalogue: Catalogue,
+  session: SessionInput,
+  state: ModelState,
+  count = 3,
+): number[] {
+  if (state.estimates.length <= 1) return state.estimates.map((estimate) => estimate.cityId);
+  const likesIn = likesByCity(catalogue, session);
+  const likes = (cityId: number) => likesIn.get(cityId) ?? 0;
+  if (state.confirmedCityId !== null) {
+    const alternatives = state.estimates
+      .map((estimate) => estimate.cityId)
+      .filter(
+        (cityId) =>
+          cityId !== state.confirmedCityId &&
+          holds(likes(cityId), state.likeCount, PARAMS.altLikeShare, PARAMS.altCityLikes),
+      );
+    return [state.confirmedCityId, ...alternatives].slice(0, count);
+  }
+  const liked = state.estimates.filter((estimate) => likes(estimate.cityId) > 0);
+  return (liked.length > 0 ? liked : state.estimates)
+    .slice(0, count)
+    .map((estimate) => estimate.cityId);
+}
+
+/** The cities proposed (see `proposedCityIds`), each with what explains it. */
 export function proposals(
   catalogue: Catalogue,
   session: SessionInput,
@@ -861,10 +1082,12 @@ export function proposals(
   count = 3,
 ): Proposal[] {
   const liked = session.swipes.filter((s) => s.liked);
-  const likedWith = likedCounts(catalogue, session);
+  const likedWith = likedCounts(catalogue, session.swipes);
   const swiped = new Set(session.swipes.map((s) => s.placeId));
-  return state.estimates.slice(0, count).map((estimate) => {
-    const city = catalogue.cityById.get(estimate.cityId)!;
+  const estimateOf = new Map(state.estimates.map((estimate) => [estimate.cityId, estimate]));
+  return proposedCityIds(catalogue, session, state, count).map((cityId) => {
+    const estimate = estimateOf.get(cityId)!;
+    const city = catalogue.cityById.get(cityId)!;
     const tastes = catalogue.cityTastes.get(city.id) ?? new Map<string, number>();
     const reasons = [...tastes]
       .map(([feature, weight]) => ({

@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { useEntrance } from '../hooks/useEntrance'
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll'
-import { COUNTRY_FLAGS, relaxedSentence } from '../lib/recommendation'
+import { COUNTRY_FLAGS, relaxedSentence, undecidedSentence } from '../lib/recommendation'
 import type { Destination, DestinationResult, LikedPlace, SaveState } from '../types'
 import { ResultState } from './ResultState'
 
@@ -38,7 +38,8 @@ export function ResultOverlay({
   const titleId = useId()
   const result = query.data
   const destinations = result?.destinations ?? []
-  const isReady = result?.status === 'ok' && !!selected
+  const isUndecided = result?.status === 'undecided'
+  const isReady = (result?.status === 'ok' || isUndecided) && !!selected
   const isFirst = selected?.cityId === destinations[0]?.cityId
 
   useLockBodyScroll()
@@ -114,7 +115,7 @@ export function ResultOverlay({
                 <div className="pointer-events-none absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-background/70 sm:hidden" />
                 <div className="absolute inset-x-0 bottom-0 p-6">
                   <span className="inline-flex items-center rounded-full bg-ink/55 px-3 py-1 text-xs font-semibold text-ink-inverse backdrop-blur-md">
-                    {isFirst ? 'Ta destination idéale' : 'Une autre piste'}
+                    {isUndecided ? 'Une piste' : isFirst ? 'Ta destination idéale' : 'Une autre piste'}
                   </span>
                   <h2 id={titleId} className="mt-2 text-5xl font-display font-normal leading-none text-ink-inverse">
                     {selected.city}
@@ -124,9 +125,17 @@ export function ResultOverlay({
               </div>
 
               <div className="space-y-6 px-5 pb-6 pt-5">
+                {isUndecided && (
+                  <p className="rounded-card border border-brand/15 bg-surface p-4 text-sm text-ink">
+                    {undecidedSentence(result.toConfirm)}
+                  </p>
+                )}
+
                 {destinations.length > 1 && (
                   <section>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Tes 3 destinations</h3>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                      {isUndecided ? 'Tu hésites entre' : `Tes ${destinations.length} destinations`}
+                    </h3>
                     <div role="radiogroup" aria-label="Choisis ta destination" className="mt-2.5 grid grid-cols-3 gap-2">
                       {destinations.map((destination, index) => {
                         const isSelected = destination.cityId === selected.cityId
@@ -144,7 +153,7 @@ export function ResultOverlay({
                             }`}
                           >
                             <span className={`block text-[11px] font-semibold ${isSelected ? 'text-ink-inverse/80' : 'text-ink-muted'}`}>
-                              {index === 0 ? 'Le meilleur choix' : `Piste ${index + 1}`}
+                              {index === 0 && !isUndecided ? 'Le meilleur choix' : `Piste ${index + 1}`}
                             </span>
                             <span className="block truncate text-sm font-bold">{destination.city}</span>
                           </button>

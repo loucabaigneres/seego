@@ -5,6 +5,7 @@ import {
   type Constraints,
   eligibleCities,
   maxTravelHours,
+  missingLikes,
   nextCards,
   type Observation,
   PARAMS,
@@ -142,16 +143,54 @@ describe('computeState', () => {
   it('becomes sure of a city liked everywhere and skipped elsewhere', () => {
     const state = computeState(catalogue, session(decisiveSwipes()));
     expect(state.estimates[0].cityId).toBe(3);
-    expect(state.confidence).toBeGreaterThanOrEqual(PARAMS.stopProbability);
+    expect(state.confirmedCityId).toBe(3);
     expect(state.ready).toBe(true);
+  });
+
+  it('does not confirm a city liked once, however few the other likes', () => {
+    const swipes = [
+      swipe('3-0', true),
+      ...catalogue.cities
+        .filter((city) => city.id !== 3)
+        .flatMap((city) => city.places.slice(0, 3))
+        .map((place) => swipe(place.id, false)),
+    ];
+    const state = computeState(catalogue, session(swipes));
+    expect(state.confirmedCityId).toBeNull();
+    expect(state.closest).toEqual({ cityId: 3, missingLikes: PARAMS.minCityLikes - 1 });
+    expect(state.ready).toBe(false);
   });
 
   it('stops at the maximum number of swipes, even unsure', () => {
     const swipes = catalogue.cities
-      .flatMap((city) => city.places.slice(0, 5))
+      .flatMap((city) => city.places.slice(0, 7))
       .slice(0, PARAMS.maxSwipes)
       .map((place, index) => swipe(place.id, index % 2 === 0));
-    expect(computeState(catalogue, session(swipes)).ready).toBe(true);
+    const state = computeState(catalogue, session(swipes));
+    expect(state.ready).toBe(true);
+    expect(state.confirmedCityId).toBeNull();
+  });
+
+  it('with the city picked, does not stop at 8 likes: the tastes are not known yet', () => {
+    const likes = catalogue.cityById
+      .get(3)!
+      .places.slice(0, 8)
+      .map((place) => swipe(place.id, true));
+    const state = computeState(
+      catalogue,
+      session(likes, { constraints: constraints({ cityId: 3 }) }),
+    );
+    expect(state.ready).toBe(false);
+  });
+
+  it('with the city picked, stops once every place of a small city is swiped', () => {
+    const likes = catalogue.cityById.get(3)!.places.map((place) => swipe(place.id, true));
+    const state = computeState(
+      catalogue,
+      session(likes, { constraints: constraints({ cityId: 3 }) }),
+    );
+    expect(state.ready).toBe(true);
+    expect(state.confirmedCityId).toBe(3);
   });
 
   it('reads a quiz answer as a head start for the matching places', () => {
@@ -205,6 +244,15 @@ describe('nextCards', () => {
   });
 });
 
+describe('missingLikes', () => {
+  it('counts the likes a city still needs to hold the share and the minimum', () => {
+    expect(missingLikes(4, 20, 0.2, 4)).toBe(0);
+    expect(missingLikes(4, 21, 0.2, 4)).toBe(1);
+    expect(missingLikes(1, 1, 0.2, 4)).toBe(3);
+    expect(missingLikes(3, 25, 0.2, 4)).toBe(3);
+  });
+});
+
 describe('ranking', () => {
   it('puts a city liked 4 times before one liked once', () => {
     const swipes = [
@@ -228,12 +276,35 @@ describe('ranking', () => {
 });
 
 describe('proposals', () => {
-  it('proposes the 3 best cities of the ranking, the best first', () => {
-    const input = session(decisiveSwipes());
+  it('proposes the confirmed city, then only alternatives with enough likes', () => {
+    const swipes = [
+      ...catalogue.cityById
+        .get(3)!
+        .places.slice(0, 6)
+        .map((place) => swipe(place.id, true)),
+      ...catalogue.cityById
+        .get(5)!
+        .places.slice(0, 2)
+        .map((place) => swipe(place.id, true)),
+      swipe('6-0', true),
+      ...[1, 2, 4, 7, 8].flatMap((id) =>
+        catalogue.cityById
+          .get(id)!
+          .places.slice(0, 2)
+          .map((place) => swipe(place.id, false)),
+      ),
+    ];
+    const input = session(swipes);
     const state = computeState(catalogue, input);
-    const result = proposals(catalogue, input, state);
-    expect(result.map((p) => p.cityId)).toEqual(state.estimates.slice(0, 3).map((e) => e.cityId));
-    expect(result[0].cityId).toBe(3);
+    expect(state.confirmedCityId).toBe(3);
+    expect(proposals(catalogue, input, state).map((p) => p.cityId)).toEqual([3, 5]);
+  });
+
+  it('before any city is confirmed, proposes the cities liked to choose from', () => {
+    const swipes = [swipe('3-0', true), swipe('5-0', true), swipe('6-0', false)];
+    const input = session(swipes);
+    const result = proposals(catalogue, input, computeState(catalogue, input));
+    expect(result.map((p) => p.cityId).sort()).toEqual([3, 5]);
   });
 
   it('suggests places of the city not swiped yet, two per category at most', () => {

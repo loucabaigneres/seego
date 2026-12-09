@@ -8,6 +8,7 @@ import { ImageIcon, XIcon } from '@/ui/icons';
 
 import {
   relaxedSentence,
+  undecidedSentence,
   type Destination,
   type DestinationResult as Result,
 } from '../lib/recommendation';
@@ -29,7 +30,8 @@ export function DestinationResult({
   onSelect,
   onClose,
 }: DestinationResultProps) {
-  const isFirst = selected.cityId === destinations[0]?.cityId;
+  const isUndecided = result.status === 'undecided';
+  const isFirst = selected.cityId === destinations[0]?.cityId && !isUndecided;
   const relaxed = relaxedSentence(result.relaxed);
   const country = [countryFlag(selected.country), selected.country].filter(Boolean).join(' ');
 
@@ -77,7 +79,7 @@ export function DestinationResult({
 
       <View className="gap-1.5">
         <Text variant="overline" tone="accent">
-          {isFirst ? 'Ta destination idéale' : 'Une autre piste'}
+          {isFirst ? 'Ta destination idéale' : isUndecided ? 'Une piste' : 'Une autre piste'}
         </Text>
         <Text
           variant="title"
@@ -88,6 +90,12 @@ export function DestinationResult({
           {isFirst ? 'C’est un\nmatch.' : `Cap sur\n${selected.city} ?`}
         </Text>
       </View>
+
+      {isUndecided && (
+        <Text tone="inverse" className="opacity-90">
+          {undecidedSentence(result.toConfirm)}
+        </Text>
+      )}
 
       {destinations.length > 1 && (
         <View role="radiogroup" aria-label="Choisis ta destination" className="flex-row gap-2">
@@ -109,7 +117,7 @@ export function DestinationResult({
                   tone={isSelected ? 'brand' : 'accent'}
                   className="text-[11px]"
                 >
-                  {index === 0 ? 'Le meilleur choix' : `Piste ${index + 1}`}
+                  {index === 0 && !isUndecided ? 'Le meilleur choix' : `Piste ${index + 1}`}
                 </Text>
                 <Text
                   variant="label"
