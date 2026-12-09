@@ -4,6 +4,7 @@ import type { db as appDb } from '../db.js';
 
 const {
   activity,
+  discoverySessions,
   generatedDocument,
   importedInspiration,
   legacyDiscoveryContent,
@@ -190,6 +191,8 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
     await deleteTrips(tx, plan.deletions);
 
     await tx.delete(swipes).where(eq(swipes.userId, userId));
+    // Swipe sessions (their swipes follow by cascade), group trips handed over included.
+    await tx.delete(discoverySessions).where(eq(discoverySessions.userId, userId));
     await tx.delete(importedInspiration).where(eq(importedInspiration.userId, userId));
     await tx.delete(paymentTransaction).where(eq(paymentTransaction.userId, userId));
     await deleteOwnedPlaces(tx, userId);

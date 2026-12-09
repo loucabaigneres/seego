@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 
 import 'dotenv/config';
+import { upsertCityProfiles } from '../catalogue/cityProfiles.js';
 import { createClient } from '../index.js';
 // import { seedAdmin } from './admin.seed.js';
 import { seedDiscoveryContent } from './discovery.seed.js';
@@ -18,6 +19,7 @@ async function main() {
     // await seedAdmin(db);
     // await seedInspirations(db);
     await seedDiscoveryContent(db);
+    console.log(`   ${await upsertCityProfiles(db)} profil(s) de ville à jour.`);
     // await seedTrips(db);
     // await seedPayments(db);
     // await seedDocuments(db);
