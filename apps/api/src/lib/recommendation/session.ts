@@ -145,8 +145,7 @@ export function cleanConstraints(input: ConstraintsInput): DiscoveryConstraints 
 /** Quiz answers as the model reads them, or null when the user skipped the quiz. */
 export function toQuiz(
   row:
-    | { landscapes: string[]; vibes: string[]; travelWith: string[]; climates: string[] }
-    | undefined,
+    { landscapes: string[]; vibes: string[]; travelWith: string[]; climates: string[] } | undefined,
 ): DiscoveryQuiz | null {
   if (!row) return null;
   const quiz = {
