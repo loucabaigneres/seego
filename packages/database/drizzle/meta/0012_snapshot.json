@@ -1,5 +1,5 @@
 {
-  "id": "5ca2f992-10d4-48b4-9179-616da47dd547",
+  "id": "c8184966-dbb7-40c0-a047-1ec9a5c59f9f",
   "prevId": "e056d633-0428-428d-b017-62146aed4b66",
   "version": "7",
   "dialect": "postgresql",
@@ -1385,335 +1385,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.city_profiles": {
-      "name": "city_profiles",
-      "schema": "",
-      "columns": {
-        "city_id": {
-          "name": "city_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "settings": {
-          "name": "settings",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "temp_high_c": {
-          "name": "temp_high_c",
-          "type": "smallint[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "season_months": {
-          "name": "season_months",
-          "type": "smallint[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "daily_cost_eur": {
-          "name": "daily_cost_eur",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "travel_hours": {
-          "name": "travel_hours",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "city_profiles_city_id_cities_id_fk": {
-          "name": "city_profiles_city_id_cities_id_fk",
-          "tableFrom": "city_profiles",
-          "tableTo": "cities",
-          "columnsFrom": [
-            "city_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.discovery_sessions": {
-      "name": "discovery_sessions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "trip_id": {
-          "name": "trip_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "constraints": {
-          "name": "constraints",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quiz": {
-          "name": "quiz",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "vetoed_city_ids": {
-          "name": "vetoed_city_ids",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::integer[]"
-        },
-        "chosen_city_id": {
-          "name": "chosen_city_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "algo_version": {
-          "name": "algo_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "ended_at": {
-          "name": "ended_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "discovery_sessions_trip": {
-          "name": "discovery_sessions_trip",
-          "columns": [
-            {
-              "expression": "trip_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "discovery_sessions_user": {
-          "name": "discovery_sessions_user",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "discovery_sessions_trip_id_trip_id_fk": {
-          "name": "discovery_sessions_trip_id_trip_id_fk",
-          "tableFrom": "discovery_sessions",
-          "tableTo": "trip",
-          "columnsFrom": [
-            "trip_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "discovery_sessions_chosen_city_id_cities_id_fk": {
-          "name": "discovery_sessions_chosen_city_id_cities_id_fk",
-          "tableFrom": "discovery_sessions",
-          "tableTo": "cities",
-          "columnsFrom": [
-            "chosen_city_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.discovery_swipes": {
-      "name": "discovery_swipes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigserial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "place_id": {
-          "name": "place_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "city_id": {
-          "name": "city_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "liked": {
-          "name": "liked",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "view_duration_ms": {
-          "name": "view_duration_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "detail_opened": {
-          "name": "detail_opened",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "discovery_swipes_session_id_discovery_sessions_id_fk": {
-          "name": "discovery_swipes_session_id_discovery_sessions_id_fk",
-          "tableFrom": "discovery_swipes",
-          "tableTo": "discovery_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "discovery_swipes_place_id_places_id_fk": {
-          "name": "discovery_swipes_place_id_places_id_fk",
-          "tableFrom": "discovery_swipes",
-          "tableTo": "places",
-          "columnsFrom": [
-            "place_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "discovery_swipes_city_id_cities_id_fk": {
-          "name": "discovery_swipes_city_id_cities_id_fk",
-          "tableFrom": "discovery_swipes",
-          "tableTo": "cities",
-          "columnsFrom": [
-            "city_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "discovery_swipes_session_place": {
-          "name": "discovery_swipes_session_place",
-          "nullsNotDistinct": false,
-          "columns": [
-            "session_id",
-            "place_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.generated_document": {
       "name": "generated_document",
       "schema": "",
@@ -2244,6 +1915,32 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "privacy.account_erasure": {
+      "name": "account_erasure",
+      "schema": "privacy",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2928,7 +2625,9 @@
       ]
     }
   },
-  "schemas": {},
+  "schemas": {
+    "privacy": "privacy"
+  },
   "sequences": {},
   "roles": {},
   "policies": {},

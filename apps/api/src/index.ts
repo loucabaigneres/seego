@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import Fastify from 'fastify';
 import { auth, isApiOverHttps } from './lib/auth.js';
 import { db } from './lib/db.js';
+import { trustProxyHops } from './lib/trustProxy.js';
 import { registerImageProxy } from './routes/image-proxy.js';
 import { registerRateLimit } from './routes/rate-limit.js';
 import { registerResendWebhook } from './routes/resend-webhook.js';
@@ -21,7 +22,7 @@ const server = Fastify({
   logger: true,
   // Behind Render's load balancer, request.ip must be the client, not the proxy:
   // every rate limit is keyed on it.
-  trustProxy: env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === 'production' ? 1 : false),
+  trustProxy: trustProxyHops(env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === 'production' ? 1 : 0)),
 });
 
 // Identifies the build actually running (GIT_SHA is baked into the Docker image by the CD).
@@ -45,7 +46,7 @@ await server.register(cors, {
     if (
       origin === 'https://app.seego.fr' ||
       origin === 'https://app-staging.seego.fr' ||
-      origin === 'https://seego-app.vercel.app'
+      origin === 'https://seego-app-iota.vercel.app'
     ) {
       return callback(null, true);
     }

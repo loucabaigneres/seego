@@ -25,7 +25,7 @@ No tests in this workspace: pure logic that needs tests lives in the API or is m
 | ------------------- | ----------------------------------------------------------- |
 | `VITE_API_URL`      | Required. URL of the API (`http://localhost:3000` in local) |
 | `VITE_POSTHOG_KEY`  | Optional: without it, tracking is off                       |
-| `VITE_POSTHOG_HOST` | Defaults to `https://eu.i.posthog.com`                      |
+| `VITE_POSTHOG_HOST` | Defaults to `/sg-x7k`, the PostHog proxy in `vercel.json`   |
 
 ## API et cookie de session
 

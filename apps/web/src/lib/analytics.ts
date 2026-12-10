@@ -94,6 +94,8 @@ export function initAnalytics(): void {
 
   posthog.init(env.VITE_POSTHOG_KEY, {
     api_host: env.VITE_POSTHOG_HOST,
+    // With a proxied api_host, links to the PostHog UI (toolbar) must still target the EU cloud.
+    ui_host: 'https://eu.posthog.com',
     defaults: '2026-01-30',
     opt_out_capturing_by_default: true,
     // Before an answer to the banner and after a refusal, events are still sent but without any

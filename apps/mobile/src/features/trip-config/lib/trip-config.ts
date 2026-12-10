@@ -14,10 +14,10 @@ export type TripConfigStep = (typeof TRIP_CONFIG_STEPS)[number];
 /** Guests skip the constraints (health and dietary answers): no account, no consent to collect them. */
 export const GUEST_TRIP_CONFIG_STEPS: readonly TripConfigStep[] = ['travelers', 'style'];
 
-/** Longest trip the planner builds (it clamps to 14 days). */
-export const MAX_TRIP_DAYS = 14;
-export const TRAVELERS_RANGE = { min: 1, max: 12 };
-const MAX_AGE = 120;
+/** Longest trip the planner builds (it clamps to 30 days). */
+export const MAX_TRIP_DAYS = 30;
+export const TRAVELERS_RANGE = { min: 1, max: 20 };
+const MAX_AGE = 110;
 const DEFAULT_AGE = '25';
 
 export interface TripConfigValues {

@@ -1,6 +1,8 @@
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
+import { trustProxyHops } from '../lib/trustProxy.js';
+
 // CI has no .env: env.ts would exit on import.
 vi.mock('../env.js', () => ({
   env: { NODE_ENV: 'test', SENTRY_DSN: 'https://key@o1.ingest.de.sentry.io/2' },
@@ -10,7 +12,7 @@ const { registerRateLimit } = await import('./rate-limit.js');
 const { registerSentryTunnel, SENTRY_TUNNEL_MAX_PER_MINUTE } = await import('./sentry-tunnel.js');
 
 async function buildServer() {
-  const server = Fastify({ trustProxy: 1 });
+  const server = Fastify({ trustProxy: trustProxyHops(1) });
   await registerRateLimit(server, { max: 2 });
   registerSentryTunnel(server);
   server.get('/trpc/feed', async () => ({ result: {} }));

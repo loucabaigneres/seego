@@ -108,8 +108,10 @@ export const auth = betterAuth({
     'https://app.seego.fr',
     // Web staging: stable alias set by the CD on each develop deploy.
     'https://app-staging.seego.fr',
-    'https://seego-app.vercel.app',
-    'https://seego-*-arthurgramonts-projects.vercel.app',
+    // Vercel URLs of the web project on the shared "seego" team: production URL and per-deploy
+    // previews (`<project>-<hash>-seego.vercel.app`).
+    'https://seego-app-iota.vercel.app',
+    'https://seego-*-seego.vercel.app',
     // Back-office (apps/admin): production and the stable staging alias set by the CD.
     'https://admin.seego.fr',
     'https://admin-staging.seego.fr',

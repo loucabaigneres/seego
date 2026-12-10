@@ -9,6 +9,7 @@ import * as discovery from './schemas/discovery.js';
 import * as document from './schemas/document.js';
 import * as inspiration from './schemas/inspiration.js';
 import * as payment from './schemas/payment.js';
+import * as privacy from './schemas/privacy.js';
 import * as trip from './schemas/trip.js';
 import * as onboarding from './schemas/onboarding.js';
 import * as waitlist from './schemas/waitlist.js';
@@ -21,6 +22,7 @@ export * from './schemas/discovery.js';
 export * from './schemas/document.js';
 export * from './schemas/inspiration.js';
 export * from './schemas/payment.js';
+export * from './schemas/privacy.js';
 export * from './schemas/trip.js';
 export * from './schemas/onboarding.js';
 export * from './schemas/waitlist.js';
@@ -39,6 +41,7 @@ export const schema = {
   ...document,
   ...inspiration,
   ...payment,
+  ...privacy,
   ...trip,
   ...onboarding,
   ...waitlist,

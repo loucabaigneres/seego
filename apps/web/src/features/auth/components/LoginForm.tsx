@@ -3,6 +3,7 @@ import { authClient } from '@/lib/auth-client';
 import { Link } from '@tanstack/react-router';
 import React, { useState } from 'react';
 import { useAuthSubmit } from '../hooks/useAuthSubmit';
+import { authErrorMessage } from '../lib/errors';
 import { socialErrorMessage } from '../lib/redirect';
 import { AppleSignIn } from './AppleSignIn';
 import { AuthCard } from './AuthCard';
@@ -37,7 +38,7 @@ export function LoginForm({
           setShowVerify(true);
           stopLoading();
         } else {
-          fail(ctx.error.message);
+          fail(authErrorMessage(ctx.error));
         }
       },
     });
@@ -47,7 +48,7 @@ export function LoginForm({
     const result = await authClient.signIn.email({ email, password });
     if (result.error) {
       setShowVerify(false);
-      setError(result.error.message ?? 'Email confirmé, mais connexion impossible. Réessaie.');
+      setError(authErrorMessage(result.error, 'Email confirmé, mais connexion impossible. Réessaie.'));
       return;
     }
     goNext();

@@ -1,6 +1,6 @@
 {
-  "id": "67e341c8-2d66-4a54-be18-01583df09e74",
-  "prevId": "5ca2f992-10d4-48b4-9179-616da47dd547",
+  "id": "5ca2f992-10d4-48b4-9179-616da47dd547",
+  "prevId": "c8184966-dbb7-40c0-a047-1ec9a5c59f9f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1426,12 +1426,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "photo_url": {
-          "name": "photo_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -1509,13 +1503,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
-        },
-        "summaries": {
-          "name": "summaries",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
         },
         "algo_version": {
           "name": "algo_version",
@@ -2858,6 +2845,32 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "privacy.account_erasure": {
+      "name": "account_erasure",
+      "schema": "privacy",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -2941,7 +2954,9 @@
       ]
     }
   },
-  "schemas": {},
+  "schemas": {
+    "privacy": "privacy"
+  },
   "sequences": {},
   "roles": {},
   "policies": {},

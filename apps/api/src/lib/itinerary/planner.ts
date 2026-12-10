@@ -50,7 +50,7 @@ export interface PlannerOutput {
 /** Clamps a trip to a supported length; defaults to 3 days when unknown. */
 export function calcNumDays(durationDays: number | null): number {
   if (!durationDays) return 3;
-  return Math.max(1, Math.min(durationDays, 14));
+  return Math.max(1, Math.min(durationDays, 30));
 }
 
 export function planItinerary(input: PlannerInput): PlannerOutput {

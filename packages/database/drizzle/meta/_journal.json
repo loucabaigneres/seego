@@ -89,15 +89,22 @@
     {
       "idx": 12,
       "version": "7",
-      "when": 1796811636804,
-      "tag": "0012_discovery_sessions",
+      "when": 1796733857692,
+      "tag": "0012_account_erasure_journal",
       "breakpoints": true
     },
     {
       "idx": 13,
       "version": "7",
+      "when": 1796811636804,
+      "tag": "0013_discovery_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
       "when": 1796829871031,
-      "tag": "0013_city_photos_and_summaries",
+      "tag": "0014_city_photos_and_summaries",
       "breakpoints": true
     }
   ]
