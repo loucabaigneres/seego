@@ -21,7 +21,7 @@ const COMPLETION_ANIMATION_MS = 600;
 const ANALYSIS_DELAY_MS = 1800;
 
 /**
- * "Guide-moi": the 4-question quiz, then the trip it creates opens in the swipe deck.
+ * "Créer mon voyage": the 4-question quiz, then the trip it creates opens in the swipe deck.
  * With `tripId` (a group trip), the quiz fills that trip instead of creating one.
  */
 export function useOnboardingQuiz(tripId?: string) {

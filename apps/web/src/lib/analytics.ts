@@ -15,8 +15,8 @@ export const analyticsEnabled = import.meta.env.PROD && !!env.VITE_POSTHOG_KEY;
  */
 export interface AnalyticsEvents {
   // Start of the journey (home page)
-  trip_start_clicked: { mode: 'guided' | 'destination'; source: 'hero' | 'sample_itinerary' };
-  // "Guide-moi" quiz
+  trip_start_clicked: { mode: 'guided'; source: 'hero' | 'sample_itinerary' };
+  // "Créer mon voyage" quiz
   onboarding_step_completed: { step: number; total_steps: number; question: string };
   onboarding_completed: Record<string, never>;
   onboarding_failed: { message: string };

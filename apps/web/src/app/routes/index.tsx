@@ -2,7 +2,6 @@ import { HomeHero } from '@/features/home/components/HomeHero';
 import { HowItWorks } from '@/features/home/components/HowItWorks';
 import { SampleItinerary } from '@/features/home/components/SampleItinerary';
 import { StartChoices } from '@/features/home/components/StartChoices';
-import { useStartDirectTrip } from '@/features/home/hooks/useStartDirectTrip';
 import { track } from '@/lib/analytics';
 import { seo } from '@/lib/seo';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -20,22 +19,16 @@ export const Route = createFileRoute('/')({
 
 function IndexPage() {
   const navigate = useNavigate();
-  const directTrip = useStartDirectTrip();
 
   return (
     <div className="flex flex-1 flex-col bg-background">
       <HomeHero
         actions={
           <StartChoices
-            onGuide={() => {
+            onStart={() => {
               track('trip_start_clicked', { mode: 'guided', source: 'hero' });
               navigate({ to: '/onboarding' });
             }}
-            onDestination={() => {
-              track('trip_start_clicked', { mode: 'destination', source: 'hero' });
-              directTrip.start();
-            }}
-            isDestinationLoading={directTrip.isStarting}
           />
         }
       />

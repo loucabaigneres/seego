@@ -24,7 +24,7 @@ const MIN_ANALYSIS_MS = 4000;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * "Guide-moi": the 4-question quiz, then the trip it creates opens in the swipe deck.
+ * "Créer mon voyage": the 4-question quiz, then the trip it creates opens in the swipe deck.
  * With `tripId` (a group trip), the quiz fills that trip instead of creating one.
  */
 export function useOnboardingQuiz(tripId?: string) {
