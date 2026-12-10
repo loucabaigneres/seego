@@ -8,6 +8,9 @@ import {
   writeDestinationSummary,
 } from './summary.js';
 
+// CI has no .env: aiProvider.ts loads env.ts, which would exit. Each test passes its own model.
+vi.mock('../aiProvider.js', () => ({ getAnalysisModel: vi.fn() }));
+
 const mykonos: SummaryInput = {
   city: 'Mykonos',
   country: 'Grèce',
