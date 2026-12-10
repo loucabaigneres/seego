@@ -46,6 +46,9 @@ Validated with Zod in `src/env.ts`: the process exits if a variable is missing o
 | `FRONTEND_URL`                             | Defaults to `http://localhost:5173`; trusted origin + email links      |
 | `AI_MODEL`, `GEMINI_API_KEY`               | `provider:model` (`google:` or `mistral:`); key only needed to analyse |
 | `RESEND_API_KEY`                           | Required, must start with `re_`                                        |
+| `S3_ENDPOINT`, `S3_BUCKET`                 | Optional, Cloudflare R2 bucket of creator media (`src/lib/storage.ts`) |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Optional, R2 API token scoped to that bucket                           |
+| `MEDIA_PUBLIC_URL`                         | Optional, public domain of the bucket (`https://media.seego.fr`)       |
 
 ## HTTP surface (`src/index.ts`)
 
