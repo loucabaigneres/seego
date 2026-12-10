@@ -66,6 +66,28 @@ const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 /**
+ * Forwards a contact-form message to the team inbox (REPLY_TO, contact@seego.fr). Reply-To is the
+ * visitor, so answering the e-mail answers them. Unlike the other sends it throws on failure: the
+ * visitor must know their message was not delivered.
+ */
+export async function sendContactMessage(opts: {
+  subject: string;
+  email: string;
+  message: string;
+}) {
+  const lines = [`De : ${opts.email}`, opts.message];
+  const { error } = await resend.emails.send({
+    from: FROM_TRANSACTIONAL,
+    replyTo: opts.email,
+    to: REPLY_TO,
+    subject: `[Contact landing] ${opts.subject}`,
+    text: lines.join('\n\n'),
+    html: lines.map((line) => `<p>${escapeHtml(line).replace(/\r?\n/g, '<br>')}</p>`).join(''),
+  });
+  if (error) throw new Error(`Resend error (contact): ${error.message}`);
+}
+
+/**
  * Security notice sent when the 'admin' role changes: to the account concerned and to every
  * admin, so a mistaken or malicious change is noticed right away. Plain message (no Resend
  * template) since it is internal.
