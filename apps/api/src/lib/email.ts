@@ -13,6 +13,9 @@ export const TEMPLATES = {
   verifyEmailOtp: 'verify-email-otp',
   resetPassword: 'reset-password',
   waitlistConfirmation: 'waitlist-confirmation',
+  creatorApproved: 'creator-approved',
+  creatorRejected: 'creator-rejected',
+  creatorRevoked: 'creator-revoked',
 } as const;
 
 async function sendTemplate(opts: {
@@ -106,47 +109,34 @@ export async function sendAdminRoleNotice(opts: {
 }
 
 /** Tells a creator about a decision on their role (application approved/rejected, role revoked). */
-export async function sendCreatorNotice(opts: {
+export function sendCreatorNotice(opts: {
   to: string;
   kind: 'approved' | 'rejected' | 'revoked';
   handle: string;
   reason?: string;
 }) {
-  const content = {
+  // Resend inserts {{{VAR}}} as raw HTML, also in the plain-text part: escape only what can open
+  // a tag (variables sit in element text, never in attributes) so apostrophes stay readable.
+  // shortcut: a typed < or & shows as an entity in the plain-text part, fine for rare reasons.
+  const escapeText = (value: string) =>
+    value.replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`);
+  const HANDLE = escapeText(opts.handle);
+  const { subject, template, variables } = {
     approved: {
       subject: `Bienvenue parmi les créateurs Seego, @${opts.handle}`,
-      lines: [
-        `Bonne nouvelle : ton compte créateur @${opts.handle} est activé.`,
-        "Ouvre l'app Seego, onglet Profil : ton espace créateur t'y attend.",
-      ],
+      template: TEMPLATES.creatorApproved,
+      variables: { HANDLE },
     },
     rejected: {
       subject: 'Ta candidature créateur Seego',
-      lines: [
-        "Merci pour ta candidature pour devenir créateur sur Seego. On ne peut pas l'accepter pour le moment.",
-        ...(opts.reason ? [`Motif : ${opts.reason}`] : []),
-        "Tu peux candidater à nouveau depuis l'onglet Profil de l'app.",
-      ],
+      template: TEMPLATES.creatorRejected,
+      variables: { HANDLE, REASON: escapeText(opts.reason ?? '') },
     },
     revoked: {
       subject: 'Ton accès créateur Seego',
-      lines: [
-        `Ton accès créateur @${opts.handle} a été retiré par l'équipe Seego.`,
-        'Si tu penses que c’est une erreur, réponds à cet e-mail.',
-      ],
+      template: TEMPLATES.creatorRevoked,
+      variables: { HANDLE },
     },
   }[opts.kind];
-  try {
-    const { error } = await resend.emails.send({
-      from: FROM_TRANSACTIONAL,
-      replyTo: REPLY_TO,
-      to: opts.to,
-      subject: content.subject,
-      text: content.lines.join('\n\n'),
-      html: content.lines.map((line) => `<p>${escapeHtml(line)}</p>`).join(''),
-    });
-    if (error) console.error('[email] Resend error (creator-notice):', error);
-  } catch (err) {
-    console.error('[email] send failed (creator-notice):', err);
-  }
+  return sendTemplate({ to: opts.to, subject, template, variables });
 }
