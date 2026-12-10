@@ -34,7 +34,7 @@ export default function HomeScreen() {
           eyebrow="4 questions · 1 minute"
           title="Créer mon voyage"
           description="Ambiance, météo, compagnie : on vise juste du premier coup."
-          cta="Lancer le quiz"
+          cta="Créer mon voyage"
           onPress={() => router.push('/onboarding')}
         />
       </Reveal>
