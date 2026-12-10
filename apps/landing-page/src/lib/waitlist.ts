@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { trackEvent } from './analytics';
+import { track } from './analytics';
 import { trpc } from './trpc';
 
 // sessionStorage (not localStorage): the "already joined" hint should only last
@@ -50,19 +50,25 @@ function collectAttribution(position: string) {
 
 /**
  * Submits a waitlist sign-up through tRPC (type-safe, end-to-end).
- * `position` identifies which form was used ('hero' | 'footer').
+ * `position` identifies which form was used ('hero' | 'footer'); `consentText` is the notice shown
+ * under it, saved with the sign-up as proof of consent.
  */
-export async function submitWaitlist(email: string, position: string): Promise<void> {
+export async function submitWaitlist(
+  email: string,
+  position: string,
+  consentText: string,
+): Promise<void> {
   const normalized = email.trim().toLowerCase();
 
   await trpc.waitlist.join.mutate({
     email: normalized,
+    consentText,
     ...collectAttribution(position),
   });
 
   storeEmail(normalized);
   // Conversion event; the e-mail address is deliberately not sent to analytics.
-  trackEvent('waitlist_joined', { position });
+  track('waitlist_joined', { position });
 }
 
 /** Tracks whether this visitor has already joined the waitlist (persisted for the session). */

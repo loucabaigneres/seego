@@ -6,6 +6,23 @@ export type ConsentStatus = 'pending' | 'granted' | 'denied';
 
 const posthogKey = env.VITE_POSTHOG_KEY;
 
+/**
+ * Every custom event the landing page sends. Event names are the contract with the PostHog
+ * funnels and dashboards ("Seego Landing — …"). Never put the e-mail address in them.
+ */
+export interface AnalyticsEvents {
+  section_viewed: { section: string; index: number };
+  hero_cta_clicked: Record<string, never>;
+  header_cta_clicked: Record<string, never>;
+  webapp_cta_clicked: Record<string, never>;
+  waitlist_form_started: { position: string };
+  waitlist_submit_failed: { position: string; reason: 'invalid_email' | 'server_error' };
+  waitlist_joined: { position: string };
+  survey_clicked: Record<string, never>;
+  faq_opened: { question: string; index: number };
+  language_changed: { locale: string };
+}
+
 /** Tracking only exists in production builds that were given a PostHog key. */
 export const analyticsEnabled = import.meta.env.PROD && !!posthogKey;
 
@@ -23,11 +40,30 @@ export function initAnalytics(): void {
     api_host: env.VITE_POSTHOG_HOST,
     defaults: '2026-01-30', // pageviews, autocapture and anonymous-profile defaults
     opt_out_capturing_by_default: true,
+    // Session replay is on in the shared PostHog project for the web app only: the landing
+    // page's privacy policy does not cover it.
+    disable_session_recording: true,
+    // Tags every event (pageviews and autocapture included) so the web app and the landing
+    // page can share one PostHog project and still be told apart reliably, with the language
+    // the page was shown in (<html lang>, kept in sync by the I18nProvider).
+    before_send: (event) => {
+      if (event) {
+        event.properties = {
+          ...event.properties,
+          app: 'landing',
+          lang: document.documentElement.lang,
+        };
+      }
+      return event;
+    },
   });
 }
 
 /** Records a custom event. A no-op when tracking is off or the visitor has not consented. */
-export function trackEvent(name: string, properties?: Record<string, unknown>): void {
+export function track<E extends keyof AnalyticsEvents>(
+  name: E,
+  ...[properties]: AnalyticsEvents[E] extends Record<string, never> ? [] : [AnalyticsEvents[E]]
+): void {
   if (!analyticsEnabled) return;
   posthog.capture(name, properties);
 }

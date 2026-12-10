@@ -3,11 +3,17 @@
     "name": "Seego",
     "slug": "seego",
     "version": "1.0.0",
+    "icon": "./assets/images/icon.png",
     "orientation": "portrait",
     "scheme": "seego",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.seego.app"
+      "bundleIdentifier": "fr.seego.app",
+      "appleTeamId": "BSH2PBLALU",
+      "usesAppleSignIn": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.seego.app",
@@ -21,15 +27,98 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F7F0E8"
+          "backgroundColor": "#F7F0E8",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200
         }
       ],
-      "expo-font",
-      "expo-secure-store"
+      [
+        "@sentry/react-native",
+        {
+          "organization": "seegofrance",
+          "project": "mobile"
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "@seego/ui/fonts/native/Fraunces-Regular.ttf",
+            "@seego/ui/fonts/native/Fraunces-Italic.ttf",
+            "@seego/ui/fonts/native/HankenGrotesk-Regular.ttf",
+            "@seego/ui/fonts/native/HankenGrotesk-Medium.ttf",
+            "@seego/ui/fonts/native/HankenGrotesk-SemiBold.ttf",
+            "@seego/ui/fonts/native/HankenGrotesk-Bold.ttf"
+          ]
+        }
+      ],
+      "expo-apple-authentication",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "expo-image",
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-web-browser",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }"
+          }
+        }
+      ],
+      [
+        "@react-native-community/datetimepicker",
+        {
+          "android": {
+            "datePicker": {
+              "colorAccent": {
+                "light": "#5C1426"
+              },
+              "colorControlActivated": {
+                "light": "#5C1426"
+              },
+              "textColorPrimary": {
+                "light": "#22090F"
+              },
+              "textColorPrimaryInverse": {
+                "light": "#F7F0E8"
+              },
+              "textColorSecondary": {
+                "light": "#6A5055"
+              },
+              "windowBackground": {
+                "light": "#F7F0E8"
+              }
+            }
+          }
+        }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsText": true
+          },
+          "androidIntentFilters": ["text/*"],
+          "iosAppGroupIdentifier": "group.fr.seego.app"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d7c85fd4-c002-4381-b961-0de7ef0b85fc"
+      }
+    },
+    "owner": "nonosfz"
   }
 }

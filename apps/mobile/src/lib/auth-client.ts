@@ -1,4 +1,5 @@
 import { expoClient } from '@better-auth/expo/client';
+import { emailOTPClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -19,15 +20,18 @@ export const authClient = createAuthClient({
       storagePrefix: 'seego',
       storage: SecureStore,
     }),
+    // E-mail accounts confirm their address with a 6-digit code before signing in.
+    emailOTPClient(),
   ],
 });
 
 /**
  * Headers that authenticate a non-auth request (tRPC) with the stored session.
- * Empty on web, where the browser sends the cookie itself.
+ * Empty on web, where the browser sends the cookie itself. Async since Better Auth 1.7, which
+ * reads the cookie with `SecureStore.getItemAsync`.
  */
-export function getAuthHeaders(): Record<string, string> {
+export async function getAuthHeaders(): Promise<Record<string, string>> {
   if (Platform.OS === 'web') return {};
-  const cookie = authClient.getCookie();
+  const cookie = await authClient.getCookie();
   return cookie ? { Cookie: cookie } : {};
 }

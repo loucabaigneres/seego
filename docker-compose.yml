@@ -19,10 +19,14 @@ services:
       timeout: 5s
       retries: 5
 
+  # API with `tsx watch`. Its dependencies are installed in the image (`dev` target of the root
+  # Dockerfile), never shared with the host: only the sources and apps/api/.env are mounted. After
+  # changing a dependency (package.json / pnpm-lock.yaml): `docker compose up -d --build api`.
+  # After changing packages/database/src: `docker compose restart api` (the API imports its dist).
   api:
     build:
       context: .
-      dockerfile: Dockerfile.dev
+      target: dev
     container_name: seego_api
     depends_on:
       db:
@@ -30,20 +34,21 @@ services:
     ports:
       - "3000:3000"
     environment:
+      # The database is the `db` service here, whatever apps/api/.env says.
       - DATABASE_URL=postgres://admin:password@db:5432/seego
-      - CI=true
-      - BETTER_AUTH_SECRET=1234
-      - BETTER_AUTH_URL=http://localhost:3000
+      # Polling: file events from a Windows (or macOS) checkout do not always reach the container.
+      - CHOKIDAR_USEPOLLING=true
+      - CHOKIDAR_INTERVAL=300
     volumes:
-      - .:/app
-      - /app/node_modules
-      - /app/apps/api/node_modules
-      - /app/apps/mobile/node_modules
-      - /app/apps/web/node_modules
-      - /app/apps/landing-page/node_modules
-      - /app/packages/database/node_modules
-      - /app/packages/eslint-config/node_modules
-    command: sh -c "pnpm install && pnpm turbo run dev --filter=@seego/api"
+      - ./apps/api/src:/app/apps/api/src
+      - ./packages/database/src:/app/packages/database/src
+      - type: bind
+        source: ./apps/api/.env
+        target: /app/apps/api/.env
+        read_only: true
+        bind:
+          # Fail clearly if apps/api/.env is missing instead of creating a folder in its place.
+          create_host_path: false
 
 volumes:
   postgres_data:

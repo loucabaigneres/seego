@@ -29,6 +29,69 @@
       "when": 1791932255695,
       "tag": "0003_secret_la_nuit",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792355382380,
+      "tag": "0004_easy_lady_bullseye",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794504447304,
+      "tag": "0005_tense_nightshade",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795108655731,
+      "tag": "0006_elite_sphinx",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795168519597,
+      "tag": "0007_catalogue_expand",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795168772346,
+      "tag": "0008_catalogue_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795858879300,
+      "tag": "0009_pending_destination_null",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796064192704,
+      "tag": "0010_legacy_archive_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796669828812,
+      "tag": "0011_waitlist_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796733857692,
+      "tag": "0012_account_erasure_journal",
+      "breakpoints": true
     }
   ]
 }

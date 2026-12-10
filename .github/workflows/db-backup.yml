@@ -1,0 +1,163 @@
+# Sauvegarde chiffrée de la base de production dans le stockage S3 de Supabase (voir "Backups
+# and restore" dans packages/database/README.md). Le staging n'est jamais sauvegardé.
+# - tous les jours à 03:00 UTC (cron) ;
+# - à la main (Actions > Database backup > Run workflow) ;
+# - depuis la CD, seulement sur main, juste avant les migrations (workflow_call) : si la
+#   sauvegarde échoue, rien n'est migré ni déployé.
+# Les sauvegardes de plus de BACKUP_RETENTION_DAYS jours sont supprimées à chaque passage, puis les
+# entrées du journal d'effacement (privacy.account_erasure) qu'aucune sauvegarde restante ne peut
+# plus contenir.
+name: Database backup
+
+on:
+  # GitHub ne lance les crons que depuis la branche par défaut (develop) : c'est la version du
+  # workflow sur develop qui tourne, mais elle sauvegarde toujours la production.
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      kind:
+        description: Dossier de la sauvegarde dans le bucket (daily, manual, pre-migration)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  BACKUP_RETENTION_DAYS: 30
+  # Days the erasure journal outlives the oldest backup, in case a cleanup was missed.
+  ERASURE_JOURNAL_MARGIN_DAYS: 7
+
+jobs:
+  backup:
+    name: Backup production
+    runs-on: ubuntu-latest
+    environment: production
+    # Never two backups at once; the second one waits.
+    concurrency:
+      group: db-backup-production
+      cancel-in-progress: false
+    env:
+      ENV_NAME: production
+      KIND: ${{ inputs.kind || (github.event_name == 'schedule' && 'daily') || 'manual' }}
+      DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.DB_BACKUP_PASSPHRASE }}
+      BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+      S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.BACKUP_S3_REGION }}
+      # Supabase Storage does not support the checksums the AWS CLI sends by default.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - name: Check the configuration
+        run: |
+          missing=()
+          for name in DATABASE_URL BACKUP_PASSPHRASE BUCKET S3_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing secrets in the $ENV_NAME environment (see packages/database/README.md): ${missing[*]}"
+            exit 1
+          fi
+          # Supabase Storage only accepts path-style URLs (endpoint/bucket/key).
+          aws configure set default.s3.addressing_style path
+
+      - name: Install pg_dump matching the server version
+        run: |
+          set -euo pipefail
+          # `uselibpqcompat` is a node-postgres option that libpq rejects.
+          url=$(sed -E 's/([?&])uselibpqcompat=[^&]*&?/\1/; s/[?&]$//' <<< "$DATABASE_URL")
+          # psql is preinstalled on the runner and can read the server version of any newer server.
+          major=$(psql "$url" -Atc 'show server_version_num' | cut -c1-2)
+          echo "Server is PostgreSQL $major"
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq "postgresql-client-$major" > /dev/null
+          echo "/usr/lib/postgresql/$major/bin" >> "$GITHUB_PATH"
+
+      - name: Dump and encrypt the database
+        id: dump
+        run: |
+          set -euo pipefail
+          url=$(sed -E 's/([?&])uselibpqcompat=[^&]*&?/\1/; s/[?&]$//' <<< "$DATABASE_URL")
+          name="seego-$ENV_NAME-$(date -u +%Y%m%dT%H%M%SZ)-$KIND"
+          # Pre-migration backups say which commit was being deployed.
+          if [ "$KIND" = pre-migration ]; then name="$name-${GITHUB_SHA::7}"; fi
+          mkdir -p "$RUNNER_TEMP/backup"
+          dump="$RUNNER_TEMP/backup/$name.dump"
+          # Only the schemas the app owns: `public` (all tables, Better Auth included) and `drizzle`
+          # (the migrations journal). The schemas managed by Supabase (auth, storage...) are left out,
+          # and so are the rows of PostGIS's own table, which the extension recreates.
+          pg_dump "$url" --format=custom --no-owner --no-privileges \
+            --schema=public --schema=drizzle --exclude-table-data=public.spatial_ref_sys \
+            --file="$dump"
+          # A dump that pg_restore cannot read is not a backup.
+          pg_restore --list "$dump" > /dev/null
+          echo "Dump: $(du -h "$dump" | cut -f1), $(pg_restore --list "$dump" | grep -c ' TABLE DATA ') tables"
+          # Encrypted even though the bucket is private: the file holds every user's personal data.
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --compress-algo none \
+            --output "$dump.gpg" "$dump" <<< "$BACKUP_PASSPHRASE"
+          rm "$dump"
+          echo "file=$dump.gpg" >> "$GITHUB_OUTPUT"
+          echo "key=$ENV_NAME/$KIND/$name.dump.gpg" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Supabase Storage
+        run: |
+          set -euo pipefail
+          aws s3 cp "$FILE" "s3://$BUCKET/$KEY" --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          # Read it back: the job only succeeds if the bucket holds the whole file.
+          remote=$(aws s3api head-object --bucket "$BUCKET" --key "$KEY" --endpoint-url "$S3_ENDPOINT" \
+            --query ContentLength --output text)
+          local=$(stat -c %s "$FILE")
+          if [ "$remote" != "$local" ]; then
+            echo "::error::Uploaded size ($remote bytes) differs from the local file ($local bytes)."
+            exit 1
+          fi
+          echo "Saved s3://$BUCKET/$KEY ($local bytes)"
+          echo "Backup saved to \`$BUCKET/$KEY\` ($local bytes)." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          FILE: ${{ steps.dump.outputs.file }}
+          KEY: ${{ steps.dump.outputs.key }}
+
+      # Supabase Storage has no lifecycle rules, so old backups are removed here. A failure only
+      # warns: the new backup is saved, and a deploy must not be blocked by the cleanup.
+      - name: Delete backups older than ${{ env.BACKUP_RETENTION_DAYS }} days
+        id: cleanup
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d "$BACKUP_RETENTION_DAYS days ago" +%Y%m%d)
+          # The date is read from the file name (seego-<env>-<YYYYMMDD>T...), not from the bucket's metadata.
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$ENV_NAME/" --endpoint-url "$S3_ENDPOINT" \
+            --query 'Contents[].Key' --output text | tr '\t' '\n' |
+            while read -r key; do
+              day=$(grep -oE -- '-[0-9]{8}T' <<< "$key" | tr -dc '0-9' || true)
+              if [ -n "$day" ] && [ "$day" -lt "$cutoff" ]; then
+                echo "Deleting $key"
+                aws s3 rm "s3://$BUCKET/$key" --endpoint-url "$S3_ENDPOINT" --only-show-errors
+              fi
+            done
+
+      # The erasure journal (privacy.account_erasure, filled by deleteAccount) lets a restore erase
+      # again the accounts deleted after the backup. Once every backup older than an erasure is
+      # gone, its entry is useless: only kept for the retention plus a margin. Only after a
+      # successful cleanup, since an older backup left in the bucket would still need it.
+      - name: Purge the erasure journal
+        if: steps.cleanup.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          url=$(sed -E 's/([?&])uselibpqcompat=[^&]*&?/\1/; s/[?&]$//' <<< "$DATABASE_URL")
+          # Until the migration creating it reaches production, there is nothing to purge.
+          if [ -z "$(psql "$url" -Atc "select to_regclass('privacy.account_erasure')")" ]; then
+            echo "privacy.account_erasure does not exist yet, skipped."
+            exit 0
+          fi
+          keep=$((BACKUP_RETENTION_DAYS + ERASURE_JOURNAL_MARGIN_DAYS))
+          purged=$(psql "$url" -v ON_ERROR_STOP=1 -Atc \
+            "with gone as (delete from privacy.account_erasure where erased_at < now() - make_interval(days => $keep) returning 1) select count(*) from gone")
+          echo "Purged $purged erasure journal entries older than $keep days."

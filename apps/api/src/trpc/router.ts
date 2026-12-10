@@ -2,7 +2,9 @@ import { discoveryContent, swipeDirectionEnum, swipes, trip } from '@seego/datab
 import { TRPCError } from '@trpc/server';
 import { and, eq, notExists } from 'drizzle-orm';
 import * as z from 'zod';
-import { createTRPCRouter, protectedProcedure, publicProcedure } from './init.js';
+import { getAccessibleTrip, requireCallerIdentity } from '../lib/tripAccess.js';
+import { createTRPCRouter, protectedProcedure, publicProcedure, rateLimited } from './init.js';
+import { adminRouter } from './routers/admin.js';
 import { discoveryRouter } from './routers/discovery.js';
 import { groupRouter } from './routers/group.js';
 import { inspirationRouter } from './routers/inspiration.js';
@@ -89,9 +91,9 @@ export const appRouter = createTRPCRouter({
 
   // Form routes (Arthur)
   submitTripConfiguration: publicProcedure
+    .use(rateLimited('trip-write', 20))
     .input(tripFormSchema.extend({ tripId: z.uuid().optional() }))
     .mutation(async ({ ctx, input }) => {
-      const userId = ctx.user?.id ?? 'guest';
       const values = {
         destination: input.destination,
         numberOfPeople: input.numberOfPeople,
@@ -99,8 +101,11 @@ export const appRouter = createTRPCRouter({
         startDate: input.startDate,
         durationDays: input.durationDays,
         averagePrice: input.averagePrice as typeof trip.$inferInsert.averagePrice,
-        dietaryRestrictions: input.dietaryRestrictions,
-        medicalConditions: input.medicalConditions,
+        // GDPR art. 9: no health or religious data from guests (no account, no consent).
+        // null, not undefined: an update also clears a value saved before.
+        dietaryRestrictions: ctx.user ? input.dietaryRestrictions : null,
+        medicalConditions: ctx.user ? input.medicalConditions : null,
+        // Drizzle's update skips undefined keys, so an omitted field keeps the quiz-seeded interests.
         interests: input.interests,
         intensity: input.intensity as typeof trip.$inferInsert.intensity,
       };
@@ -108,6 +113,10 @@ export const appRouter = createTRPCRouter({
       // A tripId means this trip was already created by the swipe flow
       // (with liked places attached) — fill in the rest instead of forking a new one.
       if (input.tripId) {
+        // The form holds the travellers' personal answers: only the owner fills it in,
+        // not the other members of a group trip (same rule as `getTripConfiguration`).
+        await getAccessibleTrip(ctx, input.tripId, { ownerOnly: true });
+
         const [updatedTrip] = await ctx.db
           .update(trip)
           .set(values)
@@ -121,9 +130,10 @@ export const appRouter = createTRPCRouter({
         return { success: true, tripId: updatedTrip.id };
       }
 
+      const userId = requireCallerIdentity(ctx);
       const [newTrip] = await ctx.db
         .insert(trip)
-        .values({ userId, ...values, status: 'draft' })
+        .values({ userId, ...values, interests: input.interests ?? [], status: 'draft' })
         .returning({ id: trip.id });
 
       return {
@@ -139,18 +149,23 @@ export const appRouter = createTRPCRouter({
       }),
     )
     .query(async ({ ctx, input }) => {
-      const currentTrip = await ctx.db.query.trip.findFirst({
-        where: (tripFields, { eq: eqField }) => eqField(tripFields.id, input.tripId),
-      });
+      // The form holds the travellers' personal answers (ages, diet, medical conditions):
+      // only the trip's owner reads them back, not the other members of a group trip.
+      const { trip: currentTrip } = await getAccessibleTrip(ctx, input.tripId, { ownerOnly: true });
 
-      if (!currentTrip) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: "Ce voyage n'existe pas ou vous n'avez pas l'autorisation d'y accéder.",
-        });
-      }
-
-      return currentTrip;
+      return {
+        id: currentTrip.id,
+        destination: currentTrip.destination,
+        startDate: currentTrip.startDate,
+        durationDays: currentTrip.durationDays,
+        numberOfPeople: currentTrip.numberOfPeople,
+        ages: currentTrip.ages,
+        intensity: currentTrip.intensity,
+        averagePrice: currentTrip.averagePrice,
+        interests: currentTrip.interests,
+        dietaryRestrictions: currentTrip.dietaryRestrictions,
+        medicalConditions: currentTrip.medicalConditions,
+      };
     }),
 
   // Feed and itinerary routers (Leo & Raphael)
@@ -164,6 +179,7 @@ export const appRouter = createTRPCRouter({
   inspiration: inspirationRouter,
   onboarding: onboardingRouter,
   waitlist: waitlistRouter,
+  admin: adminRouter,
 });
 
 export type AppRouter = typeof appRouter;

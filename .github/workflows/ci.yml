@@ -23,7 +23,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Turbo Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .turbo
           key: turbo-${{ github.job }}-${{ github.sha }}
@@ -34,4 +34,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Global verifications via Turbo
-        run: pnpx turbo run format lint build typecheck --filter=@seego/api --filter=@seego/database --filter=@seego/web
+        run: pnpx turbo run format lint build typecheck test --filter=@seego/api --filter=@seego/database --filter=@seego/web --filter=@seego/ui --filter=@seego/mobile --filter=@seego/landing-page --filter=@seego/admin

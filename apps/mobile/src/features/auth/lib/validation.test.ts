@@ -19,7 +19,7 @@ describe('validate(signInSchema)', () => {
 });
 
 describe('validate(signUpSchema)', () => {
-  const valid = { name: 'Léa', email: 'lea@mail.com', password: '12345678' };
+  const valid = { name: 'Léa', email: 'lea@mail.com', password: '12345678', acceptTerms: true };
 
   it('accepts a complete form and trims the name', () => {
     const result = validate(signUpSchema, { ...valid, name: '  Léa  ' });
@@ -30,6 +30,14 @@ describe('validate(signUpSchema)', () => {
     const result = validate(signUpSchema, { ...valid, name: ' L ' });
     expect(result.success).toBe(false);
     if (!result.success) expect(result.errors.name).toMatch(/au moins 2/);
+  });
+
+  it('requires the CGU to be accepted', () => {
+    const result = validate(signUpSchema, { ...valid, acceptTerms: false });
+    expect(result).toEqual({
+      success: false,
+      errors: { acceptTerms: 'Accepte les CGU pour créer ton compte.' },
+    });
   });
 
   it('rejects a password shorter than Better Auth allows', () => {

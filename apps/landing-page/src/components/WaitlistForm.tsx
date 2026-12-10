@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { ArrowRight, Loader2, Mail, PartyPopper } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { ArrowRight, Check, Loader2, Mail, PartyPopper } from 'lucide-react';
+import { useState } from 'react';
+import { useI18n } from '../i18n/context';
+import { track } from '../lib/analytics';
+import { ROUTES } from '../lib/legal';
 import { isValidEmail, submitWaitlist } from '../lib/waitlist';
 
 type Status = 'idle' | 'loading' | 'error';
@@ -10,8 +13,6 @@ type WaitlistFormProps = {
   onJoined: (email: string) => void;
   /** Which form this is ('hero' | 'footer') — recorded as utm_content for conversion stats. */
   position: string;
-  /** 'dark' tweaks the helper text for use on a dark background (CTA band). */
-  tone?: 'light' | 'dark';
   /** 'start' aligns the form left on desktop; 'center' keeps it centered. */
   align?: 'center' | 'start';
 };
@@ -20,29 +21,30 @@ export function WaitlistForm({
   joinedEmail,
   onJoined,
   position,
-  tone = 'light',
   align = 'center',
 }: WaitlistFormProps) {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [started, setStarted] = useState(false);
 
   const alignClass = align === 'start' ? 'mx-auto lg:mx-0' : 'mx-auto';
 
   if (joinedEmail) {
     return (
       <div
-        className={`flex max-w-md items-start gap-3 rounded-2xl border border-accent/20 bg-white/90 p-4 text-left shadow-sm ${alignClass}`}
+        className={`flex max-w-md items-start gap-3 rounded-2xl border border-cta/20 bg-background/90 p-4 text-left shadow-sm ${alignClass}`}
         role="status"
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-brand">
           <PartyPopper className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-sm font-bold text-ink">Tu es sur la liste !</p>
-          <p className="mt-0.5 text-xs text-muted">
-            On prévient <span className="font-semibold text-ink">{joinedEmail}</span> dès que l'app
-            mobile sort.
+          <p className="text-sm font-bold text-ink">{t.waitlist.joinedTitle}</p>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            {t.waitlist.joinedBefore} <span className="font-semibold text-ink">{joinedEmail}</span>{' '}
+            {t.waitlist.joinedAfter}
           </p>
         </div>
       </div>
@@ -54,40 +56,46 @@ export function WaitlistForm({
     if (status === 'loading') return;
 
     if (!isValidEmail(email)) {
+      track('waitlist_submit_failed', { position, reason: 'invalid_email' });
       setStatus('error');
-      setError('Hmm, cette adresse e-mail ne semble pas valide.');
+      setError(t.waitlist.invalidEmail);
       return;
     }
 
     setStatus('loading');
     setError(null);
     try {
-      await submitWaitlist(email, position);
+      const consentText = `${t.waitlist.consentBefore}${t.waitlist.consentLink}${t.waitlist.consentAfter}`;
+      await submitWaitlist(email, position, consentText);
       onJoined(email);
     } catch {
+      track('waitlist_submit_failed', { position, reason: 'server_error' });
       setStatus('error');
-      setError('Oups, un souci est survenu. Réessaie dans un instant.');
+      setError(t.waitlist.serverError);
     }
   };
-
-  const helperColor = tone === 'dark' ? 'text-white/60' : 'text-muted';
 
   return (
     <form onSubmit={handleSubmit} noValidate className={`w-full max-w-md ${alignClass}`}>
       <div className="flex flex-col gap-2.5 sm:flex-row">
         <div className="relative flex-1">
           <Mail
-            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
           />
           <input
             type="email"
             inputMode="email"
             autoComplete="email"
-            aria-label="Adresse e-mail"
+            aria-label={t.waitlist.emailLabel}
             aria-invalid={status === 'error'}
-            placeholder="ton@email.com"
+            placeholder={t.waitlist.placeholder}
             value={email}
+            onFocus={() => {
+              if (started) return;
+              setStarted(true);
+              track('waitlist_form_started', { position });
+            }}
             onChange={(event) => {
               setEmail(event.target.value);
               if (status === 'error') {
@@ -95,38 +103,46 @@ export function WaitlistForm({
                 setError(null);
               }
             }}
-            className="h-13 w-full rounded-2xl border border-line bg-white/90 pl-11 pr-4 text-sm font-medium text-ink shadow-sm outline-none transition placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/15"
+            className="h-13 w-full rounded-2xl border border-line bg-background/90 pl-11 pr-4 text-base font-medium text-ink sm:text-sm shadow-sm outline-none transition placeholder:text-ink-muted focus:border-cta focus:ring-4 focus:ring-cta/15"
           />
         </div>
         <button
           type="submit"
           disabled={status === 'loading'}
-          className="group inline-flex h-13 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-accent px-6 text-sm font-bold text-white shadow-md shadow-accent/25 transition hover:brightness-105 focus-visible:ring-4 focus-visible:ring-accent/30 focus-visible:outline-none active:scale-95 disabled:cursor-wait disabled:opacity-80"
+          className="group inline-flex h-13 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-cta px-6 text-sm font-bold text-ink shadow-md shadow-cta/25 transition hover:brightness-105 focus-visible:ring-4 focus-visible:ring-cta/30 focus-visible:outline-none active:scale-95 disabled:cursor-wait disabled:opacity-80"
         >
           {status === 'loading' ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Un instant…</span>
+              <span>{t.waitlist.loading}</span>
             </>
           ) : (
             <>
-              <span>Me prévenir</span>
+              <span>{t.waitlist.submit}</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </>
           )}
         </button>
       </div>
 
-      <p className={`mt-2.5 flex items-center gap-1.5 text-xs ${helperColor}`} aria-live="polite">
-        {error ? (
-          <span className="font-semibold text-accent">{error}</span>
-        ) : (
-          <>
-            <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            Pas de spam. Juste un e-mail le jour du lancement.
-          </>
-        )}
+      <p
+        className={`mt-2.5 text-[11px] leading-snug text-ink-muted ${align === 'start' ? 'text-center lg:text-left' : 'text-center'}`}
+      >
+        {t.waitlist.consentBefore}
+        <a
+          href={ROUTES.privacy}
+          className="font-semibold text-ink underline decoration-accent/50 underline-offset-2 hover:decoration-accent"
+        >
+          {t.waitlist.consentLink}
+        </a>
+        {t.waitlist.consentAfter}
       </p>
+
+      {error && (
+        <p className="mt-2.5 text-xs font-semibold text-brand" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

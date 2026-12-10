@@ -1,65 +1,50 @@
-import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
+import { useI18n } from '../i18n/context';
+import { fr } from '../i18n/messages';
+import { track } from '../lib/analytics';
+import { Reveal } from './Reveal';
 
-type QA = { question: string; answer: string };
-
-const FAQS: QA[] = [
-  {
-    question: 'Quand sort l’application ?',
-    answer:
-      'On vise un lancement très bientôt sur iOS et Android. Inscris-toi avec ton e-mail pour être prévenu en premier le jour du lancement.',
-  },
-  {
-    question: 'Combien coûte Seego ?',
-    answer:
-      'L’application sera gratuite au lancement : tu pourras découvrir des destinations et composer ton itinéraire sans rien payer.',
-  },
-  {
-    question: 'Comment fonctionne le swipe ?',
-    answer:
-      'Tu swipes à droite les lieux et activités qui te plaisent, à gauche le reste. À partir de tes coups de cœur, Seego assemble automatiquement un itinéraire jour par jour.',
-  },
-  {
-    question: 'Sur quelles plateformes sera-t-elle disponible ?',
-    answer: 'Seego arrive sur iOS et Android dès le lancement.',
-  },
-  {
-    question: 'Que faites-vous de mon e-mail ?',
-    answer:
-      'On l’utilise uniquement pour te prévenir du lancement. Pas de spam, et tu peux te désinscrire à tout moment.',
-  },
-];
-
+/** FAQ with frosted cards, made to scroll over the sky photo of the take-off section. */
 export function Faq() {
+  const { t } = useI18n();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section className="border-t border-line/60 bg-cream">
+    <section id="faq">
       <div className="mx-auto max-w-3xl px-5 py-20 sm:px-6 lg:py-24">
-        <div className="text-center">
-          <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-            Questions fréquentes
+        <Reveal className="mx-auto w-fit rounded-3xl bg-background/70 px-8 py-6 text-center shadow-lg shadow-ink/10 backdrop-blur-md">
+          <h2 className="text-3xl font-display font-normal tracking-tight text-ink sm:text-4xl">
+            {t.faq.title}
           </h2>
-          <p className="mt-3 text-base text-muted">Tout ce qu’il faut savoir avant le lancement.</p>
-        </div>
+          <p className="mt-3 text-base text-ink-muted">{t.faq.subtitle}</p>
+        </Reveal>
 
         <div className="mt-10 space-y-3">
-          {FAQS.map((item, index) => {
+          {t.faq.items.map((item, index) => {
             const open = openIndex === index;
             return (
-              <div
-                key={item.question}
-                className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm"
+              <Reveal
+                key={index}
+                delay={index * 70}
+                className={`overflow-hidden rounded-2xl border bg-background/80 shadow-lg shadow-ink/10 backdrop-blur-md ${
+                  open ? 'border-cta/30' : 'border-background/60'
+                }`}
               >
                 <button
                   type="button"
-                  onClick={() => setOpenIndex(open ? null : index)}
+                  onClick={() => {
+                    // Reported in French whatever the language, so the dashboards keep one entry per question.
+                    const question = fr.faq.items[index]?.question ?? item.question;
+                    if (!open) track('faq_opened', { question, index: index + 1 });
+                    setOpenIndex(open ? null : index);
+                  }}
                   aria-expanded={open}
                   className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left"
                 >
                   <span className="text-sm font-bold text-ink sm:text-base">{item.question}</span>
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-accent transition-transform duration-300 ${
+                    className={`h-4 w-4 shrink-0 text-brand transition-transform duration-300 ${
                       open ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
@@ -71,10 +56,12 @@ export function Faq() {
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <p className="px-5 pb-4 text-sm leading-relaxed text-muted">{item.answer}</p>
+                    <p className="px-5 pb-4 text-sm leading-relaxed text-ink-muted">
+                      {item.answer}
+                    </p>
                   </div>
                 </div>
-              </div>
+              </Reveal>
             );
           })}
         </div>

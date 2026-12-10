@@ -4,7 +4,7 @@ import { and, asc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Context } from '../context.js';
 
-import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
+import type { AveragePrice, GeoPoint, Intensity, ItinItem } from '../../lib/itinerary/planner.js';
 import {
   calcNumDays,
   geoDistItem,
@@ -12,8 +12,9 @@ import {
   planItinerary,
   rankReplacements,
 } from '../../lib/itinerary/planner.js';
-import type { AveragePrice, GeoPoint, Intensity, ItinItem } from '../../lib/itinerary/planner.js';
-import { publicProcedure } from '../init.js';
+import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
+import { getAccessibleTrip } from '../../lib/tripAccess.js';
+import { publicProcedure, rateLimited } from '../init.js';
 import { getCatalog } from './discovery.js';
 
 /** `trip_day` rows outside the planning itself. */
@@ -91,6 +92,53 @@ async function fetchCityItems(
   });
 }
 
+/**
+ * Lieux importés par l'utilisateur depuis ses inspirations (toute sa bibliothèque), pour
+ * une catégorie donnée. Ils n'ont pas de coordonnées : le ranking leur applique une
+ * pénalité fixe et les place après les lieux géolocalisés, mais ils restent proposables.
+ */
+async function fetchImportedPlaces(
+  db: Context['db'],
+  ownerUserId: string,
+  category: string,
+): Promise<ItinItem[]> {
+  const rows = await db
+    .select({
+      id: discoveryContent.id,
+      locationName: discoveryContent.locationName,
+      title: discoveryContent.title,
+      description: discoveryContent.description,
+      mainMediaUrl: discoveryContent.mainMediaUrl,
+      coordinates: discoveryContent.coordinates,
+    })
+    .from(discoveryContent)
+    .where(
+      and(
+        eq(discoveryContent.ownerUserId, ownerUserId),
+        sql`${discoveryContent.tags}->>'category' = ${category}`,
+      ),
+    );
+
+  return rows.map((r) => {
+    const coords = parseWkt(r.coordinates);
+    return {
+      activityId: `import:${r.id}`,
+      discoveryContentId: r.id,
+      title: r.locationName ?? r.title ?? 'Lieu',
+      locationName: r.locationName,
+      description: r.description,
+      coordinates: r.coordinates,
+      lat: coords?.lat ?? null,
+      lng: coords?.lng ?? null,
+      mainMediaUrl: r.mainMediaUrl || null,
+      category,
+      price: null,
+      subcategory: null,
+      liked: false,
+    };
+  });
+}
+
 // ─── Planning edits ───────────────────────────────────────────────────────────
 
 /**
@@ -131,10 +179,33 @@ async function loadPlanningActivity(db: Context['db'], tripId: string, activityI
   return { ...row, category: row.category };
 }
 
-async function getTripOrThrow(db: Context['db'], tripId: string) {
-  const [tripRow] = await db.select().from(trip).where(eq(trip.id, tripId));
-  if (!tripRow) throw new TRPCError({ code: 'NOT_FOUND', message: 'Trip introuvable.' });
-  return tripRow;
+/**
+ * What `getTrip` sends about the trip itself, as an allowlist so a new column never leaks by
+ * default. Leaves out who owns it (`isOwner` instead of the owner's id) and the travellers'
+ * personal answers (ages, diet, medical conditions), only read back by the owner through
+ * `getTripConfiguration`. The invite code stays: every member of a group trip may share it.
+ */
+function toTripView(tripRow: typeof trip.$inferSelect, isOwner: boolean) {
+  return {
+    id: tripRow.id,
+    title: tripRow.title,
+    destination: tripRow.destination,
+    numberOfPeople: tripRow.numberOfPeople,
+    intensity: tripRow.intensity,
+    averagePrice: tripRow.averagePrice,
+    startDate: tripRow.startDate,
+    durationDays: tripRow.durationDays,
+    interests: tripRow.interests,
+    status: tripRow.status,
+    isPremium: tripRow.isPremium,
+    confirmed: tripRow.confirmed,
+    createdAt: tripRow.createdAt,
+    updatedAt: tripRow.updatedAt,
+    isGroup: tripRow.isGroup,
+    inviteCode: tripRow.inviteCode,
+    inviteCodeExpiresAt: tripRow.inviteCodeExpiresAt,
+    isOwner,
+  };
 }
 
 // ─── Pool builder ─────────────────────────────────────────────────────────────
@@ -159,8 +230,7 @@ export const itineraryRouter = {
   getTrip: publicProcedure
     .input(z.object({ tripId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      const [tripRow] = await ctx.db.select().from(trip).where(eq(trip.id, input.tripId));
-      if (!tripRow) throw new TRPCError({ code: 'NOT_FOUND', message: 'Trip introuvable.' });
+      const { trip: tripRow, isOwner } = await getAccessibleTrip(ctx, input.tripId);
 
       const rows = await ctx.db
         .select({
@@ -233,17 +303,18 @@ export const itineraryRouter = {
 
       const days = [...dayMap.values()].sort((a, b) => a.dayIndex - b.dayIndex);
       return {
-        trip: tripRow,
+        trip: toTripView(tripRow, isOwner),
         days,
         isGenerated: days.some((d) => d.dayIndex > 0),
       };
     }),
 
   generateItinerary: publicProcedure
+    .use(rateLimited('itinerary-generate', 10))
     .input(z.object({ tripId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const [tripRow] = await ctx.db.select().from(trip).where(eq(trip.id, input.tripId));
-      if (!tripRow) throw new TRPCError({ code: 'NOT_FOUND', message: 'Trip introuvable.' });
+      // Any member of a group trip may (re)generate it, like its owner.
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
 
       // Only day 0 holds the places the user actually liked while swiping. Days
       // 1..N are a previous generation and must not be mistaken for preferences.
@@ -474,11 +545,13 @@ export const itineraryRouter = {
   getReplacementCandidates: publicProcedure
     .input(z.object({ tripId: z.string().uuid(), activityId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      const tripRow = await getTripOrThrow(ctx.db, input.tripId);
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
       const current = await loadPlanningActivity(ctx.db, input.tripId, input.activityId);
 
-      const [pool, planned] = await Promise.all([
+      const [catalogPool, importedPool, planned] = await Promise.all([
         fetchCityItems(ctx.db, current.category, tripRow.destination ?? ''),
+        // Toute la bibliothèque de lieux importés de l'utilisateur, même catégorie.
+        fetchImportedPlaces(ctx.db, tripRow.userId, current.category),
         ctx.db
           .select({
             discoveryContentId: activity.discoveryContentId,
@@ -489,6 +562,8 @@ export const itineraryRouter = {
           .innerJoin(tripDay, eq(activity.tripDayId, tripDay.id))
           .where(and(eq(tripDay.tripId, input.tripId), ne(tripDay.dayIndex, LIKED_DAY_INDEX))),
       ]);
+
+      const importedIds = new Set(importedPool.map((i) => i.discoveryContentId));
 
       const contentIds = (rows: typeof planned) =>
         new Set(rows.map((r) => r.discoveryContentId).filter((id): id is string => id != null));
@@ -522,16 +597,32 @@ export const itineraryRouter = {
         liked: false,
       };
 
-      const ranked = rankReplacements(
-        currentItem,
-        pool
+      const opts = {
+        averagePrice: (tripRow.averagePrice as AveragePrice | null) ?? null,
+        interests: Array.isArray(tripRow.interests) ? (tripRow.interests as string[]) : [],
+      };
+
+      const prepare = (items: ItinItem[]) =>
+        items
           .filter((i) => !excluded.has(i.discoveryContentId ?? ''))
-          .map((i) => ({ ...i, liked: alternatives.has(i.discoveryContentId ?? '') })),
-        {
-          averagePrice: (tripRow.averagePrice as AveragePrice | null) ?? null,
-          interests: Array.isArray(tripRow.interests) ? (tripRow.interests as string[]) : [],
-        },
-      );
+          .map((i) => ({ ...i, liked: alternatives.has(i.discoveryContentId ?? '') }));
+
+      // Les lieux importés sont des choix explicites : on les présente tous (ils n'ont pas
+      // de coordonnées, donc le classement par distance les reléguerait sinon), avant les
+      // propositions du catalogue classées par pertinence.
+      const importedRanked = rankReplacements(currentItem, prepare(importedPool), {
+        ...opts,
+        limit: 50,
+      });
+      const catalogRanked = rankReplacements(currentItem, prepare(catalogPool), opts);
+
+      const seen = new Set<string>();
+      const ranked = [...importedRanked, ...catalogRanked].filter((i) => {
+        const id = i.discoveryContentId ?? i.activityId;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
 
       return ranked.map((i) => ({
         id: i.discoveryContentId!,
@@ -544,6 +635,8 @@ export const itineraryRouter = {
         distanceKm: i.distanceKm,
         /** One of the hotel alternatives proposed at generation time. */
         suggested: i.liked,
+        /** Place the user imported from an inspiration (vs the catalog). */
+        imported: importedIds.has(i.discoveryContentId),
       }));
     }),
 
@@ -563,7 +656,7 @@ export const itineraryRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const tripRow = await getTripOrThrow(ctx.db, input.tripId);
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
       const current = await loadPlanningActivity(ctx.db, input.tripId, input.activityId);
 
       const [content] = await ctx.db
@@ -574,18 +667,24 @@ export const itineraryRouter = {
           description: discoveryContent.description,
           coordinates: discoveryContent.coordinates,
           city: discoveryContent.city,
+          isActive: discoveryContent.isActive,
+          ownerUserId: discoveryContent.ownerUserId,
           category: sql<string | null>`${discoveryContent.tags}->>'category'`,
         })
         .from(discoveryContent)
-        .where(
-          and(
-            eq(discoveryContent.id, input.discoveryContentId),
-            eq(discoveryContent.isActive, true),
-          ),
-        );
+        .where(eq(discoveryContent.id, input.discoveryContentId));
 
+      // Un lieu importé par l'utilisateur (sa bibliothèque) est utilisable quelle que
+      // soit sa ville et bien qu'il soit `isActive=false` ; un lieu du catalogue doit
+      // être actif et situé dans la ville du voyage.
+      const isImported = !!content && content.ownerUserId === tripRow.userId;
       const sameCity = content?.city?.toLowerCase() === (tripRow.destination ?? '').toLowerCase();
-      if (!content || content.category !== current.category || !sameCity) {
+      const usable =
+        !!content &&
+        content.category === current.category &&
+        (isImported || (content.isActive === true && sameCity));
+
+      if (!usable) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Ce lieu ne peut pas remplacer celui de ton itinéraire.',
@@ -677,6 +776,9 @@ export const itineraryRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Any member of a group trip may edit the planning, like its owner.
+      await getAccessibleTrip(ctx, input.tripId);
+
       const planningDays = await ctx.db
         .select({ id: tripDay.id })
         .from(tripDay)

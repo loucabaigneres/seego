@@ -1,28 +1,34 @@
 import { useRef } from 'react';
-import { View, type TextInput } from 'react-native';
+import { View, type TextInputInstance } from 'react-native';
 
 import { authClient } from '@/lib/auth-client';
 import { Button, Notice, TextField } from '@/ui';
+import { EnvelopeIcon, LockSimpleIcon, UserCircleIcon } from '@/ui/icons';
 
 import { useAuthForm } from '../hooks/useAuthForm';
+import { useEmailVerification } from '../hooks/useEmailVerification';
 import { signUpSchema } from '../lib/validation';
-import { closeAuth } from '../lib/navigation';
+import { TermsConsent } from './TermsConsent';
+import { VerifyEmailSheet } from './VerifyEmailSheet';
 
 export function SignUpForm() {
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const form = useAuthForm({
     schema: signUpSchema,
-    initialValues: { name: '', email: '', password: '' },
-    // Better Auth signs the new user in straight away.
-    request: (account) => authClient.signUp.email(account),
-    onSuccess: closeAuth,
+    initialValues: { name: '', email: '', password: '', acceptTerms: false },
+    // The CGU checkbox is checked by the form only: Better Auth gets the account fields.
+    request: ({ name, email, password }) => authClient.signUp.email({ name, email, password }),
+    // No session yet: the API has e-mailed a code that must be confirmed before signing in.
+    onSuccess: ({ email, password }) => verification.open({ email, password }),
   });
+  const verification = useEmailVerification({ onSignInFailed: form.setFormError });
 
   return (
-    <View className="gap-5">
+    <View className="flex-1 gap-5">
       <TextField
         label="Prénom"
+        icon={UserCircleIcon}
         placeholder="Léa"
         value={form.values.name}
         onChangeText={(value) => form.setField('name', value)}
@@ -38,6 +44,7 @@ export function SignUpForm() {
       <TextField
         ref={emailRef}
         label="Email"
+        icon={EnvelopeIcon}
         placeholder="lea@exemple.fr"
         value={form.values.email}
         onChangeText={(value) => form.setField('email', value)}
@@ -55,6 +62,7 @@ export function SignUpForm() {
       <TextField
         ref={passwordRef}
         label="Mot de passe"
+        icon={LockSimpleIcon}
         placeholder="8 caractères minimum"
         value={form.values.password}
         onChangeText={(value) => form.setField('password', value)}
@@ -67,14 +75,25 @@ export function SignUpForm() {
         onSubmitEditing={form.submit}
       />
 
+      <TermsConsent
+        checked={form.values.acceptTerms}
+        onChange={(value) => form.setField('acceptTerms', value)}
+        error={form.fieldErrors.acceptTerms}
+        disabled={form.isSubmitting}
+      />
+
       {form.formError && <Notice message={form.formError} />}
 
       <Button
         label="Créer mon compte"
+        variant="cta"
         loading={form.isSubmitting}
         onPress={form.submit}
-        className="mt-1"
+        // Pinned to the bottom of the screen when the form leaves room.
+        className="mt-auto"
       />
+
+      <VerifyEmailSheet verification={verification} />
     </View>
   );
 }

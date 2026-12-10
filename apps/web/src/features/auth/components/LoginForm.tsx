@@ -1,13 +1,24 @@
+import { track } from '@/lib/analytics';
+import { authClient } from '@/lib/auth-client';
 import { Link } from '@tanstack/react-router';
 import React, { useState } from 'react';
-import { authClient } from '@/lib/auth-client';
 import { useAuthSubmit } from '../hooks/useAuthSubmit';
+import { authErrorMessage } from '../lib/errors';
+import { socialErrorMessage } from '../lib/redirect';
+import { AppleSignIn } from './AppleSignIn';
 import { AuthCard } from './AuthCard';
 import { AuthField } from './AuthField';
 import { SubmitButton } from './SubmitButton';
 import { VerifyEmailModal } from './VerifyEmailModal';
 
-export function LoginForm({ redirect }: { redirect: string | undefined }) {
+export function LoginForm({
+  redirect,
+  socialError,
+}: {
+  redirect: string | undefined;
+  /** `error` search param set by the API after a failed Apple sign-in. */
+  socialError?: string;
+}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showVerify, setShowVerify] = useState(false);
@@ -16,6 +27,10 @@ export function LoginForm({ redirect }: { redirect: string | undefined }) {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     await submit((fetchOptions) => authClient.signIn.email({ email, password, fetchOptions }), {
+      onSuccess: () => {
+        track('login_completed', { method: 'email' });
+        goNext();
+      },
       // An account whose e-mail is not confirmed yet gets a fresh code instead of an error.
       onError: async (ctx) => {
         if (ctx.error.code === 'EMAIL_NOT_VERIFIED') {
@@ -23,7 +38,7 @@ export function LoginForm({ redirect }: { redirect: string | undefined }) {
           setShowVerify(true);
           stopLoading();
         } else {
-          fail(ctx.error.message);
+          fail(authErrorMessage(ctx.error));
         }
       },
     });
@@ -33,7 +48,7 @@ export function LoginForm({ redirect }: { redirect: string | undefined }) {
     const result = await authClient.signIn.email({ email, password });
     if (result.error) {
       setShowVerify(false);
-      setError(result.error.message ?? 'Email confirmé, mais connexion impossible. Réessaie.');
+      setError(authErrorMessage(result.error, 'Email confirmé, mais connexion impossible. Réessaie.'));
       return;
     }
     goNext();
@@ -44,14 +59,14 @@ export function LoginForm({ redirect }: { redirect: string | undefined }) {
       <AuthCard
         title="Connexion"
         subtitle="Connecte-toi pour retrouver et enregistrer tes voyages."
-        error={error}
+        error={error ?? socialErrorMessage(socialError)}
         footer={
           <>
             Pas encore de compte ?{' '}
             <Link
               to="/register"
               search={{ redirect }}
-              className="font-bold text-[#FF4D4D] hover:underline"
+              className="font-bold text-brand hover:underline"
             >
               Créer un compte
             </Link>
@@ -69,7 +84,7 @@ export function LoginForm({ redirect }: { redirect: string | undefined }) {
               <div className="mt-2 text-right">
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-semibold text-[#FF4D4D] hover:underline"
+                  className="text-xs font-semibold text-brand hover:underline"
                 >
                   Mot de passe oublié ?
                 </Link>
@@ -78,6 +93,8 @@ export function LoginForm({ redirect }: { redirect: string | undefined }) {
           />
           <SubmitButton loading={loading} label="Se connecter" loadingLabel="Connexion en cours…" />
         </form>
+
+        <AppleSignIn redirect={redirect} />
       </AuthCard>
 
       {showVerify && (
