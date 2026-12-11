@@ -5,22 +5,15 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import type { TripFormValues } from '../lib/tripForm';
 import {
-  addDays,
+  DEFAULT_AGE,
   DIETARY_OPTIONS,
-  MAX_AGE,
+  INTENSITY_OPTIONS,
   MAX_TRAVELERS,
-  MAX_TRIP_DAYS,
   MEDICAL_OPTIONS,
-  tripFormSchema,
-} from '../lib/tripForm';
-
-const INTENSITY_OPTIONS = [
-  { id: 'chill', title: 'Relax', description: 'Prendre son temps' },
-  { id: 'balanced', title: 'Équilibré', description: 'Un peu de tout' },
-  { id: 'intense', title: 'Intense', description: 'Explorer un max' },
-] as const;
+} from '@/config/travelers';
+import type { TripFormValues } from '../lib/tripForm';
+import { addDays, MAX_TRIP_DAYS, tripFormSchema } from '../lib/tripForm';
 
 const BUDGET_OPTIONS = [
   { id: 'budget', title: 'Petit budget', description: 'Malin et économe' },
@@ -53,7 +46,7 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
       destination: 'Paris',
       startDate: '',
       numberOfPeople: 1,
-      ages: [{ value: 25 }],
+      ages: [{ value: DEFAULT_AGE }],
       endDate: '',
       averagePrice: 'mid',
       intensity: 'balanced',
@@ -78,7 +71,7 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
     const targetCount = Math.min(numberOfPeople || 0, MAX_TRAVELERS);
 
     if (targetCount > currentCount) {
-      for (let i = currentCount; i < targetCount; i++) append({ value: 25 });
+      for (let i = currentCount; i < targetCount; i++) append({ value: DEFAULT_AGE });
     } else if (targetCount < currentCount) {
       for (let i = currentCount - 1; i >= targetCount; i--) remove(i);
     }
@@ -251,7 +244,6 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
                         id={`age-${field.id}`}
                         type="number"
                         min={0}
-                        max={MAX_AGE}
                         step={1}
                         aria-invalid={!!ageError}
                         aria-describedby={ageError ? `age-${field.id}-error` : undefined}

@@ -27,7 +27,7 @@ function IndexPage() {
           <StartChoices
             onStart={() => {
               track('trip_start_clicked', { mode: 'guided', source: 'hero' });
-              navigate({ to: '/onboarding' });
+              navigate({ to: '/discovery' });
             }}
           />
         }
@@ -35,7 +35,7 @@ function IndexPage() {
       <SampleItinerary
         onStart={() => {
           track('trip_start_clicked', { mode: 'guided', source: 'sample_itinerary' });
-          navigate({ to: '/onboarding' });
+          navigate({ to: '/discovery' });
         }}
       />
       <HowItWorks />

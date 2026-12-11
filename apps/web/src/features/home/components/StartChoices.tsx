@@ -15,7 +15,7 @@ export function StartChoices({ onStart }: StartChoicesProps) {
         className="flex min-h-14 cursor-pointer flex-col items-start rounded-card bg-cta px-6 py-4 text-left text-ink transition hover:brightness-105 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
       >
         <span className="text-base font-bold">Créer mon voyage</span>
-        <span className="mt-0.5 text-xs text-ink/85">4 questions pour cibler tes envies</span>
+        <span className="mt-0.5 text-xs text-ink/85">Tes repères, puis tu swipes</span>
       </button>
     </div>
   );

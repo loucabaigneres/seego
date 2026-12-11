@@ -26,4 +26,4 @@ export interface DragState {
   active: boolean;
 }
 
-export type LeavingDirection = 'like' | 'skip';
+export type LeavingDirection = 'like' | 'skip' | 'superlike';

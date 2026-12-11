@@ -1,3 +1,4 @@
+import { joinOptions } from '@/config/travelers';
 import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { trpc } from '@/lib/trpc';
@@ -33,8 +34,8 @@ export function useConfigureTrip(tripId: string | undefined) {
 
   const submit = async (data: TripFormValues) => {
     const { endDate, ...fields } = data;
-    const finalDietary = [...data.dietaryOptions, data.dietaryCustom].filter(Boolean).join(', ');
-    const finalMedical = [...data.medicalOptions, data.medicalCustom].filter(Boolean).join(', ');
+    const finalDietary = joinOptions(data.dietaryOptions, data.dietaryCustom);
+    const finalMedical = joinOptions(data.medicalOptions, data.medicalCustom);
 
     setIsSubmitting(true);
     // Keeps the form's progress bar on screen long enough to visibly reach 100 %.

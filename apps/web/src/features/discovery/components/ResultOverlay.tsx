@@ -19,6 +19,9 @@ interface ResultOverlayProps {
   onRestart: () => void
   onSave: () => void
   saveState: SaveState
+  /** "Pas cette ville": the selected city leaves the session. */
+  onReject: () => void
+  rejectState: SaveState
 }
 
 function flagged(country: string) {
@@ -35,6 +38,8 @@ export function ResultOverlay({
   onRestart,
   onSave,
   saveState,
+  onReject,
+  rejectState,
 }: ResultOverlayProps) {
   const shown = useEntrance()
   const titleId = useId()
@@ -164,6 +169,22 @@ export function ResultOverlay({
                     </div>
                   </section>
                 )}
+
+                <div className="flex flex-col items-end gap-1">
+                  <button
+                    type="button"
+                    onClick={onReject}
+                    disabled={rejectState.isPending}
+                    className="rounded-full px-3 py-1 text-xs font-semibold text-ink-muted underline-offset-4 transition hover:text-brand hover:underline disabled:opacity-40"
+                  >
+                    {rejectState.isPending ? 'Un instant…' : `Pas ${selected.city}, merci`}
+                  </button>
+                  {rejectState.isError && (
+                    <p role="alert" className="text-xs font-semibold text-brand">
+                      Impossible pour le moment. Réessaie dans un instant.
+                    </p>
+                  )}
+                </div>
 
                 <section>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pourquoi {selected.city}</h3>

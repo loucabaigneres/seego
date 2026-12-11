@@ -25,10 +25,10 @@ export interface AnalyticsEvents {
     has_month: boolean;
     has_duration: boolean;
     has_budget: boolean;
-    has_departure: boolean;
   };
   discovery_card_swiped: {
     liked: boolean;
+    super_liked: boolean;
     position: number;
     likes: number;
     place_id: string;
@@ -37,6 +37,8 @@ export interface AnalyticsEvents {
   };
   discovery_card_detail_opened: { position: number };
   discovery_city_vetoed: { city: string | null; position: number };
+  /** "Pas cette ville" on the result; `back_to_swipe`: no other city reached the threshold. */
+  discovery_destination_rejected: { city: string; rank: number; back_to_swipe: boolean };
   /** `goal`: opened by itself once the model is sure of the destination. */
   discovery_result_viewed: {
     likes: number;
