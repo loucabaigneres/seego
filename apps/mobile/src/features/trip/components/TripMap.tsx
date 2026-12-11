@@ -11,7 +11,7 @@ import { useTripMap } from '../hooks/useTripMap';
 import type { TripDay } from '../hooks/useTrip';
 import { CategoryFilter } from './CategoryFilter';
 import { MapPlaceCard } from './MapPlaceCard';
-import { PlacePin } from './PlacePin';
+import { PIN_SIZE, PlacePin, SELECTED_PIN_SIZE } from './PlacePin';
 
 export interface TripMapProps {
   /** The days picked in the day picker. */
@@ -92,7 +92,8 @@ export function TripMap({ days, height }: TripMapProps) {
                 coordinate={pin.coordinate}
                 title={pin.activity.locationName ?? pin.activity.title}
                 category={pin.category}
-                step={pin.step}
+                label={pin.repeated ? null : map.overview ? `J${pin.dayIndex}` : String(pin.step)}
+                shift={map.shifts.get(pin.id) ?? 0}
                 selected={selected}
                 onPress={() => map.select(pin.id)}
               />
@@ -100,9 +101,7 @@ export function TripMap({ days, height }: TripMapProps) {
           })}
         </MapView>
 
-        {selectedPin && (
-          <MapPlaceCard pin={selectedPin} onClose={map.clearSelection} />
-        )}
+        {selectedPin && <MapPlaceCard pin={selectedPin} onClose={map.clearSelection} />}
       </View>
     </View>
   );
@@ -112,12 +111,22 @@ interface PinMarkerProps {
   coordinate: { latitude: number; longitude: number };
   title: string;
   category: string | null;
-  step: number;
+  label: string | null;
+  /** Pin widths to the side, for places sharing a spot. */
+  shift: number;
   selected: boolean;
   onPress: () => void;
 }
 
-function PinMarker({ coordinate, title, category, step, selected, onPress }: PinMarkerProps) {
+function PinMarker({
+  coordinate,
+  title,
+  category,
+  label,
+  shift,
+  selected,
+  onPress,
+}: PinMarkerProps) {
   // Android snapshots the custom view into a bitmap: track it until its icon has been drawn,
   // then freeze it so the map does not redraw every pin on each frame.
   const [tracksViewChanges, setTracksViewChanges] = useState(true);
@@ -126,7 +135,9 @@ function PinMarker({ coordinate, title, category, step, selected, onPress }: Pin
     <Marker
       coordinate={coordinate}
       accessibilityLabel={title}
-      anchor={{ x: 0.5, y: 0.5 }}
+      // Google Maps shifts by `anchor` (a fraction of the pin), Apple Maps by `centerOffset` (points).
+      anchor={{ x: 0.5 - (shift * PIN_SIZE) / (selected ? SELECTED_PIN_SIZE : PIN_SIZE), y: 0.5 }}
+      centerOffset={{ x: shift * PIN_SIZE, y: 0 }}
       tracksViewChanges={tracksViewChanges}
       onPress={onPress}
       style={{ zIndex: selected ? 1 : 0 }}
@@ -135,7 +146,7 @@ function PinMarker({ coordinate, title, category, step, selected, onPress }: Pin
         onLayout={() => requestAnimationFrame(() => setTracksViewChanges(false))}
         collapsable={false}
       >
-        <PlacePin category={category} step={step} selected={selected} />
+        <PlacePin category={category} label={label} selected={selected} />
       </View>
     </Marker>
   );

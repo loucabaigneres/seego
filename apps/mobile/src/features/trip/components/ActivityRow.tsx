@@ -65,7 +65,7 @@ export function ActivityRow({ activity, onReplace }: ActivityRowProps) {
         )}
 
         {description !== '' && (
-          <Text variant="caption" tone="secondary" numberOfLines={2}>
+          <Text variant="caption" tone="secondary" numberOfLines={3}>
             {description}
           </Text>
         )}

@@ -55,6 +55,43 @@ export function tripPins<Activity extends PinnableActivity>(
   );
 }
 
+/** Same spot to about a metre: pins there would hide one another. */
+const spotKey = ({ latitude, longitude }: LatLng) =>
+  `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+
+/**
+ * Overview of several days: a place planned on several of them (the hotel, every night) keeps one
+ * pin, its first, flagged `repeated` since no single day stands for it.
+ */
+export function mergeRepeatedPlaces<
+  Pin extends { activity: { title: string }; coordinate: LatLng },
+>(pins: Pin[]): (Pin & { repeated: boolean })[] {
+  const byPlace = new Map<string, Pin & { repeated: boolean }>();
+  for (const pin of pins) {
+    const key = `${pin.activity.title}|${spotKey(pin.coordinate)}`;
+    const first = byPlace.get(key);
+    if (first) first.repeated = true;
+    else byPlace.set(key, { ...pin, repeated: false });
+  }
+  return [...byPlace.values()];
+}
+
+/**
+ * Pins sharing a spot are laid side by side on screen: how many pin widths each one is shifted
+ * (0 for a pin alone, -0.5 / 0.5 for a pair, -1 / 0 / 1 for three…), by pin id.
+ */
+export function sideBySideShifts(pins: { id: string; coordinate: LatLng }[]): Map<string, number> {
+  const bySpot = new Map<string, string[]>();
+  for (const pin of pins) {
+    const key = spotKey(pin.coordinate);
+    bySpot.set(key, [...(bySpot.get(key) ?? []), pin.id]);
+  }
+  const shifts = new Map<string, number>();
+  for (const ids of bySpot.values())
+    ids.forEach((id, index) => shifts.set(id, index - (ids.length - 1) / 2));
+  return shifts;
+}
+
 const CATEGORY_ORDER: PlaceCategory[] = ['hotel', 'activité', 'restaurant'];
 
 /** Categories present among the pins: hotel, activity, restaurant first, unknown ones after. */

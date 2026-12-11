@@ -1,10 +1,13 @@
-import * as WebBrowser from 'expo-web-browser';
-import { Pressable, View } from 'react-native';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { Pressable } from 'react-native';
 
-import { offerHost, placePhotos } from '@/domain/place';
-import { colors } from '@seego/ui';
+import { placePhotos } from '@/domain/place';
 import { ErrorState, Text } from '@/ui';
-import { ArrowSquareOutIcon } from '@/ui/icons';
 
 import { useDestinationResult } from '../hooks/useDestinationResult';
 import type { StartedSession } from '../hooks/useDiscoverySession';
@@ -31,8 +34,13 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
   const deck = useSwipeDeck(session, { onReady: openResult });
   const result = useDestinationResult(session.sessionId);
   const { detailsOpen, topCard } = deck;
-  const offerUrl = detailsOpen ? (topCard?.url ?? null) : null;
-  const host = offerHost(offerUrl);
+  // Open details take the whole screen: the card grows over the header and the buttons,
+  // which fade out early in the same motion (the buttons are drawn above the card).
+  const detailsProgress = useSharedValue(0);
+  const chromeStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(detailsProgress.get(), [0, 0.3], [1, 0], Extrapolation.CLAMP),
+  }));
+  const chromeTouches = detailsOpen && !deck.isFinished ? 'none' : 'auto';
   const photos = session.cards.slice(0, 2).flatMap((place) => placePhotos(place).slice(0, 1));
   const isPlaying = !deck.isFinished && !deck.hasFailed && !deck.isWaiting;
 
@@ -48,12 +56,14 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
 
   return (
     <>
-      <DeckHeader
-        progress={deck.progress.value}
-        ready={deck.progress.ready}
-        likeCount={deck.progressLikeCount}
-        onShowResult={result.open}
-      />
+      <Animated.View style={chromeStyle} pointerEvents={chromeTouches}>
+        <DeckHeader
+          progress={deck.progress.value}
+          ready={deck.progress.ready}
+          likeCount={deck.progressLikeCount}
+          onShowResult={result.open}
+        />
+      </Animated.View>
 
       {deck.hasFailed ? (
         <ErrorState
@@ -80,44 +90,37 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
           onDecide={deck.decide}
           detailsOpen={detailsOpen}
           onDetailsChange={deck.setDetailsOpen}
+          detailsProgress={detailsProgress}
         />
       )}
 
       {!deck.isFinished && (
-        <SwipeActions
-          onSkip={deck.skip}
-          onLike={deck.like}
-          onSuperLike={deck.superLike}
-          onDetails={deck.toggleDetails}
-          disabled={!isPlaying || deck.isLeaving}
-          detailsOpen={detailsOpen}
-          dragX={deck.dragX}
-        />
+        <Animated.View style={chromeStyle} pointerEvents={chromeTouches}>
+          <SwipeActions
+            onSkip={deck.skip}
+            onLike={deck.like}
+            onSuperLike={deck.superLike}
+            onDetails={deck.toggleDetails}
+            disabled={!isPlaying || deck.isLeaving}
+            dragX={deck.dragX}
+          />
+        </Animated.View>
       )}
 
       {isPlaying && (
-        // Fixed height: the deck keeps its size when the hint turns into a link.
-        <View className="h-11 items-center justify-center">
+        // Fixed height: the deck keeps its size when the hint turns into "not this city". The
+        // offer link is in the card's details.
+        <Animated.View
+          style={chromeStyle}
+          pointerEvents={chromeTouches}
+          className="h-11 items-center justify-center"
+        >
           {deck.rejectedCity ? (
             <Text variant="caption" className="text-center">
               {`Plus de ${deck.rejectedCity} : swipe encore un peu`}
             </Text>
-          ) : offerUrl ? (
-            <Pressable
-              role="link"
-              onPress={() => WebBrowser.openBrowserAsync(offerUrl)}
-              hitSlop={8}
-              className="flex-row items-center gap-1.5 active:opacity-80"
-            >
-              <Text variant="label" tone="brand" className="text-control" numberOfLines={1}>
-                {host ? `Voir l’offre sur ${host}` : 'Voir l’offre'}
-              </Text>
-              <ArrowSquareOutIcon size={16} color={colors.brand} />
-            </Pressable>
           ) : deck.swipeCount === 0 || !topCard?.city || !canVeto ? (
-            !detailsOpen && (
-              <Text variant="caption">Glisse la photo vers le haut pour les détails</Text>
-            )
+            <Text variant="caption">Glisse la photo vers le haut pour les détails</Text>
           ) : (
             // After the first card, the hint gives way to "not this city": the city is never
             // shown nor proposed again in this session.
@@ -128,12 +131,17 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
               hitSlop={8}
               className="active:opacity-80"
             >
-              <Text variant="label" tone="brand" className="text-control underline" numberOfLines={1}>
+              <Text
+                variant="label"
+                tone="brand"
+                className="text-control underline"
+                numberOfLines={1}
+              >
                 Pas {topCard.city}, merci
               </Text>
             </Pressable>
           )}
-        </View>
+        </Animated.View>
       )}
 
       <ResultSheet

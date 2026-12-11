@@ -83,7 +83,7 @@ export function ChoiceCard({
               {eyebrow}
             </Text>
           )}
-          <Text className="font-display text-[40px] leading-[42px] text-ink-inverse">{title}</Text>
+          <Text className="font-display text-[40px] leading-[42px] text-ink-inverse android:pb-2">{title}</Text>
           <Text className="font-sans text-[15px] leading-[21px] text-ink-inverse/85">
             {description}
           </Text>

@@ -33,8 +33,11 @@ describe('dragIntent', () => {
     expect(dragIntent(0, 8, false)).toBe('swipe');
   });
 
-  it('only moves the details of an expanded card', () => {
-    expect(dragIntent(8, 0, true)).toBe('expand');
+  it('moves the details of an expanded card dragged vertically, and swipes it sideways', () => {
+    expect(dragIntent(3, 8, true)).toBe('expand');
+    expect(dragIntent(3, -8, true)).toBe('expand');
+    expect(dragIntent(8, 3, true)).toBe('swipe');
+    expect(dragIntent(-8, -3, true)).toBe('swipe');
   });
 });
 

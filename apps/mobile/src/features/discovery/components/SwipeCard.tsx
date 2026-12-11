@@ -9,22 +9,34 @@ import Animated, {
   interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
   withSpring,
   withTiming,
+  useAnimatedReaction,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { categoryMeta, cleanDescription, placePhotos } from '@/domain/place';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
-import { colors } from '@seego/ui';
+import { colors, radii } from '@seego/ui';
 import { cn, IconButton, PhotoScrim, Tag, Text } from '@/ui';
 import { ImageIcon, MapPinIcon, XIcon } from '@/ui/icons';
 
 import { placeCategory, placeSubcategories, type DiscoveryPlace } from '../lib/discovery-place';
 import { dragIntent, photoTapTarget, settlesExpanded, swipeOutcome } from '../lib/swipe-gesture';
 import { PlaceDetails } from './PlaceDetails';
+
+/** The deck's size, and how far the top card grows on each side to cover the screen. */
+export interface DeckBounds {
+  width: number;
+  height: number;
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+export const NO_BOUNDS: DeckBounds = { width: 0, height: 0, top: 0, bottom: 0, left: 0, right: 0 };
 
 export interface SwipeCardHandle {
   /** Throws the card off screen (upwards for a super like), then calls `onDone`. */
@@ -33,13 +45,6 @@ export interface SwipeCardHandle {
   toggleDetails: () => void;
 }
 
-/** How far, in px, each card behind peeks out under the one before it. */
-const STACK_PEEK = 10;
-const STACK_SCALE_STEP = 0.04;
-const STACK_TIMING = { duration: 300, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
-/** The card that reaches the top grows past full size (scale 1.02), then settles. */
-const POP_OVERSHOOT = -0.5;
-const POP_TIMING = { duration: 200, easing: Easing.out(Easing.cubic) };
 const FLY_OUT_TIMING = { duration: 320, easing: Easing.in(Easing.ease) };
 /** The card tilts 0.05° per dragged pixel, up to 20° when it flies out. */
 const MAX_TILT = 20;
@@ -78,6 +83,9 @@ export interface SwipeCardProps {
   isExpanded?: boolean;
   /** Asks to open or close the details (drag, ⓘ, back button, screen reader). */
   onExpandedChange?: (expanded: boolean) => void;
+  bounds: SharedValue<DeckBounds>;
+  /** Top card only: mirrors how open its details are. */
+  detailsProgress?: SharedValue<number>;
   ref?: Ref<SwipeCardHandle>;
 }
 
@@ -89,17 +97,16 @@ export function SwipeCard({
   onDecide,
   isExpanded = false,
   onExpandedChange,
+  bounds,
+  detailsProgress,
   ref,
 }: SwipeCardProps) {
   const { width: screenWidth } = useWindowDimensions();
-  const [cardWidth, setCardWidth] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
   // Each card owns its motion: the card that leaves is unmounted, nothing has to be reset.
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const opacity = useSharedValue(1);
-  const stackPosition = useSharedValue(position);
-  const cardHeight = useSharedValue(0);
   /** 0 = photo only, 1 = photo on top and details under it. Follows the finger. */
   const expansion = useSharedValue(0);
   const expansionAtStart = useSharedValue(0);
@@ -117,13 +124,11 @@ export function SwipeCard({
   const description = cleanDescription(place.description);
   const location = [place.city, place.country].filter(Boolean).join(', ');
 
-  useEffect(() => {
-    stackPosition.set(
-      position === 0
-        ? withSequence(withTiming(POP_OVERSHOOT, POP_TIMING), withSpring(0))
-        : withTiming(position, STACK_TIMING),
-    );
-  }, [position, stackPosition]);
+  useAnimatedReaction(
+    () => expansion.get(),
+    (value) => detailsProgress?.set(value),
+    [detailsProgress],
+  );
 
   // The other photos only show on tap: load them as soon as the card reaches the top.
   useEffect(() => {
@@ -181,7 +186,7 @@ export function SwipeCard({
         }
         if (intent.get() === 'expand') {
           // The edge between photo and details stays under the finger.
-          const travel = cardHeight.get() * (1 - EXPANDED_PHOTO_RATIO);
+          const travel = bounds.get().height * (1 - EXPANDED_PHOTO_RATIO);
           if (travel > 0) {
             expansion.set(clamp(expansionAtStart.get() - event.translationY / travel, 0, 1));
           }
@@ -214,52 +219,79 @@ export function SwipeCard({
     .maxDistance(DRAG_START)
     .runOnJS(true)
     .onEnd((event, success) => {
-      if (!success || cardWidth === 0) return;
-      const target = photoTapTarget(event.x / cardWidth, photos.length);
+      // Read from the shared values: an onLayout state would re-render on every frame of the growth.
+      const edges = bounds.get();
+      const width = edges.width + expansion.get() * (edges.left + edges.right);
+      if (!success || width === 0) return;
+      const target = photoTapTarget(event.x / width, photos.length);
       if (target === 'previous') setPhotoIndex((index) => Math.max(0, index - 1));
       if (target === 'next') setPhotoIndex((index) => Math.min(photos.length - 1, index + 1));
     });
 
   const animatedStyle = useAnimatedStyle(() => {
     const x = translateX.get();
-    const stack = stackPosition.get();
     const tilt = interpolate(
       x,
       [-TILT_DISTANCE, TILT_DISTANCE],
       [-MAX_TILT, MAX_TILT],
       Extrapolation.CLAMP,
     );
+    // Opening, the card grows over the header and buttons until it covers the screen.
+    const grow = expansion.get();
+    const edges = bounds.get();
     return {
       opacity: opacity.get(),
+      top: -grow * edges.top,
+      bottom: -grow * edges.bottom,
+      left: -grow * edges.left,
+      right: -grow * edges.right,
       transform: [
         { translateX: x },
-        {
-          // The scale lifts the bottom edge by half the height lost: move down that much more.
-          translateY:
-            stack * (STACK_PEEK + (cardHeight.get() * STACK_SCALE_STEP) / 2) +
-            translateY.get() * VERTICAL_FOLLOW,
-        },
+        { translateY: translateY.get() * VERTICAL_FOLLOW },
         { rotate: `${tilt}deg` },
-        { scale: (1 - stack * STACK_SCALE_STEP) * (1 + lift.get() * LIFT_SCALE) },
+        { scale: 1 + lift.get() * LIFT_SCALE },
       ],
     };
   });
 
+  /** Card size at the current expansion: from the deck's size up to the whole screen. */
+  const grownSize = () => {
+    'worklet';
+    const edges = bounds.get();
+    const grow = expansion.get();
+    return {
+      width: edges.width + grow * (edges.left + edges.right),
+      height: edges.height + grow * (edges.top + edges.bottom),
+    };
+  };
+  const frameStyle = useAnimatedStyle(() => {
+    const grow = expansion.get();
+    return { borderRadius: (1 - grow) * radii.card, borderWidth: 1 - grow };
+  });
   // The photo shrinks from the bottom while the details rise into the space it frees.
   const photoStyle = useAnimatedStyle(() => ({
-    bottom: expansion.get() * cardHeight.get() * (1 - EXPANDED_PHOTO_RATIO),
+    bottom: expansion.get() * grownSize().height * (1 - EXPANDED_PHOTO_RATIO),
   }));
-  // Android reloads an expo-image each time its size changes, so a resized photo stays blank
-  // while the details move: it keeps the card's size, clipped and kept centred, instead.
+  // Android reloads an expo-image each time its size changes, which blanked the photo while the
+  // card grew: it keeps the deck's size, and a centred zoom makes it cover the photo frame.
   const imageStyle = useAnimatedStyle(() => {
-    const height = cardHeight.get();
+    const edges = bounds.get();
+    if (edges.height === 0) return { width: '100%', height: '100%' };
+    const size = grownSize();
+    const visibleHeight = size.height * (1 - expansion.get() * (1 - EXPANDED_PHOTO_RATIO));
+    const zoom = Math.max(1, size.width / edges.width, visibleHeight / edges.height);
     return {
-      height: height > 0 ? height : '100%',
-      transform: [{ translateY: (-expansion.get() * height * (1 - EXPANDED_PHOTO_RATIO)) / 2 }],
+      width: edges.width,
+      height: edges.height,
+      transform: [
+        { translateX: (size.width - edges.width) / 2 },
+        { translateY: (visibleHeight - edges.height) / 2 },
+        { scale: zoom },
+      ],
     };
   });
   const detailsStyle = useAnimatedStyle(() => {
-    const height = cardHeight.get() * (1 - EXPANDED_PHOTO_RATIO);
+    const height = grownSize().height * (1 - EXPANDED_PHOTO_RATIO);
     return { height, transform: [{ translateY: (1 - expansion.get()) * height }] };
   });
   const overlayStyle = useAnimatedStyle(() => ({
@@ -269,10 +301,6 @@ export function SwipeCard({
 
   return (
     <Animated.View
-      onLayout={(event) => {
-        setCardWidth(event.nativeEvent.layout.width);
-        cardHeight.set(event.nativeEvent.layout.height);
-      }}
       // Expanded, the details' own controls must be reachable one by one.
       accessible={isTop && !isExpanded}
       aria-hidden={!isTop}
@@ -286,8 +314,7 @@ export function SwipeCard({
       // Motion only: on web, Reanimated's prebuilt views ignore `className`.
       style={[StyleSheet.absoluteFill, animatedStyle]}
     >
-      {/* The border keeps the crema details apart from the crema screen. */}
-      <View className="flex-1 overflow-hidden rounded-card border border-line bg-ink">
+      <Animated.View style={[styles.frame, frameStyle]}>
         <GestureDetector gesture={Gesture.Race(createPan(), tap)}>
           <Animated.View style={[styles.photo, photoStyle]}>
             {/* Only for a missing or broken photo: kept behind every photo, it showed through the cross-fade. */}
@@ -402,14 +429,21 @@ export function SwipeCard({
             onPress={() => settleDetails(false)}
           />
         </Animated.View>
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
-  image: { position: 'absolute', top: 0, left: 0, right: 0 },
+  // The border keeps the crema details apart from the crema screen; both fade as the card grows.
+  frame: {
+    flex: 1,
+    overflow: 'hidden',
+    backgroundColor: colors.ink.DEFAULT,
+    borderColor: colors.line.DEFAULT,
+  },
+  image: { position: 'absolute', top: 0, left: 0 },
   details: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // Under the photo progress bars.
   close: { position: 'absolute', top: 24, right: 12 },
