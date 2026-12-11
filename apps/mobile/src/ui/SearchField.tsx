@@ -5,6 +5,7 @@ import { colors } from '@seego/ui';
 import { cn } from './cn';
 import { IconButton } from './IconButton';
 import { MagnifyingGlassIcon, XIcon } from './icons';
+import { MAX_FONT_SCALE } from './Text';
 
 export interface SearchFieldProps {
   value: string;
@@ -25,6 +26,7 @@ export function SearchField({ value, onChangeText, placeholder, className }: Sea
     >
       <MagnifyingGlassIcon size={20} color={colors.ink.muted} />
       <TextInput
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
         role="searchbox"
         aria-label={placeholder}
         value={value}

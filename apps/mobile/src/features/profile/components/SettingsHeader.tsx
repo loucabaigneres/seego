@@ -13,7 +13,7 @@ export function SettingsHeader({ title = 'Réglages' }: { title?: string }) {
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
         className="-ml-2.5"
       />
-      <Text variant="title" role="heading" className="text-[42px] leading-[44px]">
+      <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
         {title}
       </Text>
     </View>

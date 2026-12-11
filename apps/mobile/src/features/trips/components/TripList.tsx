@@ -58,7 +58,7 @@ function BlankTicket() {
         </View>
       </View>
       <View className="gap-2">
-        <Text variant="title" className="text-[30px] leading-8 text-line-strong">
+        <Text variant="title" className="text-[26px] leading-7 text-line-strong">
           Ta prochaine escapade
         </Text>
         <Text variant="caption" className="text-[10px] tracking-[1.4px] text-line-strong">
@@ -75,7 +75,7 @@ function NoTrips({ groupLinks }: { groupLinks?: ReactNode }) {
     <View className="gap-12 pt-6">
       <BlankTicket />
       <View className="items-center gap-2.5">
-        <Text variant="title" role="heading" className="text-center text-[30px] leading-[34px]">
+        <Text variant="title" role="heading" className="text-center text-[26px] leading-[30px]">
           Pas encore de voyage
         </Text>
         <Text tone="muted" className="max-w-[310px] text-center">
@@ -116,7 +116,7 @@ export function TripList({ groupJoin, groupCreate, groupLinks }: TripListProps) 
     <View className="gap-6">
       <View className="gap-1">
         {!isLoading && !hasFailed && <Text variant="overline">{tripsOverline(trips)}</Text>}
-        <Text variant="title" role="heading" className="text-[42px] leading-[44px]">
+        <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
           Voyages
         </Text>
       </View>

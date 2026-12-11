@@ -100,7 +100,7 @@ export function GuestInvite({ variant }: { variant: keyof typeof VARIANTS }) {
   const { pageTitle, overline, title, body, Visual } = VARIANTS[variant];
   return (
     <View className="flex-1 gap-8">
-      <Text variant="title" role="heading" className="text-[42px] leading-[44px]">
+      <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
         {pageTitle}
       </Text>
 
@@ -108,7 +108,7 @@ export function GuestInvite({ variant }: { variant: keyof typeof VARIANTS }) {
         <Visual />
         <View className="gap-3">
           <Text variant="overline">{overline}</Text>
-          <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
+          <Text variant="title" role="heading" className="text-[30px] leading-[32px]">
             {title}
           </Text>
           <Text tone="muted">{body}</Text>

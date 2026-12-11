@@ -236,7 +236,7 @@ export function Participants({
           <Text variant="overline" tone="brand" numberOfLines={1}>
             {tripDisplayTitle(trip)}
           </Text>
-          <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
+          <Text variant="title" role="heading" className="text-[30px] leading-[32px]">
             Participants
           </Text>
         </View>

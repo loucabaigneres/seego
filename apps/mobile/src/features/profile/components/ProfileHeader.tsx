@@ -37,7 +37,7 @@ export function ProfileHeader({ user }: { user: ProfileUser }) {
       )}
 
       <View className="flex-1">
-        <Text variant="section" role="heading" numberOfLines={1} className="text-[32px] leading-[34px]">
+        <Text variant="section" role="heading" numberOfLines={1} className="text-[28px] leading-[30px]">
           {user.name || 'Voyageur'}
         </Text>
         <Text tone="muted" numberOfLines={1} className="text-[15px]">

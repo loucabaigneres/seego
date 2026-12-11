@@ -25,7 +25,7 @@ export default function TripsScreen() {
 
   if (!isSignedIn) {
     return (
-      <Screen edges={['top']}>
+      <Screen scroll edges={['top']}>
         <GuestInvite variant="trips" />
       </Screen>
     );

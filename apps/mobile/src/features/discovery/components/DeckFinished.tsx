@@ -47,7 +47,7 @@ export function DeckFinished({
           <TiltedPhoto uri={photos[0]} className="left-0 -rotate-12" />
           <TiltedPhoto uri={photos[1]} className="right-0 rotate-[10deg]" />
           <View className="absolute left-[75px] top-[10px] h-[200px] w-[150px] items-center justify-center gap-0.5 rounded-card bg-brand">
-            <Text variant="display" tone="inverse" className="text-[72px] leading-[72px]">
+            <Text variant="display" tone="inverse" className="text-[60px] leading-[60px]">
               {seenCount}
             </Text>
             <Text variant="overline" tone="accent" className="text-[10px]">
@@ -56,7 +56,7 @@ export function DeckFinished({
           </View>
         </View>
         <View className="items-center gap-3">
-          <Text variant="title" role="heading" className="text-center text-[34px] leading-[38px]">
+          <Text variant="title" role="heading" className="text-center text-[30px] leading-[34px]">
             Tu as parcouru tous les lieux !
           </Text>
           <Text tone="muted" className="text-center">

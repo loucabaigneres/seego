@@ -21,7 +21,7 @@ export function RemoveMemberSheet({ removal, tripTitle }: { removal: Removal; tr
     <Sheet visible={removal.pending !== null} onClose={removal.close}>
       <View role="alert" className="items-center gap-4">
         <Avatar name={name} index={shown.index} size="xl" className="mt-2.5" />
-        <Text variant="section" role="heading" className="text-center text-[30px] leading-[34px]">
+        <Text variant="section" role="heading" className="text-center text-[26px] leading-[30px]">
           Retirer {first} du groupe ?
         </Text>
         <Text tone="muted" className="max-w-[310px] text-center">

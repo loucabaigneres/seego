@@ -76,7 +76,7 @@ export function JoinCode({ initialCode = '', error }: { initialCode?: string; er
           <Text variant="overline" tone="brand">
             Voyage de groupe
           </Text>
-          <Text variant="title" role="heading" className="text-[38px] leading-10">
+          <Text variant="title" role="heading" className="text-[32px] leading-[34px]">
             Rejoindre un voyage
           </Text>
           <Text tone="muted">Entre le code que ton ami t’a envoyé. Il est valable 24 h.</Text>

@@ -36,7 +36,7 @@ export function HomeHero({ userName }: HomeHeroProps) {
 
       <View className="gap-2.5 pt-1">
         <Text variant="overline">Ton voyage commence ici</Text>
-        <Text role="heading" className="font-display text-[42px] leading-[44px] text-ink android:pb-2">
+        <Text role="heading" className="font-display text-[36px] leading-[38px] text-ink android:pb-2">
           {'On part où,\ncette fois ?'}
         </Text>
       </View>
