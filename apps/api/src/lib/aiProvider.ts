@@ -6,7 +6,7 @@ import { AnalysisError } from './aiAnalysis.js';
 
 /**
  * Registry centralizing all AI providers used in the project.
- * Identifiers format: `${provider}:${model}` (e.g. `mistral:mistral-medium-latest`).
+ * Identifiers format: `${provider}:${model}` (e.g. `mistral:mistral-small-2603`).
  */
 const registry = createProviderRegistry({
   mistral: createMistral({

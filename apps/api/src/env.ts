@@ -43,9 +43,9 @@ const envSchema = z.object({
     .string()
     .regex(
       /^mistral:.+$/,
-      'AI_MODEL must be a Mistral model, "mistral:model" (e.g., "mistral:mistral-medium-latest")',
+      'AI_MODEL must be a Mistral model, "mistral:model" (e.g., "mistral:mistral-small-2603")',
     )
-    .default('mistral:mistral-medium-latest'),
+    .default('mistral:mistral-small-2603'),
   MISTRAL_API_KEY: z.string().min(1).optional(),
 
   RESEND_API_KEY: z.string().startsWith('re_', 'RESEND_API_KEY must start with "re_"'),
