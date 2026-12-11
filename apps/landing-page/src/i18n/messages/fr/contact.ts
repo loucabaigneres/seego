@@ -1,0 +1,25 @@
+export const contact = {
+  eyebrow: 'Nous contacter',
+  title: 'Une question, une idée, un partenariat ?',
+  body: 'Écris-nous, on lit tous les messages et on te répond par e-mail.',
+  subjectLabel: 'Objet',
+  subjectPlaceholder: 'Partenariat, question, bug…',
+  emailLabel: 'Ton e-mail',
+  emailPlaceholder: 'ton@email.com',
+  messageLabel: 'Ton message',
+  messagePlaceholder: 'Raconte-nous…',
+  submit: 'Envoyer',
+  loading: 'Envoi…',
+  subjectRequired: 'Indique l’objet de ton message.',
+  invalidEmail: 'Hmm, cette adresse e-mail ne semble pas valide.',
+  messageTooShort: 'Ton message est un peu court (10 caractères minimum).',
+  serverError: 'Oups, le message n’est pas parti. Réessaie dans un instant.',
+  sentTitle: 'Message envoyé !',
+  sentBody: 'Merci, on revient vers toi très vite par e-mail.',
+  sendAnother: 'Envoyer un autre message',
+  // Notice under the form.
+  noticeBefore:
+    'Ton e-mail et ton message nous servent uniquement à te répondre. Plus d’infos dans notre ',
+  noticeLink: 'politique de confidentialité',
+  noticeAfter: '.',
+};

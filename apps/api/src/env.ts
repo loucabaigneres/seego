@@ -43,9 +43,9 @@ const envSchema = z.object({
     .string()
     .regex(
       /^(google|mistral):.+$/,
-      'AI_MODEL must follow the "provider:model" format (e.g., "google:gemini-flash-lite-latest")',
+      'AI_MODEL must follow the "provider:model" format (e.g., "mistral:mistral-medium-latest")',
     )
-    .default('google:gemini-flash-lite-latest'),
+    .default('mistral:mistral-medium-latest'),
   GEMINI_API_KEY: z.string().min(1).optional(),
   MISTRAL_API_KEY: z.string().min(1).optional(),
 

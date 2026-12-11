@@ -11,6 +11,7 @@ import * as z from 'zod';
 import { getAccessibleTrip, requireCallerIdentity } from '../lib/tripAccess.js';
 import { createTRPCRouter, protectedProcedure, publicProcedure, rateLimited } from './init.js';
 import { adminRouter } from './routers/admin.js';
+import { contactRouter } from './routers/contact.js';
 import { discoveryRouter } from './routers/discovery.js';
 import { groupRouter } from './routers/group.js';
 import { inspirationRouter } from './routers/inspiration.js';
@@ -199,6 +200,7 @@ export const appRouter = createTRPCRouter({
   inspiration: inspirationRouter,
   onboarding: onboardingRouter,
   waitlist: waitlistRouter,
+  contact: contactRouter,
   admin: adminRouter,
 });
 

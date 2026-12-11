@@ -7,7 +7,7 @@ import { AnalysisError } from './aiAnalysis.js';
 
 /**
  * Registry centralizing all AI providers used in the project.
- * Identifiers format: `${provider}:${model}` (e.g. `google:gemini-flash-lite-latest`).
+ * Identifiers format: `${provider}:${model}` (e.g. `mistral:mistral-medium-latest`).
  */
 const registry = createProviderRegistry({
   google: createGoogle({
