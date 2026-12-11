@@ -1,4 +1,4 @@
-import { activity, trip, tripDay, tripMembers, user } from '@seego/database';
+import { trip, tripMembers, user } from '@seego/database';
 import { TRPCError } from '@trpc/server';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import crypto from 'node:crypto';
@@ -22,10 +22,12 @@ export function generateInvitePayload() {
   return { inviteCode, inviteCodeExpiresAt };
 }
 
-/** The caller's row in `trip_members` for this trip, if any. */
-function findMembership(ctx: { db: Context['db']; user: { id: string } }, tripId: string) {
+/** The caller's row in `trip_members` for this trip, if any. A deleted trip has no members. */
+export function findMembership(ctx: { db: Context['db']; user: { id: string } }, tripId: string) {
+  const liveTrips = ctx.db.select({ id: trip.id }).from(trip).where(isNull(trip.deletedAt));
   return ctx.db.query.tripMembers.findFirst({
-    where: (tm, { and, eq }) => and(eq(tm.tripId, tripId), eq(tm.userId, ctx.user.id)),
+    where: (tm, { and, eq, inArray }) =>
+      and(eq(tm.tripId, tripId), eq(tm.userId, ctx.user.id), inArray(tm.tripId, liveTrips)),
   });
 }
 
@@ -74,7 +76,7 @@ export const groupRouter = createTRPCRouter({
 
       if (input?.tripId) {
         const existingTrip = await ctx.db.query.trip.findFirst({
-          where: (t, { eq }) => eq(t.id, input.tripId!),
+          where: (t, { and, eq, isNull }) => and(eq(t.id, input.tripId!), isNull(t.deletedAt)),
         });
 
         if (!existingTrip) {
@@ -363,19 +365,12 @@ export const groupRouter = createTRPCRouter({
         });
       }
 
-      const days = await ctx.db
-        .select({ id: tripDay.id })
-        .from(tripDay)
-        .where(eq(tripDay.tripId, input.tripId));
-
-      const dayIds = days.map((d) => d.id);
-      if (dayIds.length > 0) {
-        await ctx.db.delete(activity).where(inArray(activity.tripDayId, dayIds));
-        await ctx.db.delete(tripDay).where(eq(tripDay.tripId, input.tripId));
-      }
-
-      await ctx.db.delete(tripMembers).where(eq(tripMembers.tripId, input.tripId));
-      await ctx.db.delete(trip).where(eq(trip.id, input.tripId));
+      // Soft delete, like user.deleteTrip: the trip and its members stay in the database, hidden
+      // everywhere by `deleted_at` (findMembership ignores the trip from now on).
+      await ctx.db
+        .update(trip)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(trip.id, input.tripId), isNull(trip.deletedAt)));
 
       return { success: true };
     }),

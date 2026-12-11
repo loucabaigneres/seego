@@ -1,19 +1,19 @@
 import { schema } from '@seego/database';
-import { and, asc, eq, inArray, like, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, like, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { db as appDb } from '../db.js';
 
 const {
+  account,
   accountErasure,
   activity,
-  generatedDocument,
   importedInspiration,
   legacyDiscoveryContent,
   paymentTransaction,
   placeDetails,
   places,
+  session,
   swipes,
   trip,
-  tripDay,
   tripMembers,
   user,
   verification,
@@ -35,13 +35,13 @@ export interface OtherMember {
 export interface OwnedTripsPlan {
   /** Group trips other members still use: they get a new owner. */
   transfers: { tripId: string; newOwnerId: string }[];
-  /** Trips nobody else is in: deleted with the account. */
+  /** Trips nobody else is in: soft-deleted with the account (kept, hidden by `deleted_at`). */
   deletions: string[];
 }
 
 /**
  * What happens to the trips the deleted user owns: a trip with other members goes to the member
- * who joined first, so they keep it; any other trip is deleted.
+ * who joined first, so they keep it; any other trip is soft-deleted.
  */
 export function planOwnedTrips(owned: OwnedTrip[], otherMembers: OtherMember[]): OwnedTripsPlan {
   const plan: OwnedTripsPlan = { transfers: [], deletions: [] };
@@ -55,16 +55,50 @@ export function planOwnedTrips(owned: OwnedTrip[], otherMembers: OtherMember[]):
   return plan;
 }
 
-/** Deletes trips with everything hanging off them (days, activities, documents, payments). */
-async function deleteTrips(tx: Transaction, tripIds: string[]) {
+/**
+ * Soft-deletes trips: they stay in the database with their days, activities and documents, hidden
+ * everywhere by `deleted_at` (a trip already deleted keeps its date).
+ */
+async function softDeleteTrips(tx: Transaction, tripIds: string[]) {
   if (tripIds.length === 0) return;
-  const days = tx.select({ id: tripDay.id }).from(tripDay).where(inArray(tripDay.tripId, tripIds));
-  await tx.delete(activity).where(inArray(activity.tripDayId, days));
-  await tx.delete(tripDay).where(inArray(tripDay.tripId, tripIds));
-  await tx.delete(generatedDocument).where(inArray(generatedDocument.tripId, tripIds));
-  await tx.delete(paymentTransaction).where(inArray(paymentTransaction.tripId, tripIds));
-  // trip_members and user_onboarding follow by cascade.
-  await tx.delete(trip).where(inArray(trip.id, tripIds));
+  await tx
+    .update(trip)
+    .set({ deletedAt: sql`coalesce(${trip.deletedAt}, now())`, updatedAt: new Date() })
+    .where(inArray(trip.id, tripIds));
+}
+
+/** Health and diet answers of the trips the user filled in: never kept after the account. */
+async function clearSensitiveTripData(tx: Transaction, tripIds: string[]) {
+  if (tripIds.length === 0) return;
+  await tx
+    .update(trip)
+    .set({ dietaryRestrictions: null, medicalConditions: null })
+    .where(inArray(trip.id, tripIds));
+}
+
+/** `ban_reason` of an anonymised account: marks it, and Better Auth refuses any sign-in. */
+export const ACCOUNT_DELETED_REASON = 'account_deleted';
+
+/** Name shown wherever an anonymised account still appears. */
+export const DELETED_USER_NAME = 'Utilisateur supprimé';
+
+/**
+ * The `user` row once anonymised: nothing left that identifies the person. The e-mail stays unique
+ * (`.invalid` is a reserved domain, it can never receive mail) and frees the real address for a
+ * new account.
+ */
+export function anonymizedUser(userId: string, now: Date = new Date()) {
+  return {
+    name: DELETED_USER_NAME,
+    email: `deleted-${userId}@deleted.invalid`,
+    emailVerified: false,
+    image: null,
+    role: 'traveler',
+    banned: true,
+    banReason: ACCOUNT_DELETED_REASON,
+    banExpires: null,
+    updatedAt: now,
+  };
 }
 
 /**
@@ -142,18 +176,24 @@ export function isSessionFresh(createdAt: Date, now: number = Date.now()): boole
 }
 
 export interface DeleteAccountResult {
+  /** Trips soft-deleted with the account. */
   deletedTrips: number;
   transferredTrips: number;
 }
 
 /**
- * Erases a user and their data (GDPR right to erasure, App Store guideline 5.1.1(v)), in one
- * transaction: either everything goes or nothing does. Several tables hold a `user_id` without a
- * foreign key, so they are cleaned here explicitly; the rest follows by cascade when the `user`
- * row goes (sessions, linked accounts, trip memberships, onboarding answers).
+ * Deletes a user's account (GDPR right to erasure, App Store guideline 5.1.1(v)) in one
+ * transaction: either everything is done or nothing is.
+ *
+ * The `user` row is anonymised, not deleted, so the user's trips stay in the database: soft-deleted
+ * (`deleted_at`), still pointing to that anonymous row, without their health and diet answers.
+ * Group trips other members use are handed over. Everything else that identifies the person is
+ * erased: sign-in methods, sessions, swipes, imported inspirations and places, payments, pending
+ * codes, and their memberships in other people's trips.
  *
  * The user ID is recorded in `privacy.account_erasure`, out of the backups, so that a restore can
- * run this again for every account erased since the backup. Idempotent: an absent user is a no-op.
+ * run this again for every account deleted since the backup. Idempotent: an absent or already
+ * anonymised user is a no-op.
  */
 export async function deleteAccount(db: Database, userId: string): Promise<DeleteAccountResult> {
   return db.transaction(async (tx) => {
@@ -161,14 +201,25 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
     // them (trip.user_id has no foreign key). Deletions are rare, the wait is negligible.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${ACCOUNT_DELETION_LOCK})`);
 
-    const [account] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
-    if (!account) return { deletedTrips: 0, transferredTrips: 0 };
+    const [existing] = await tx
+      .select({ email: user.email, banReason: user.banReason })
+      .from(user)
+      .where(eq(user.id, userId));
+    if (!existing || existing.banReason === ACCOUNT_DELETED_REASON) {
+      return { deletedTrips: 0, transferredTrips: 0 };
+    }
 
     // Trips the user owns, soft-deleted ones included.
-    const owned = await tx.select({ id: trip.id }).from(trip).where(eq(trip.userId, userId));
+    const owned = await tx
+      .select({ id: trip.id, deletedAt: trip.deletedAt })
+      .from(trip)
+      .where(eq(trip.userId, userId));
     const ownedIds = owned.map((row) => row.id);
+    // Only a live trip is handed over: a group trip its host already deleted keeps its members
+    // but stays deleted, with the anonymised account.
+    const liveIds = owned.filter((row) => row.deletedAt === null).map((row) => row.id);
     const otherMembers =
-      ownedIds.length === 0
+      liveIds.length === 0
         ? []
         : await tx
             .select({
@@ -177,7 +228,7 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
               joinedAt: tripMembers.joinedAt,
             })
             .from(tripMembers)
-            .where(and(inArray(tripMembers.tripId, ownedIds), ne(tripMembers.userId, userId)))
+            .where(and(inArray(tripMembers.tripId, liveIds), ne(tripMembers.userId, userId)))
             .orderBy(asc(tripMembers.joinedAt));
     const plan = planOwnedTrips(owned, otherMembers);
 
@@ -191,7 +242,17 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
       if (promoted.length === 0) throw new Error(`Trip ${tripId}: heir ${newOwnerId} not found`);
       await tx.update(trip).set({ userId: newOwnerId }).where(eq(trip.id, tripId));
     }
-    await deleteTrips(tx, plan.deletions);
+    await softDeleteTrips(tx, plan.deletions);
+    await clearSensitiveTripData(tx, ownedIds);
+    // Memberships in other people's trips (and in the trips just handed over) go; the ones of the
+    // soft-deleted trips stay with them.
+    await tx
+      .delete(tripMembers)
+      .where(
+        plan.deletions.length === 0
+          ? eq(tripMembers.userId, userId)
+          : and(eq(tripMembers.userId, userId), notInArray(tripMembers.tripId, plan.deletions)),
+      );
 
     await tx.delete(swipes).where(eq(swipes.userId, userId));
     await tx.delete(importedInspiration).where(eq(importedInspiration.userId, userId));
@@ -201,12 +262,15 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
     // this erasure, which migration 0010 allows for this transaction only.
     await tx.execute(sql`SET LOCAL seego.legacy_erasure = 'on'`);
     await tx.delete(legacyDiscoveryContent).where(eq(legacyDiscoveryContent.ownerUserId, userId));
-    await deleteVerifications(tx, userId, account.email);
+    await deleteVerifications(tx, userId, existing.email);
+    // Sign-in methods (password, Apple / Google links and tokens) and open sessions (IP, browser).
+    await tx.delete(account).where(eq(account.userId, userId));
+    await tx.delete(session).where(eq(session.userId, userId));
 
     // Backups taken before now still hold the account: the journal lets a restore erase it again
     // (scripts/apply-erasures.ts). Written in this transaction, so only a done erasure is listed.
     await tx.insert(accountErasure).values({ userId }).onConflictDoNothing();
-    await tx.delete(user).where(eq(user.id, userId));
+    await tx.update(user).set(anonymizedUser(userId)).where(eq(user.id, userId));
 
     return { deletedTrips: plan.deletions.length, transferredTrips: plan.transfers.length };
   });

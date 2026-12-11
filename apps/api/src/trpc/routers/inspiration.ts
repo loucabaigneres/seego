@@ -1,5 +1,5 @@
 import { TRPCError } from '@trpc/server';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import * as z from 'zod';
 import { upsertImportedPlace } from '../../lib/importedPlaces.js';
 import { analyzeUrl } from '../../lib/inspiration/analyze.js';
@@ -181,7 +181,9 @@ export const inspirationRouter = createTRPCRouter({
       const [tripRow] = await ctx.db
         .select({ id: trip.id })
         .from(trip)
-        .where(and(eq(trip.id, input.tripId), eq(trip.userId, ctx.user.id)));
+        .where(
+          and(eq(trip.id, input.tripId), eq(trip.userId, ctx.user.id), isNull(trip.deletedAt)),
+        );
 
       if (!tripRow) {
         throw new TRPCError({ code: 'NOT_FOUND', message: "Ce voyage n'existe pas." });

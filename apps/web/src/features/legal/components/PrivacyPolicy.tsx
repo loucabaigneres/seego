@@ -176,8 +176,9 @@ export function PrivacyPolicy() {
       <LegalSection title="6. Durée de conservation">
         <LegalList
           items={[
-            'Compte, préférences, voyages et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
-            'Sauvegardes de la base de données : 30 jours. Après la suppression de ton compte, tes données peuvent y rester jusqu’à 30 jours, chiffrées et utilisées seulement pour restaurer le service en cas d’incident ; si une sauvegarde est restaurée, ton compte est effacé à nouveau avant la remise en service.',
+            'Compte, préférences et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
+            'Voyages : un voyage que tu supprimes n’est plus visible, ni par toi ni par les membres du groupe, mais il reste enregistré dans notre base, rattaché à ton compte. Quand tu supprimes ton compte, tes voyages y restent aussi, sans lien avec ton identité : ton compte est anonymisé (nom, adresse e-mail, photo et informations de connexion effacés) et les informations de santé et d’alimentation que tu as saisies sont effacées.',
+            'Sauvegardes de la base de données : 30 jours. Après la suppression de ton compte, tes données peuvent y rester jusqu’à 30 jours, chiffrées et utilisées seulement pour restaurer le service en cas d’incident ; si une sauvegarde est restaurée, ton compte est supprimé et anonymisé à nouveau avant la remise en service.',
             'Session de connexion : elle expire après 7 jours sans utilisation. L’adresse IP et le navigateur enregistrés avec elle sont effacés à ta déconnexion ou à la suppression de ton compte.',
             'Codes de confirmation envoyés par e-mail : 10 minutes.',
             'Données de mesure d’audience PostHog : 13 mois maximum ; enregistrements de sessions (replay) : 30 jours maximum.',

@@ -6,15 +6,16 @@
  *   DATABASE_URL=postgres://... pnpm --filter @seego/api apply-erasures [--dry-run]
  *
  * The journal `privacy.account_erasure` is filled by `deleteAccount` and is not part of the
- * backups, so the restore left it as it was. Each listed account still present in the database
- * is erased with the same `deleteAccount` as the app (group trips handed over, imported places
- * detached...), one transaction per account. Safe to run several times.
+ * backups, so the restore left it as it was. Each listed account the backup brought back (present
+ * and not anonymised) is deleted again with the same `deleteAccount` as the app (account
+ * anonymised, trips soft-deleted or handed over, imported places detached...), one transaction per
+ * account. Safe to run several times.
  *
  * `--dry-run` only lists the accounts that would be erased.
  */
 import { createClient, schema } from '@seego/database';
-import { asc, inArray } from 'drizzle-orm';
-import { deleteAccount } from '../lib/account/deleteAccount.js';
+import { and, asc, inArray, isNull, ne, or } from 'drizzle-orm';
+import { ACCOUNT_DELETED_REASON, deleteAccount } from '../lib/account/deleteAccount.js';
 
 const dryRun = process.argv.includes('--dry-run');
 const { DATABASE_URL } = process.env;
@@ -40,9 +41,13 @@ const present =
             .select({ id: user.id })
             .from(user)
             .where(
-              inArray(
-                user.id,
-                journal.map((entry) => entry.userId),
+              and(
+                inArray(
+                  user.id,
+                  journal.map((entry) => entry.userId),
+                ),
+                // Already anonymised: nothing to do again.
+                or(isNull(user.banReason), ne(user.banReason, ACCOUNT_DELETED_REASON)),
               ),
             )
         ).map((row) => row.id),
@@ -60,7 +65,7 @@ for (const { userId, erasedAt } of toErase) {
   }
   const result = await deleteAccount(db, userId);
   console.log(
-    `  erased ${userId} (erased ${erasedAt.toISOString()}): ${result.deletedTrips} trips deleted, ${result.transferredTrips} handed over`,
+    `  erased ${userId} (erased ${erasedAt.toISOString()}): ${result.deletedTrips} trips soft-deleted, ${result.transferredTrips} handed over`,
   );
 }
 

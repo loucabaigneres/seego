@@ -3,9 +3,9 @@ import { FIELD_CLASS, LABEL_CLASS } from '@/components/formStyles';
 import { DELETE_CONFIRMATION, isDeleteConfirmed, useDeleteAccount } from '../hooks/useDeleteAccount';
 
 const ERASED = [
-  'ton profil et tes informations de connexion',
-  'tes voyages, avec leurs jours et activités',
+  'ton profil (nom, e-mail, photo) et tes informations de connexion',
   'tes lieux likés et tes inspirations importées',
+  'les informations de santé et d’alimentation saisies dans tes voyages',
 ];
 
 /** "Delete my account" block of the settings tab: warning, typed confirmation, then deletion. */
@@ -50,6 +50,10 @@ export function DeleteAccountSection() {
             <li key={item}>{item}</li>
           ))}
         </ul>
+        <p className="text-ink-muted">
+          Tes voyages ne seront plus visibles, mais restent enregistrés sans lien avec ton
+          identité.
+        </p>
         <p className="text-ink-muted">
           Les voyages de groupe que tu as créés restent aux autres membres : le plus ancien en
           devient l'organisateur.

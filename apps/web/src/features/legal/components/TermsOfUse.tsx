@@ -143,9 +143,12 @@ export function TermsOfUse() {
       <LegalSection title="11. Suppression du compte">
         <p>
           Tu peux supprimer ton compte à tout moment, depuis les Paramètres de l’application mobile
-          ou ton espace sur le site. Tes données (profil, préférences, voyages, inspirations) sont
-          alors effacées. Tu es retiré des voyages de groupe ; un voyage de groupe que tu as créé
-          est confié à un autre membre s’il en reste, sinon il est supprimé.
+          ou ton espace sur le site. Ton profil, tes préférences et tes inspirations sont alors
+          effacés et ton compte est anonymisé. Tes voyages ne sont plus visibles mais restent
+          enregistrés sans lien avec ton identité, comme le décrit la{' '}
+          <PrivacyLink>politique de confidentialité</PrivacyLink>. Tu es retiré des voyages de
+          groupe ; un voyage de groupe que tu as créé est confié à un autre membre s’il en reste,
+          sinon il est supprimé comme tes autres voyages.
         </p>
       </LegalSection>
 

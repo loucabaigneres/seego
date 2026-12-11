@@ -83,6 +83,7 @@ export const userRouter = createTRPCRouter({
         title: trip.title,
         destination: trip.destination,
         status: trip.status,
+        isGroup: trip.isGroup,
         createdAt: trip.createdAt,
         startDate: trip.startDate,
         durationDays: trip.durationDays,
