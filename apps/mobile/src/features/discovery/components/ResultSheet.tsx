@@ -11,6 +11,10 @@ export interface ResultSheetProps {
   result: ReturnType<typeof useDestinationResult>;
   likeCount: number;
   onRestart: () => void;
+  /** "Pas cette ville": the selected city leaves the session. */
+  onReject: () => void;
+  isRejecting: boolean;
+  rejectFailed: boolean;
 }
 
 /** Too few likes for a match: back to the deck. */
@@ -32,7 +36,14 @@ function NotEnoughLikes({ likeCount, onContinue }: { likeCount: number; onContin
 }
 
 /** The 3 destinations matching the swipes, and the way to plan a trip to the one picked. */
-export function ResultSheet({ result, likeCount, onRestart }: ResultSheetProps) {
+export function ResultSheet({
+  result,
+  likeCount,
+  onRestart,
+  onReject,
+  isRejecting,
+  rejectFailed,
+}: ResultSheetProps) {
   const { selected } = result;
   const state = result.isLoading
     ? 'loading'
@@ -71,8 +82,13 @@ export function ResultSheet({ result, likeCount, onRestart }: ResultSheetProps) 
               summary={result.summary}
               onSelect={result.select}
               onClose={result.close}
+              onReject={onReject}
+              isRejecting={isRejecting}
             />
             <View className="gap-1.5 px-6 pt-3">
+              {rejectFailed && (
+                <Notice message="Impossible de retirer cette ville pour le moment. Réessaie dans un instant." />
+              )}
               {result.saveFailed && (
                 <Notice message="Impossible de créer ton voyage pour le moment. Réessaie dans un instant." />
               )}

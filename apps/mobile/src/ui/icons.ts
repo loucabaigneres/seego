@@ -59,6 +59,7 @@ export { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
 export { SlidersHorizontalIcon } from 'phosphor-react-native/src/icons/SlidersHorizontal';
 export { SnowflakeIcon } from 'phosphor-react-native/src/icons/Snowflake';
 export { SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle';
+export { StarIcon } from 'phosphor-react-native/src/icons/Star';
 export { SuitcaseRollingIcon } from 'phosphor-react-native/src/icons/SuitcaseRolling';
 export { SunIcon } from 'phosphor-react-native/src/icons/Sun';
 export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';

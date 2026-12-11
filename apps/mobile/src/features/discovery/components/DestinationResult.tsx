@@ -27,6 +27,9 @@ export interface DestinationResultProps {
   summary: SummaryState;
   onSelect: (cityId: number) => void;
   onClose: () => void;
+  /** "Pas cette ville": the selected city leaves the session. */
+  onReject: () => void;
+  isRejecting: boolean;
 }
 
 /** Scrollable body of the result once destinations are found, on the vino sheet. */
@@ -37,6 +40,8 @@ export function DestinationResult({
   summary,
   onSelect,
   onClose,
+  onReject,
+  isRejecting,
 }: DestinationResultProps) {
   const isUndecided = result.status === 'undecided';
   const isFirst = selected.cityId === destinations[0]?.cityId && !isUndecided;
@@ -140,6 +145,18 @@ export function DestinationResult({
           })}
         </View>
       )}
+
+      <Pressable
+        role="button"
+        onPress={onReject}
+        disabled={isRejecting}
+        hitSlop={8}
+        className={cn('self-end active:opacity-80', isRejecting && 'opacity-50')}
+      >
+        <Text variant="label" tone="accent" className="text-control underline">
+          {isRejecting ? 'Un instant…' : `Pas ${selected.city}, merci`}
+        </Text>
+      </Pressable>
 
       <View className="gap-2.5">
         <Text variant="overline" tone="accent" className="opacity-80">

@@ -29,12 +29,21 @@ export function useDestinationResult(sessionId: string) {
     staleTime: Infinity,
   });
 
-  const save = useMutation(
-    trpc.discovery.saveDestination.mutationOptions({
+  // Everything the itinerary needs was asked before the swipe: it is built right away.
+  const generate = useMutation(
+    trpc.discovery.generateItinerary.mutationOptions({
       onSuccess: (data) => {
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
-        router.push({ pathname: '/trip/configure', params: { tripId: data.tripId } });
+        queryClient.invalidateQueries({
+          queryKey: trpc.discovery.getTrip.queryKey({ tripId: data.tripId }),
+        });
+        router.push({ pathname: '/trip/[tripId]', params: { tripId: data.tripId } });
       },
+    }),
+  );
+  const save = useMutation(
+    trpc.discovery.saveDestination.mutationOptions({
+      onSuccess: (data) => generate.mutate({ tripId: data.tripId }),
     }),
   );
 
@@ -64,7 +73,7 @@ export function useDestinationResult(sessionId: string) {
     save: () => {
       if (selected) save.mutate({ sessionId, cityId: selected.cityId });
     },
-    isSaving: save.isPending,
-    saveFailed: save.isError,
+    isSaving: save.isPending || generate.isPending,
+    saveFailed: save.isError || generate.isError,
   };
 }

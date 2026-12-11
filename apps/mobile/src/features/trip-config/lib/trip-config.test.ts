@@ -56,12 +56,12 @@ describe('tripConfigReducer', () => {
     expect(fixed.errors.startDate).toBeUndefined();
   });
 
-  it('accepts ages up to 110 and rejects above', () => {
-    const blocked = reduce(withDate, { type: 'setAge', index: 0, value: '111' }, { type: 'next' });
+  it('accepts any age typed, with no upper limit, and asks for a missing one', () => {
+    const blocked = reduce(withDate, { type: 'setAge', index: 0, value: '' }, { type: 'next' });
     expect(blocked.stepIndex).toBe(0);
     expect(blocked.errors.ages).toBeDefined();
 
-    const oldest = reduce(withDate, { type: 'setAge', index: 0, value: '110' }, { type: 'next' });
+    const oldest = reduce(withDate, { type: 'setAge', index: 0, value: '112' }, { type: 'next' });
     expect(oldest.errors.ages).toBeUndefined();
   });
 

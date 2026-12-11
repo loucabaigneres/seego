@@ -1,30 +1,44 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { addDays, parseIsoDate } from '@/domain/date';
+import { useHardwareBack } from '@/hooks/useHardwareBack';
+import { addDays, parseIsoDate, pluralize, tripDurationDays } from '@/domain/date';
+import {
+  CONSTRAINT_GROUPS,
+  INTENSITY_OPTIONS,
+  TRAVELERS_RANGE,
+  type ConstraintList,
+} from '@/domain/traveler';
 import {
   Button,
   Chip,
+  ChoiceCards,
   DateField,
   ErrorState,
-  IconButton,
   Notice,
+  NumberStepper,
+  Reveal,
   Screen,
   SelectField,
   Skeleton,
+  StepHeader,
   Text,
   TextField,
 } from '@/ui';
-import { ArrowLeftIcon, ArrowRightIcon } from '@/ui/icons';
+import { ArrowRightIcon, CheckIcon, PlusIcon, UsersThreeIcon } from '@/ui/icons';
 
 import {
-  DEPARTURE_OPTIONS,
+  budgetAdvice,
+  budgetAdviceMessage,
   MAX_STAY_DAYS,
-  shownDuration,
+  withAge,
   withCountry,
   withStartDate,
-  type PickableDestinations,
+  withToggled,
+  withTravelerCount,
   type ConstraintsErrors,
   type ConstraintsForm,
+  type FormStep,
+  type PickableDestinations,
 } from '../lib/constraints';
 import { leaveDeck } from './DeckHeader';
 
@@ -32,7 +46,13 @@ export interface ConstraintsStepProps {
   form: ConstraintsForm;
   onChange: (form: ConstraintsForm) => void;
   errors: ConstraintsErrors;
+  /** The step shown, its position and how many there are (2 for guests, 3 otherwise). */
+  step: { key: FormStep; index: number; count: number };
+  /** "Suivant", then "Continuer" when the quiz comes next, "Commencer à swiper" otherwise. */
   onStart: () => void;
+  startLabel: string;
+  /** Back to the previous step; absent on the first one, where back leaves the discovery. */
+  onBack?: () => void;
   isStarting: boolean;
   startFailed: boolean;
   /** The countries and cities that can be picked. */
@@ -47,20 +67,46 @@ export interface ConstraintsStepProps {
 /** Value of the "every city" option: the swipe then finds the city within the country. */
 const ANY_CITY = 0;
 
-/** The questions asked before the swipe, all optional: they set which cities are in play. */
+const STEP_COPY: Record<FormStep, { title: string; subtitle: string }> = {
+  trip: {
+    title: 'Avant de swiper',
+    subtitle:
+      'Tes dates, et si tu veux un pays et un budget : on ne te montre que des villes qui collent.',
+  },
+  travelers: {
+    title: 'Qui part ?',
+    subtitle: 'Les voyageurs et ton rythme. Les réponses par défaut te vont ? Passe à la suite.',
+  },
+  details: {
+    title: 'Les derniers détails',
+    subtitle: 'Tout est facultatif : dis-nous seulement ce qui compte pour toi.',
+  },
+};
+
+/**
+ * The questions asked before the swipe, in steps: where, when and how much (they set which
+ * cities are in play), who travels and at what pace, then diet and health. The itinerary is
+ * built from these answers once the destination is found.
+ */
 export function ConstraintsStep({
   form,
   onChange,
   errors,
+  step,
   onStart,
+  startLabel,
+  onBack,
   isStarting,
   startFailed,
   destinations,
 }: ConstraintsStepProps) {
-  const cities = destinations.data.find((entry) => entry.country === form.country)?.cities ?? [];
-  const hasBothDates = !!form.startDate && !!form.endDate;
-  const set = <K extends keyof ConstraintsForm>(key: K, value: ConstraintsForm[K]) =>
-    onChange({ ...form, [key]: value });
+  const copy = STEP_COPY[step.key];
+  // Android's back goes to the previous step rather than leaving the form.
+  useHardwareBack(() => {
+    if (!onBack) return false;
+    onBack();
+    return true;
+  });
 
   return (
     <Screen
@@ -71,31 +117,58 @@ export function ConstraintsStep({
           {startFailed && (
             <Notice message="Impossible de lancer la session pour le moment. Réessaie dans un instant." />
           )}
-          <Button
-            label="Commencer à swiper"
-            icon={ArrowRightIcon}
-            loading={isStarting}
-            onPress={onStart}
-          />
+          <Button label={startLabel} icon={ArrowRightIcon} loading={isStarting} onPress={onStart} />
         </View>
       }
     >
       <View className="gap-3">
-        <IconButton
-          label="Quitter la découverte"
-          icon={ArrowLeftIcon}
-          onPress={leaveDeck}
+        <StepHeader
+          label={`Étape ${step.index + 1} sur ${step.count}`}
+          backLabel={onBack ? 'Revenir à l’étape précédente' : 'Quitter la découverte'}
+          progress={step.index / step.count}
+          onBack={onBack ?? leaveDeck}
           className="-ml-2"
         />
         <Text variant="title" role="heading">
-          Avant de swiper
+          {copy.title}
         </Text>
-        <Text tone="muted">
-          Tout est facultatif : réponds à ce qui compte pour toi, on ne te montrera que des villes
-          qui collent.
-        </Text>
+        <Text tone="muted">{copy.subtitle}</Text>
       </View>
 
+      {/* `key` restarts the entrance animation on each step. */}
+      <Reveal key={step.key} className="gap-7">
+        {step.key === 'trip' && (
+          <TripFields form={form} onChange={onChange} errors={errors} destinations={destinations} />
+        )}
+        {step.key === 'travelers' && (
+          <TravelersFields form={form} onChange={onChange} errors={errors} />
+        )}
+        {step.key === 'details' && <DetailsFields form={form} onChange={onChange} />}
+      </Reveal>
+    </Screen>
+  );
+}
+
+type FieldsProps = Pick<ConstraintsStepProps, 'form' | 'onChange'>;
+
+/** Step 1: the country or city, the dates (required) and the budget. */
+function TripFields({
+  form,
+  onChange,
+  errors,
+  destinations,
+}: FieldsProps & Pick<ConstraintsStepProps, 'errors' | 'destinations'>) {
+  const cities = destinations.data.find((entry) => entry.country === form.country)?.cities ?? [];
+  const days =
+    form.startDate && form.endDate && form.endDate >= form.startDate
+      ? tripDurationDays(form.startDate, form.endDate)
+      : 0;
+  const advice = budgetAdvice(form, destinations.data);
+  const set = <K extends keyof ConstraintsForm>(key: K, value: ConstraintsForm[K]) =>
+    onChange({ ...form, [key]: value });
+
+  return (
+    <>
       <View className="gap-2.5">
         {destinations.isLoading ? (
           <View aria-busy className="gap-2.5">
@@ -144,6 +217,7 @@ export function ConstraintsStep({
           label="Date de départ"
           value={form.startDate || null}
           minimumDate={new Date()}
+          error={errors.startDate}
           onChange={(iso) => onChange(withStartDate(form, iso))}
         />
         <DateField
@@ -157,31 +231,12 @@ export function ConstraintsStep({
           error={errors.endDate}
           onChange={(iso) => set('endDate', iso)}
         />
-        {(form.startDate || form.endDate) && (
-          <Pressable
-            role="button"
-            onPress={() => onChange({ ...form, startDate: '', endDate: '' })}
-            hitSlop={8}
-            className="self-start active:opacity-80"
-          >
-            <Text variant="label" tone="brand" className="text-control underline">
-              Effacer les dates
-            </Text>
-          </Pressable>
+        {days > 0 && (
+          <Text variant="caption" className="px-1">
+            {pluralize(days, 'jour')} · {pluralize(days - 1, 'nuit')}
+          </Text>
         )}
       </View>
-
-      <TextField
-        label="Durée du séjour"
-        value={shownDuration(form)}
-        onChangeText={(text) => set('durationDays', text)}
-        editable={!hasBothDates}
-        keyboardType="number-pad"
-        placeholder="4"
-        suffix="jours"
-        error={errors.durationDays}
-        counter={hasBothDates ? 'D’après tes dates' : undefined}
-      />
 
       <View className="gap-1.5">
         <TextField
@@ -193,24 +248,106 @@ export function ConstraintsStep({
           suffix="€"
           error={errors.budgetEur}
         />
-        <Text variant="caption">Hébergement, repas et visites, sans le transport.</Text>
+        <Text variant="caption">Hébergement, repas et visites, sans le transport. Facultatif.</Text>
+        {/* A warning only: the swipe still starts with this budget. */}
+        {advice && <Notice message={budgetAdviceMessage(advice)} className="mt-1.5" />}
       </View>
+    </>
+  );
+}
 
-      <View className="gap-3">
-        <Text variant="overline">Tu pars d’où ?</Text>
-        <View role="radiogroup" aria-label="Ville de départ" className="flex-row flex-wrap gap-2">
-          {DEPARTURE_OPTIONS.map((option) => (
-            <Chip
-              key={option.value}
-              label={option.label}
-              selected={form.departure === option.value}
-              onPress={() =>
-                set('departure', form.departure === option.value ? null : option.value)
-              }
+/** Step 2: how many travel, their ages and the pace. */
+function TravelersFields({
+  form,
+  onChange,
+  errors,
+}: FieldsProps & Pick<ConstraintsStepProps, 'errors'>) {
+  return (
+    <>
+      <NumberStepper
+        label="Voyageurs"
+        icon={UsersThreeIcon}
+        value={form.numberOfPeople}
+        min={TRAVELERS_RANGE.min}
+        max={TRAVELERS_RANGE.max}
+        format={(count) => pluralize(count, 'voyageur')}
+        onChange={(count) => onChange(withTravelerCount(form, count))}
+      />
+
+      <View className="gap-2.5">
+        <Text variant="label">Âge des voyageurs</Text>
+        <View className="flex-row flex-wrap gap-2.5">
+          {form.ages.map((age, index) => (
+            <TextField
+              // Travelers have no identity of their own: their position is their key.
+              key={index}
+              variant="filled"
+              label={`Voyageur ${index + 1}`}
+              aria-label={`Âge du voyageur ${index + 1}`}
+              suffix="ans"
+              value={age}
+              keyboardType="number-pad"
+              maxLength={3}
+              onChangeText={(value) => onChange(withAge(form, index, value))}
+              className="min-w-[30%] flex-1"
             />
           ))}
         </View>
+        {errors.ages && (
+          <Text variant="caption" tone="brand">
+            {errors.ages}
+          </Text>
+        )}
       </View>
-    </Screen>
+
+      <ChoiceCards
+        label="Rythme souhaité"
+        glyph="dots"
+        options={INTENSITY_OPTIONS}
+        value={form.intensity}
+        onChange={(intensity) => onChange({ ...form, intensity })}
+      />
+    </>
+  );
+}
+
+const LISTS: ConstraintList[] = ['dietary', 'medical'];
+
+/** Step 3, signed-in users only: diet and health, all optional. */
+function DetailsFields({ form, onChange }: FieldsProps) {
+  return (
+    <>
+      {LISTS.map((list) => {
+        const group = CONSTRAINT_GROUPS[list];
+        const customField = `${list}Custom` as const;
+        return (
+          <View key={list} className="gap-3">
+            <Text variant="label">{group.title}</Text>
+            <View className="flex-row flex-wrap gap-2">
+              {group.options.map((option) => {
+                const selected = form[list].includes(option.id);
+                return (
+                  <Chip
+                    key={option.id}
+                    label={option.label}
+                    selected={selected}
+                    // Same-size icons: the chip keeps its width when toggled.
+                    icon={selected ? CheckIcon : PlusIcon}
+                    onPress={() => onChange(withToggled(form, list, option.id))}
+                  />
+                );
+              })}
+            </View>
+            <TextField
+              label={group.customLabel}
+              placeholder={group.customPlaceholder}
+              value={form[customField]}
+              maxLength={200}
+              onChangeText={(value) => onChange({ ...form, [customField]: value })}
+            />
+          </View>
+        );
+      })}
+    </>
   );
 }

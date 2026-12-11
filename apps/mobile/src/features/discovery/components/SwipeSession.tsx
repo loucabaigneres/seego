@@ -36,6 +36,16 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
   const photos = session.cards.slice(0, 2).flatMap((place) => placePhotos(place).slice(0, 1));
   const isPlaying = !deck.isFinished && !deck.hasFailed && !deck.isWaiting;
 
+  /** "Pas cette ville" on the result: new proposals, or back to the deck when none qualifies. */
+  const rejectDestination = () => {
+    const { selected } = result;
+    if (!selected) return;
+    deck.rejectCity(selected.cityId, selected.city, (ready) => {
+      if (ready) result.open();
+      else result.close();
+    });
+  };
+
   return (
     <>
       <DeckHeader
@@ -77,6 +87,7 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
         <SwipeActions
           onSkip={deck.skip}
           onLike={deck.like}
+          onSuperLike={deck.superLike}
           onDetails={deck.toggleDetails}
           disabled={!isPlaying || deck.isLeaving}
           detailsOpen={detailsOpen}
@@ -87,7 +98,11 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
       {isPlaying && (
         // Fixed height: the deck keeps its size when the hint turns into a link.
         <View className="h-11 items-center justify-center">
-          {offerUrl ? (
+          {deck.rejectedCity ? (
+            <Text variant="caption" className="text-center">
+              {`Plus de ${deck.rejectedCity} : swipe encore un peu`}
+            </Text>
+          ) : offerUrl ? (
             <Pressable
               role="link"
               onPress={() => WebBrowser.openBrowserAsync(offerUrl)}
@@ -125,6 +140,9 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
         result={result}
         likeCount={deck.likeCount}
         onRestart={onRestart}
+        onReject={rejectDestination}
+        isRejecting={deck.isRejecting}
+        rejectFailed={deck.rejectFailed}
       />
     </>
   );

@@ -17,7 +17,6 @@ export const GUEST_TRIP_CONFIG_STEPS: readonly TripConfigStep[] = ['travelers', 
 /** Longest trip the planner builds (it clamps to 30 days). */
 export const MAX_TRIP_DAYS = 30;
 export const TRAVELERS_RANGE = { min: 1, max: 20 };
-const MAX_AGE = 110;
 const DEFAULT_AGE = '25';
 
 export interface TripConfigValues {
@@ -41,8 +40,7 @@ const age = z
   .string()
   .trim()
   .regex(/^\d{1,3}$/, AGE_ERROR)
-  .transform(Number)
-  .refine((value) => value <= MAX_AGE, AGE_ERROR);
+  .transform(Number);
 
 /** Last return date allowed after `startDate`. */
 export function latestEndDate(startDate: string): string {

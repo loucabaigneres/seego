@@ -31,11 +31,11 @@ export default function HomeScreen() {
           featured
           icon={CompassIcon}
           photo={GUIDE_PHOTO}
-          eyebrow="4 questions · 1 minute"
+          eyebrow="Tes repères · 1 minute"
           title="Créer mon voyage"
-          description="Ambiance, météo, compagnie : on vise juste du premier coup."
+          description="Tes dates, ton budget, tes envies : on vise juste du premier coup."
           cta="Créer mon voyage"
-          onPress={() => router.push('/onboarding')}
+          onPress={() => router.push('/discovery')}
         />
       </Reveal>
       {draft && (

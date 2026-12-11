@@ -24,11 +24,13 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
   /** Horizontal drag of the top card, read by the action buttons. */
   const dragX = useSharedValue(0);
   /** Decision of the card flying out, null when none: its like counts before it lands. */
-  const [leaving, setLeaving] = useState<'like' | 'skip' | null>(null);
+  const [leaving, setLeaving] = useState<'like' | 'skip' | 'superlike' | null>(null);
   const isLeaving = leaving !== null;
   const shownAt = useRef(0);
   /** Cards whose details were opened: a sign of interest the model reads. */
   const lookedAt = useRef(new Set<string>());
+  /** Back to the deck after "Pas cette ville" on the result: why, until the next decision. */
+  const [rejectedCity, setRejectedCity] = useState<string | null>(null);
 
   // On the options, not on `mutate`: callbacks given to `mutate` only run for the latest call,
   // and the card answered to an earlier swipe would be lost when two are in flight.
@@ -52,22 +54,28 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
     shownAt.current = Date.now();
   }, [topCardId]);
 
-  /** Single entry point for a decision: drag, buttons and screen reader actions all end here. */
-  const decide = (liked: boolean) => {
+  /**
+   * Single entry point for a decision: drag, buttons and screen reader actions all end here.
+   * `superLiked`: a like that weighs more in the model ("ce lieu me plaît beaucoup").
+   */
+  const decide = (liked: boolean, superLiked = false) => {
     const card = topCardRef.current;
     if (!topCard || !card || isLeaving) return;
+    const direction = liked ? (superLiked ? 'superlike' : 'like') : 'skip';
 
     swipe.mutate({
       sessionId,
       placeId: topCard.id,
       liked,
+      superLiked: liked && superLiked,
       viewDurationMs: Date.now() - shownAt.current,
       detailOpened: lookedAt.current.has(topCard.id),
       reason: topCard.reason,
       upcomingIds: deck.slice(1).map((place) => place.id),
     });
-    setLeaving(liked ? 'like' : 'skip');
-    card.flyOut(liked ? 'like' : 'skip', () => {
+    setLeaving(direction);
+    setRejectedCity(null);
+    card.flyOut(direction, () => {
       dragX.set(0);
       setLeaving(null);
       setDeck((current) => current.filter((place) => place.id !== topCard.id));
@@ -89,6 +97,30 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
     });
   };
 
+  /**
+   * "Pas cette ville" on the result: the city leaves the session. `onDone(ready)`: true while
+   * another city still reaches the threshold (or the swipes are over), false to swipe again.
+   */
+  const rejectCity = (cityId: number, city: string, onDone: (ready: boolean) => void) => {
+    if (veto.isPending) return;
+    const rest = withoutCity(deck, cityId);
+    setDeck(rest);
+    veto.mutate(
+      {
+        sessionId,
+        cityId,
+        upcomingIds: rest.map((place) => place.id),
+        count: Math.max(0, DECK_SIZE - rest.length),
+      },
+      {
+        onSuccess: (data) => {
+          if (!data.progress.ready) setRejectedCity(city);
+          onDone(data.progress.ready);
+        },
+      },
+    );
+  };
+
   const isWaiting = deck.length === 0 && (swipe.isPending || veto.isPending);
   const hasFailed = deck.length === 0 && !isWaiting && (swipe.isError || veto.isError);
 
@@ -99,7 +131,7 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
     progress,
     likeCount,
     /** Likes shown by the header: moves on the tap, not 320 ms later when the card is gone. */
-    progressLikeCount: likeCount + (leaving === 'like' ? 1 : 0),
+    progressLikeCount: likeCount + (leaving === 'like' || leaving === 'superlike' ? 1 : 0),
     swipeCount,
     isWaiting,
     hasFailed,
@@ -114,8 +146,13 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
     dragX,
     decide,
     like: () => decide(true),
+    superLike: () => decide(true, true),
     skip: () => decide(false),
     vetoTopCity,
+    rejectCity,
+    isRejecting: veto.isPending,
+    rejectFailed: veto.isError,
+    rejectedCity,
     detailsOpen: !!topCardId && openDetailsId === topCardId,
     setDetailsOpen: (open: boolean) => {
       if (open && topCardId) lookedAt.current.add(topCardId);

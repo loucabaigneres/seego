@@ -27,8 +27,8 @@ import { dragIntent, photoTapTarget, settlesExpanded, swipeOutcome } from '../li
 import { PlaceDetails } from './PlaceDetails';
 
 export interface SwipeCardHandle {
-  /** Throws the card off screen, then calls `onDone`. */
-  flyOut: (direction: 'like' | 'skip', onDone: () => void) => void;
+  /** Throws the card off screen (upwards for a super like), then calls `onDone`. */
+  flyOut: (direction: 'like' | 'skip' | 'superlike', onDone: () => void) => void;
   /** Opens the details under the photo, or closes them. */
   toggleDetails: () => void;
 }
@@ -60,6 +60,7 @@ const LIFT_SCALE = 0.04;
 
 const ACCESSIBILITY_ACTIONS = [
   { name: 'like', label: 'J’adore' },
+  { name: 'superlike', label: 'Super like' },
   { name: 'skip', label: 'Passer' },
   { name: 'details', label: 'Voir les détails' },
 ];
@@ -72,7 +73,7 @@ export interface SwipeCardProps {
   isLeaving: boolean;
   /** Horizontal drag of the top card, shared with the action buttons. */
   dragX: SharedValue<number>;
-  onDecide: (liked: boolean) => void;
+  onDecide: (liked: boolean, superLiked?: boolean) => void;
   /** Whether the details are open; owned by the deck, so it is reset when the card changes. */
   isExpanded?: boolean;
   /** Asks to open or close the details (drag, ⓘ, back button, screen reader). */
@@ -143,8 +144,16 @@ export function SwipeCard({
 
   useImperativeHandle(ref, () => ({
     flyOut: (direction, onDone) => {
-      const sign = direction === 'like' ? 1 : -1;
       opacity.set(withTiming(0, FLY_OUT_TIMING));
+      if (direction === 'superlike') {
+        translateY.set(
+          withTiming(-screenWidth * 2.5, FLY_OUT_TIMING, (finished) => {
+            if (finished) scheduleOnRN(onDone);
+          }),
+        );
+        return;
+      }
+      const sign = direction === 'like' ? 1 : -1;
       translateX.set(
         withTiming(sign * screenWidth * 1.5, FLY_OUT_TIMING, (finished) => {
           if (finished) scheduleOnRN(onDone);
@@ -271,6 +280,7 @@ export function SwipeCard({
       accessibilityActions={isTop ? ACCESSIBILITY_ACTIONS : undefined}
       onAccessibilityAction={({ nativeEvent: { actionName } }) => {
         if (actionName === 'like' || actionName === 'skip') onDecide(actionName === 'like');
+        if (actionName === 'superlike') onDecide(true, true);
         if (actionName === 'details') settleDetails(!isExpanded);
       }}
       // Motion only: on web, Reanimated's prebuilt views ignore `className`.

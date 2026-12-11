@@ -15,7 +15,7 @@ export interface ChoiceCardProps {
   /** Featured only. */
   photo?: string;
   badge?: string;
-  /** Featured only: overline above the title ("4 questions · 1 minute"). */
+  /** Featured only: overline above the title ("Tes repères · 1 minute"). */
   eyebrow?: string;
   /** Featured only: label of the inner button. */
   cta?: string;
