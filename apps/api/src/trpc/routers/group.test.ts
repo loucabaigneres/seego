@@ -19,7 +19,8 @@ vi.mock('../../env.js', () => ({
 }));
 
 const { appRouter } = await import('../router.js');
-const { generateInvitePayload, INVITE_CODE_LENGTH, summarizeMembers } = await import('./group.js');
+const { findMembership, generateInvitePayload, INVITE_CODE_LENGTH, summarizeMembers } =
+  await import('./group.js');
 
 const TRIP_ID = '00000000-0000-4000-8000-000000000001';
 const ME = 'user-me';
@@ -34,8 +35,12 @@ function callerWith(db: Record<string, unknown>) {
 /** A db whose caller has this membership (or none) on the trip. */
 function dbWithMembership(role: 'owner' | 'member' | null) {
   const deleteWhere = vi.fn().mockResolvedValue(undefined);
+  const updateSet = vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) }));
   return {
     db: {
+      // findMembership's live-trips subquery, only built here.
+      select: () => ({ from: () => ({ where: () => ({}) }) }),
+      update: () => ({ set: updateSet }),
       query: {
         tripMembers: {
           findFirst: vi
@@ -46,6 +51,7 @@ function dbWithMembership(role: 'owner' | 'member' | null) {
       delete: () => ({ where: deleteWhere }),
     },
     deleteWhere,
+    updateSet,
   };
 }
 
@@ -163,5 +169,38 @@ describe('saveTripToAccount', () => {
   it('also takes the trips this device made as a guest', async () => {
     const { params } = await saveTripSql(GUEST);
     expect(params).toEqual(expect.arrayContaining([TRIP_ID, ME, GUEST]));
+  });
+});
+
+describe('findMembership', () => {
+  it('ignores the memberships of a deleted trip', async () => {
+    const findFirst = vi.fn().mockResolvedValue(undefined);
+    const db = { select: sqlOnly.select.bind(sqlOnly), query: { tripMembers: { findFirst } } };
+    await findMembership({ db, user: { id: ME } } as never, TRIP_ID);
+
+    const { where } = findFirst.mock.calls[0][0];
+    const { sql } = sqlOnly.query.tripMembers.findFirst({ where }).toSQL();
+    expect(sql).toMatch(/in \(select "id" from "trip" where "trip"\."deleted_at" is null\)/);
+  });
+});
+
+describe('deleteGroupTrip', () => {
+  it('refuses a member who is not the host', async () => {
+    const { db, updateSet } = dbWithMembership('member');
+    await expect(callerWith(db).group.deleteGroupTrip({ tripId: TRIP_ID })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    expect(updateSet).not.toHaveBeenCalled();
+  });
+
+  it('soft-deletes the trip for the host, without removing any row', async () => {
+    const { db, updateSet, deleteWhere } = dbWithMembership('owner');
+    await expect(callerWith(db).group.deleteGroupTrip({ tripId: TRIP_ID })).resolves.toEqual({
+      success: true,
+    });
+    expect(updateSet).toHaveBeenCalledWith(
+      expect.objectContaining({ deletedAt: expect.any(Date) }),
+    );
+    expect(deleteWhere).not.toHaveBeenCalled();
   });
 });

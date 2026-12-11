@@ -13,7 +13,7 @@ export const LEGAL = {
   registration: 'Non immatriculé (pas de numéro SIREN)',
   publicationDirector: 'L’équipe Seego, joignable à contact@seego.fr',
   contactEmail: 'contact@seego.fr',
-  lastUpdated: '7 décembre 2026',
+  lastUpdated: '11 décembre 2026',
   /** Version of the CGU, shown on the page and next to the sign-up checkbox. */
-  termsVersion: '7 décembre 2026',
+  termsVersion: '11 décembre 2026',
 } as const;

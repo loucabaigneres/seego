@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isSessionFresh, planOwnedTrips } from './deleteAccount.js';
+import {
+  ACCOUNT_DELETED_REASON,
+  anonymizedUser,
+  isSessionFresh,
+  planOwnedTrips,
+} from './deleteAccount.js';
 
 describe('isSessionFresh', () => {
   const now = Date.UTC(2026, 0, 10, 12);
@@ -14,7 +19,7 @@ describe('isSessionFresh', () => {
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
 
 describe('planOwnedTrips', () => {
-  it('deletes trips nobody else is in', () => {
+  it('soft-deletes trips nobody else is in', () => {
     expect(planOwnedTrips([{ id: 'solo' }], [])).toEqual({ transfers: [], deletions: ['solo'] });
   });
 
@@ -38,5 +43,26 @@ describe('planOwnedTrips', () => {
       transfers: [{ tripId: 'group', newOwnerId: 'friend' }],
       deletions: ['solo'],
     });
+  });
+});
+
+describe('anonymizedUser', () => {
+  it('keeps nothing that identifies the person and blocks the account', () => {
+    const now = new Date(Date.UTC(2026, 11, 11));
+    expect(anonymizedUser('abc123', now)).toEqual({
+      name: 'Utilisateur supprimé',
+      email: 'deleted-abc123@deleted.invalid',
+      emailVerified: false,
+      image: null,
+      role: 'traveler',
+      banned: true,
+      banReason: ACCOUNT_DELETED_REASON,
+      banExpires: null,
+      updatedAt: now,
+    });
+  });
+
+  it('gives each account its own e-mail, which stays unique', () => {
+    expect(anonymizedUser('a').email).not.toBe(anonymizedUser('b').email);
   });
 });
