@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useReducer } from 'react';
+import { useEffect, useReducer } from 'react';
 
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
@@ -25,9 +25,13 @@ export function useTripConfig(tripId: string) {
   const steps = session.isSignedIn ? TRIP_CONFIG_STEPS : GUEST_TRIP_CONFIG_STEPS;
   const lastStep = isLastStep(state, steps);
 
-  // Only the destination is read: it is the one field the swipe flow fills in.
+  // The swipe flow fills in the destination, and the dates and budget typed before the swipe.
   const configuration = useQuery(trpc.getTripConfiguration.queryOptions({ tripId }));
   const destination = configuration.data?.destination ?? null;
+
+  useEffect(() => {
+    if (configuration.data) dispatch({ type: 'prefill', trip: configuration.data });
+  }, [configuration.data]);
 
   const generation = useMutation(
     trpc.discovery.generateItinerary.mutationOptions({
@@ -91,6 +95,8 @@ export function useTripConfig(tripId: string) {
     },
     values: state.values,
     errors: state.errors,
+    /** Euros per person typed before the swipe: the budget level is not asked again. */
+    knownBudgetEur: configuration.data?.budgetEur ?? null,
     dispatch,
     isLastStep: lastStep,
     goBack,

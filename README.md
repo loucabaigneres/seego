@@ -95,8 +95,9 @@ APPLE_KEY_ID=your_key_id
 APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
 FRONTEND_URL=http://localhost:5173
 
-# AI analysis (optional to start the server, required to analyze posts). Format: "provider:model"
-AI_MODEL=mistral:mistral-medium-latest
+# AI (optional to start the server): post analysis and the "Pourquoi {ville}" texts of the swipe
+# result. Format: "provider:model"
+AI_MODEL=mistral:mistral-small-2603
 MISTRAL_API_KEY=your_mistral_api_key
 
 # Transactional emails via Resend (required: the server refuses to start without it, must start with "re_")

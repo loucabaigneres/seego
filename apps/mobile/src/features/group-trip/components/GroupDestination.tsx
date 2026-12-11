@@ -17,7 +17,7 @@ export interface GroupDestinationProps {
 
 /**
  * A group trip with no city yet: the group types one, or the organizer finds it with the quiz
- * (`/onboarding?tripId=` fills this trip instead of creating one).
+ * (`/discovery?tripId=`: the quiz fills this trip instead of creating one).
  */
 export function GroupDestination({ trip, group }: GroupDestinationProps) {
   const { destination, members } = group;
@@ -123,8 +123,8 @@ export function GroupDestination({ trip, group }: GroupDestinationProps) {
                 </View>
                 <Pressable
                   role="link"
-                  aria-label="Trouver avec le quiz : 4 questions, puis on swipe des lieux"
-                  onPress={() => router.push({ pathname: '/onboarding', params: { tripId: trip.id } })}
+                  aria-label="Trouver en swipant : quelques repères, puis on swipe des lieux"
+                  onPress={() => router.push({ pathname: '/discovery', params: { tripId: trip.id } })}
                   className="flex-row items-center gap-3.5 rounded-field bg-surface px-4 py-3.5 active:opacity-80"
                 >
                   <View className="size-10 items-center justify-center rounded-xl bg-background">
@@ -132,9 +132,9 @@ export function GroupDestination({ trip, group }: GroupDestinationProps) {
                   </View>
                   <View className="flex-1">
                     <Text variant="label" className="text-[15px] leading-5">
-                      Trouver avec le quiz
+                      Trouver en swipant
                     </Text>
-                    <Text variant="caption">4 questions, puis on swipe des lieux</Text>
+                    <Text variant="caption">Quelques repères, puis on swipe des lieux</Text>
                   </View>
                   <CaretRightIcon size={20} color={colors.brand} />
                 </Pressable>

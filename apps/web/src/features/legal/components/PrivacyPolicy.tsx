@@ -26,8 +26,10 @@ export function PrivacyPolicy() {
         <p>
           <strong>Sans compte.</strong> Tu peux utiliser Seego sans t’inscrire. Ton navigateur
           reçoit alors un identifiant invité aléatoire, auquel sont rattachés tes réponses au
-          questionnaire, tes swipes et tes voyages. Si tu crées un compte ensuite, ces données y
-          sont transférées.
+          questionnaire et aux questions posées avant le swipe (mois, durée, budget, ville de
+          départ), tes swipes (lieux aimés ou passés, temps passé sur chaque carte, détails
+          ouverts), qui servent à trouver ta destination, et tes voyages. Si tu crées un compte
+          ensuite, ces données y sont transférées.
         </p>
         <p>
           <strong>Ton compte.</strong> Ton nom, ton adresse e-mail, ton mot de passe (enregistré
@@ -176,7 +178,7 @@ export function PrivacyPolicy() {
       <LegalSection title="6. Durée de conservation">
         <LegalList
           items={[
-            'Compte, préférences, voyages et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
+            'Compte, préférences, swipes, voyages et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
             'Sauvegardes de la base de données : 30 jours. Après la suppression de ton compte, tes données peuvent y rester jusqu’à 30 jours, chiffrées et utilisées seulement pour restaurer le service en cas d’incident ; si une sauvegarde est restaurée, ton compte est effacé à nouveau avant la remise en service.',
             'Session de connexion : elle expire après 7 jours sans utilisation. L’adresse IP et le navigateur enregistrés avec elle sont effacés à ta déconnexion ou à la suppression de ton compte.',
             'Codes de confirmation envoyés par e-mail : 10 minutes.',

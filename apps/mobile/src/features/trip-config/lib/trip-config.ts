@@ -17,7 +17,6 @@ export const GUEST_TRIP_CONFIG_STEPS: readonly TripConfigStep[] = ['travelers', 
 /** Longest trip the planner builds (it clamps to 30 days). */
 export const MAX_TRIP_DAYS = 30;
 export const TRAVELERS_RANGE = { min: 1, max: 20 };
-const MAX_AGE = 110;
 const DEFAULT_AGE = '25';
 
 export interface TripConfigValues {
@@ -41,8 +40,7 @@ const age = z
   .string()
   .trim()
   .regex(/^\d{1,3}$/, AGE_ERROR)
-  .transform(Number)
-  .refine((value) => value <= MAX_AGE, AGE_ERROR);
+  .transform(Number);
 
 /** Last return date allowed after `startDate`. */
 export function latestEndDate(startDate: string): string {
@@ -71,6 +69,32 @@ export interface TripConfigState {
   stepIndex: number;
   values: TripConfigValues;
   errors: TripConfigErrors;
+  /** The trip's saved answers were applied: they are never applied twice over the user's. */
+  prefilled: boolean;
+}
+
+/** What the trip already knows, from the answers given before the swipe. */
+export interface StoredTripAnswers {
+  startDate: string | null;
+  durationDays: number | null;
+  averagePrice: string | null;
+}
+
+const AVERAGE_PRICES: readonly string[] = ['budget', 'mid', 'premium'];
+
+/** The form values the trip's saved answers fill in. */
+export function prefillValues(trip: StoredTripAnswers): Partial<TripConfigValues> {
+  const values: Partial<TripConfigValues> = {};
+  if (trip.startDate) {
+    values.startDate = trip.startDate;
+    if (trip.durationDays && trip.durationDays <= MAX_TRIP_DAYS) {
+      values.endDate = addDays(trip.startDate, trip.durationDays - 1);
+    }
+  }
+  if (trip.averagePrice && AVERAGE_PRICES.includes(trip.averagePrice)) {
+    values.averagePrice = trip.averagePrice as AveragePrice;
+  }
+  return values;
 }
 
 type SettableField = Exclude<keyof TripConfigValues, 'numberOfPeople' | 'ages' | ConstraintList>;
@@ -80,6 +104,7 @@ export type TripConfigAction =
   | { type: 'setTravelers'; count: number }
   | { type: 'setAge'; index: number; value: string }
   | { type: 'toggle'; list: ConstraintList; id: string }
+  | { type: 'prefill'; trip: StoredTripAnswers }
   | { type: 'next' }
   | { type: 'back' };
 
@@ -99,6 +124,7 @@ export const initialTripConfigState: TripConfigState = {
     medicalCustom: '',
   },
   errors: {},
+  prefilled: false,
 };
 
 export function currentStep(
@@ -138,6 +164,9 @@ export function tripConfigReducer(
 ): TripConfigState {
   const { values } = state;
   switch (action.type) {
+    case 'prefill':
+      if (state.prefilled) return state;
+      return { ...state, values: { ...values, ...prefillValues(action.trip) }, prefilled: true };
     case 'set': {
       const next = { ...values, [action.field]: action.value };
       // A new departure can leave the return date outside its window: it is picked again.

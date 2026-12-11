@@ -2,7 +2,6 @@ import { useGuestId } from '@/hooks/useGuestId';
 import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useReducer, useState } from 'react';
 import {
   canContinue,
@@ -17,15 +16,25 @@ import {
 /** Time the progress bar takes to fill up to 100 % before the "analysing" screen shows. */
 const COMPLETION_ANIMATION_MS = 600;
 
-/** Time the "analysing" screen stays up before opening the swipe deck. */
+/** Time the "analysing" screen stays up before handing the trip over. */
 const ANALYSIS_DELAY_MS = 1800;
 
 /**
- * "Guide-moi": the 4-question quiz, then the trip it creates opens in the swipe deck.
- * With `tripId` (a group trip), the quiz fills that trip instead of creating one.
+ * The 4-question quiz asked after "Avant de swiper" when no country was picked. It creates the
+ * trip and hands it to `onSubmitted` (the swipe deck then starts on it). With `tripId` (a group
+ * trip), the quiz fills that trip instead of creating one.
  */
-export function useOnboardingQuiz(tripId?: string) {
-  const navigate = useNavigate();
+export function useOnboardingQuiz(
+  tripId: string | undefined,
+  {
+    onSubmitted,
+    onExit,
+  }: {
+    onSubmitted: (tripId: string) => void;
+    /** "Retour" on the first question. */
+    onExit: () => void;
+  },
+) {
   const guestId = useGuestId();
   const [state, dispatch] = useReducer(quizReducer, initialQuizState);
   const [isFinishing, setIsFinishing] = useState(false);
@@ -36,12 +45,7 @@ export function useOnboardingQuiz(tripId?: string) {
     trpc.onboarding.submit.mutationOptions({
       onSuccess: (data) => {
         track('onboarding_completed');
-        setTimeout(() => {
-          navigate({
-            to: '/discovery',
-            search: { tripId: data.tripId },
-          });
-        }, ANALYSIS_DELAY_MS);
+        setTimeout(() => onSubmitted(data.tripId), ANALYSIS_DELAY_MS);
       },
       onError: (err) => {
         track('onboarding_failed', { message: err.message });
@@ -85,12 +89,13 @@ export function useOnboardingQuiz(tripId?: string) {
       total: QUIZ_QUESTIONS.length,
       progress: isFinishing ? 1 : quizProgress(state),
     },
-    canGoBack: state.stepIndex > 0,
     canContinue: canContinue(state) && !isFinishing,
     isLastStep: isLastStep(state),
-    goBack: () => dispatch({ type: 'back' }),
+    goBack: () => (state.stepIndex > 0 ? dispatch({ type: 'back' }) : onExit()),
     goForward,
     isAnalyzing,
+    /** The answers are saved: going back to "Avant de swiper" does not ask them again. */
+    isSubmitted: submission.isSuccess,
     errorMessage,
   };
 }

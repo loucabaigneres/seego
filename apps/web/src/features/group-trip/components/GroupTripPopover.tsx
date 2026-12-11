@@ -226,12 +226,12 @@ export function GroupTripPopover() {
                     {isOwner &&
                       !activeTrip.destination && (
                         <Link
-                          to="/onboarding"
+                          to="/discovery"
                           search={{ tripId: activeTrip.id }}
                           onClick={() => setIsOpen(false)}
                           className="mt-1 inline-block text-[11px] font-semibold text-brand hover:underline"
                         >
-                          Trouver la destination avec le quiz
+                          Trouver la destination en swipant
                         </Link>
                       )}
                   </div>

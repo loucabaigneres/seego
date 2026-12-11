@@ -5,22 +5,15 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import type { TripFormValues } from '../lib/tripForm';
 import {
-  addDays,
+  DEFAULT_AGE,
   DIETARY_OPTIONS,
-  MAX_AGE,
+  INTENSITY_OPTIONS,
   MAX_TRAVELERS,
-  MAX_TRIP_DAYS,
   MEDICAL_OPTIONS,
-  tripFormSchema,
-} from '../lib/tripForm';
-
-const INTENSITY_OPTIONS = [
-  { id: 'chill', title: 'Relax', description: 'Prendre son temps' },
-  { id: 'balanced', title: 'Équilibré', description: 'Un peu de tout' },
-  { id: 'intense', title: 'Intense', description: 'Explorer un max' },
-] as const;
+} from '@/config/travelers';
+import type { TripFormValues } from '../lib/tripForm';
+import { addDays, MAX_TRIP_DAYS, tripFormSchema } from '../lib/tripForm';
 
 const BUDGET_OPTIONS = [
   { id: 'budget', title: 'Petit budget', description: 'Malin et économe' },
@@ -37,9 +30,11 @@ interface TripFormProps {
   isLoading?: boolean;
   /** Guests skip step 3 (health and dietary answers): no account, no consent to collect them. */
   isGuest?: boolean;
+  /** Euros per person typed before the swipe: the budget level is not asked again. */
+  knownBudgetEur?: number | null;
 }
 
-export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading = false, isGuest = false }: TripFormProps) {
+export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading = false, isGuest = false, knownBudgetEur = null }: TripFormProps) {
   const totalSteps = isGuest ? 2 : 3;
   const [step, setStep] = useState(Math.min(Math.max(initialStep, 1), totalSteps));
 
@@ -51,7 +46,7 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
       destination: 'Paris',
       startDate: '',
       numberOfPeople: 1,
-      ages: [{ value: 25 }],
+      ages: [{ value: DEFAULT_AGE }],
       endDate: '',
       averagePrice: 'mid',
       intensity: 'balanced',
@@ -76,7 +71,7 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
     const targetCount = Math.min(numberOfPeople || 0, MAX_TRAVELERS);
 
     if (targetCount > currentCount) {
-      for (let i = currentCount; i < targetCount; i++) append({ value: 25 });
+      for (let i = currentCount; i < targetCount; i++) append({ value: DEFAULT_AGE });
     } else if (targetCount < currentCount) {
       for (let i = currentCount - 1; i >= targetCount; i--) remove(i);
     }
@@ -84,6 +79,8 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
 
   const intensity = useWatch({ control, name: "intensity" });
   const averagePrice = useWatch({ control, name: "averagePrice" });
+  // The budget typed before the swipe already set the level: only shown again on request.
+  const [isChangingBudget, setIsChangingBudget] = useState(false);
   const currentDietary = useWatch({ control, name: "dietaryOptions" });
   const currentMedical = useWatch({ control, name: "medicalOptions" });
 
@@ -247,7 +244,6 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
                         id={`age-${field.id}`}
                         type="number"
                         min={0}
-                        max={MAX_AGE}
                         step={1}
                         aria-invalid={!!ageError}
                         aria-describedby={ageError ? `age-${field.id}-error` : undefined}
@@ -285,6 +281,23 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
                 ))}
               </div>
             </fieldset>
+            {knownBudgetEur !== null && !isChangingBudget ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-line-strong bg-background p-4">
+                <div>
+                  <p className="text-sm font-medium text-ink">Budget sur place</p>
+                  <p className="mt-0.5 text-sm text-ink-muted">
+                    {knownBudgetEur.toLocaleString('fr-FR')} € par personne, indiqué avant le swipe
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsChangingBudget(true)}
+                  className="shrink-0 text-sm font-semibold text-brand underline underline-offset-2"
+                >
+                  Changer
+                </button>
+              </div>
+            ) : (
             <fieldset>
               <legend className="block text-sm font-medium mb-2">Budget moyen / personne</legend>
               <div role="radiogroup" aria-label="Budget moyen par personne" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -300,6 +313,7 @@ export function TripForm({ initialValues, initialStep = 1, onSubmit, isLoading =
                 ))}
               </div>
             </fieldset>
+            )}
           </div>
         )}
 

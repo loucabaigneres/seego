@@ -15,7 +15,7 @@ export const tripTitleSchema = z
 /** Same bounds as the web and mobile forms. */
 const MAX_TRIP_DAYS = 30;
 const MAX_TRAVELERS = 20;
-const age = z.number().int().min(0).max(110);
+const age = z.number().int().min(0);
 
 export const tripFormSchema = z.object({
   destination: z.string().min(1),

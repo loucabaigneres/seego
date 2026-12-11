@@ -15,17 +15,40 @@ export const analyticsEnabled = import.meta.env.PROD && !!env.VITE_POSTHOG_KEY;
  */
 export interface AnalyticsEvents {
   // Start of the journey (home page)
-  trip_start_clicked: { mode: 'guided' | 'surprise'; source: 'hero' | 'sample_itinerary' };
-  // "Guide-moi" quiz
+  trip_start_clicked: { mode: 'guided'; source: 'hero' | 'sample_itinerary' };
+  // "Créer mon voyage" quiz
   onboarding_step_completed: { step: number; total_steps: number; question: string };
   onboarding_completed: Record<string, never>;
   onboarding_failed: { message: string };
   // Swipe deck
-  discovery_card_swiped: { liked: boolean; position: number; likes: number };
+  discovery_session_started: {
+    has_month: boolean;
+    has_duration: boolean;
+    has_budget: boolean;
+  };
+  discovery_card_swiped: {
+    liked: boolean;
+    super_liked: boolean;
+    position: number;
+    likes: number;
+    place_id: string;
+    city: string | null;
+    reason: 'best' | 'rival' | 'explore';
+  };
   discovery_card_detail_opened: { position: number };
-  discovery_result_viewed: { likes: number; skips: number; trigger: 'goal' | 'manual' };
+  discovery_city_vetoed: { city: string | null; position: number };
+  /** "Pas cette ville" on the result; `back_to_swipe`: no other city reached the threshold. */
+  discovery_destination_rejected: { city: string; rank: number; back_to_swipe: boolean };
+  /** `goal`: opened by itself once the model is sure of the destination. */
+  discovery_result_viewed: {
+    likes: number;
+    skips: number;
+    trigger: 'goal' | 'manual';
+    confidence: number;
+  };
   discovery_restarted: { swipes: number };
-  discovery_trip_saved: { likes: number; skips: number };
+  /** `rank`: 1 when the user kept the first city proposed, 2 or 3 for an alternative. */
+  discovery_trip_saved: { likes: number; skips: number; rank: number };
   // Trip configuration form and itinerary
   trip_configured: { duration_days: number; travelers: number; is_new_trip: boolean };
   trip_configuration_failed: { message: string };

@@ -1,0 +1,2 @@
+ALTER TABLE "discovery_swipes" ADD COLUMN "super_liked" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "discovery_swipes" ADD CONSTRAINT "discovery_swipes_super_like_is_like" CHECK (NOT "discovery_swipes"."super_liked" OR "discovery_swipes"."liked");

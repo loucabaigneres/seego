@@ -3,12 +3,24 @@ interface SwipeActionsProps {
   /** 0..1 — how far the card is dragged towards skip / like, to grow the matching button. */
   skipStamp: number
   likeStamp: number
+  /** 0..1 — how far the card is dragged upwards, towards a super like. */
+  superLikeStamp: number
   onSkip: () => void
   onDetails: () => void
+  onSuperLike: () => void
   onLike: () => void
 }
 
-export function SwipeActions({ disabled, skipStamp, likeStamp, onSkip, onDetails, onLike }: SwipeActionsProps) {
+export function SwipeActions({
+  disabled,
+  skipStamp,
+  likeStamp,
+  superLikeStamp,
+  onSkip,
+  onDetails,
+  onSuperLike,
+  onLike,
+}: SwipeActionsProps) {
   return (
     <>
       <div className="flex items-center justify-center gap-5 pt-5">
@@ -40,6 +52,21 @@ export function SwipeActions({ disabled, skipStamp, likeStamp, onSkip, onDetails
           </svg>
         </button>
 
+        {/* A like that weighs more: "ce lieu me plaît beaucoup". */}
+        <button
+          type="button"
+          onClick={onSuperLike}
+          disabled={disabled}
+          aria-label="Super like"
+          title="Super like (↑)"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-cta text-ink shadow-md shadow-cta/30 transition hover:brightness-105 active:scale-90 disabled:opacity-40"
+          style={{ transform: `scale(${1 + superLikeStamp * 0.15})` }}
+        >
+          <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
+            <path d="M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95L12 2.5z" />
+          </svg>
+        </button>
+
         <button
           type="button"
           onClick={onLike}
@@ -55,7 +82,7 @@ export function SwipeActions({ disabled, skipStamp, likeStamp, onSkip, onDetails
         </button>
       </div>
       <p className="mt-3 hidden text-center text-xs text-ink-muted md:block">
-        ← Passer · → J'adore · Espace : ma destination
+        ← Passer · → J'adore · ↑ Super like · Espace : ma destination
       </p>
     </>
   )

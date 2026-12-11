@@ -1,6 +1,12 @@
-import { discoveryContent, swipeDirectionEnum, swipes, trip } from '@seego/database';
+import {
+  discoveryContent,
+  discoverySessions,
+  swipeDirectionEnum,
+  swipes,
+  trip,
+} from '@seego/database';
 import { TRPCError } from '@trpc/server';
-import { and, eq, notExists } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, notExists, sql } from 'drizzle-orm';
 import * as z from 'zod';
 import { getAccessibleTrip, requireCallerIdentity } from '../lib/tripAccess.js';
 import { createTRPCRouter, protectedProcedure, publicProcedure, rateLimited } from './init.js';
@@ -153,6 +159,18 @@ export const appRouter = createTRPCRouter({
       // The form holds the travellers' personal answers (ages, diet, medical conditions):
       // only the trip's owner reads them back, not the other members of a group trip.
       const { trip: currentTrip } = await getAccessibleTrip(ctx, input.tripId, { ownerOnly: true });
+      // The budget typed before the swipe: the form does not ask for it again.
+      const [lastBudget] = await ctx.db
+        .select({ budgetEur: sql<number>`(${discoverySessions.constraints}->>'budgetEur')::int` })
+        .from(discoverySessions)
+        .where(
+          and(
+            eq(discoverySessions.tripId, currentTrip.id),
+            isNotNull(sql`${discoverySessions.constraints}->>'budgetEur'`),
+          ),
+        )
+        .orderBy(desc(discoverySessions.createdAt))
+        .limit(1);
 
       return {
         id: currentTrip.id,
@@ -166,6 +184,8 @@ export const appRouter = createTRPCRouter({
         interests: currentTrip.interests,
         dietaryRestrictions: currentTrip.dietaryRestrictions,
         medicalConditions: currentTrip.medicalConditions,
+        /** Euros per person for the stay, typed before the swipe; null when not given. */
+        budgetEur: lastBudget?.budgetEur ?? null,
       };
     }),
 

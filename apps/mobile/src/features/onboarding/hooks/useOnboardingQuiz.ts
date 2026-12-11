@@ -1,5 +1,4 @@
 import { useMutation } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useReducer, useState } from 'react';
 
 import { useHardwareBack } from '@/hooks/useHardwareBack';
@@ -24,10 +23,24 @@ const MIN_ANALYSIS_MS = 4000;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * "Guide-moi": the 4-question quiz, then the trip it creates opens in the swipe deck.
- * With `tripId` (a group trip), the quiz fills that trip instead of creating one.
+ * The 4-question quiz asked after "Avant de swiper" when no country was picked. It creates the
+ * trip and hands it to `onSubmitted` (the swipe deck then starts on it). With `tripId` (a group
+ * trip), the quiz fills that trip instead of creating one.
  */
-export function useOnboardingQuiz(tripId?: string) {
+export function useOnboardingQuiz(
+  tripId: string | undefined,
+  {
+    isActive,
+    onSubmitted,
+    onExit,
+  }: {
+    /** Shown on screen: only then does Android's back button walk the questions. */
+    isActive: boolean;
+    onSubmitted: (tripId: string) => void;
+    /** Back on the first question. */
+    onExit: () => void;
+  },
+) {
   const [state, dispatch] = useReducer(quizReducer, initialQuizState);
   const guestId = useGuestId();
   const [isFinishing, setIsFinishing] = useState(false);
@@ -38,15 +51,14 @@ export function useOnboardingQuiz(tripId?: string) {
 
   const goBack = () => {
     if (isFinishing) return;
-    if (isFirstStep) router.back();
+    if (isFirstStep) onExit();
     else dispatch({ type: 'back' });
   };
 
-  // Android's back button walks the questions backwards instead of leaving the quiz.
+  // Android's back button walks the questions backwards, then back to "Avant de swiper".
   useHardwareBack(() => {
-    if (isFinishing) return true;
-    if (isFirstStep) return false;
-    dispatch({ type: 'back' });
+    if (!isActive) return false;
+    goBack();
     return true;
   });
 
@@ -62,8 +74,7 @@ export function useOnboardingQuiz(tripId?: string) {
         submission.mutateAsync({ ...state.answers, guestId, tripId }),
         wait(MIN_ANALYSIS_MS),
       ])
-        // Replace: going back from the deck should not reopen a submitted quiz.
-        .then(([{ tripId }]) => router.replace({ pathname: '/discovery', params: { tripId } }))
+        .then(([{ tripId }]) => onSubmitted(tripId))
         .catch(() => setIsFinishing(false));
     }, COMPLETION_ANIMATION_MS);
   };
@@ -86,6 +97,8 @@ export function useOnboardingQuiz(tripId?: string) {
     goForward,
     // Success keeps the "analysing" screen until the minimum time is up and the deck opens.
     isSubmitting: submission.isPending || submission.isSuccess,
+    /** The answers are saved: going back to "Avant de swiper" does not ask them again. */
+    isSubmitted: submission.isSuccess,
     hasFailed: submission.isError,
   };
 }

@@ -2,7 +2,7 @@ import type { AveragePrice, Intensity } from './types.js';
 
 // ─── Tuning constants ─────────────────────────────────────────────────────────
 
-/** `budget` -> `$`, `mid` -> `$$`, `premium` -> `$$$$` (the catalog goes up to 4 tiers). */
+/** `budget` -> `€`, `mid` -> `€€`, `premium` -> `€€€€` (the catalog goes up to 4 tiers). */
 export const PRICE_TARGET_RANK: Record<AveragePrice, number> = { budget: 1, mid: 2, premium: 4 };
 
 /** How many activities a day holds, per trip pace. */

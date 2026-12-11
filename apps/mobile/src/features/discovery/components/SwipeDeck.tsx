@@ -12,7 +12,7 @@ export interface SwipeDeckProps {
   topCardRef: RefObject<SwipeCardHandle | null>;
   dragX: SharedValue<number>;
   isLeaving: boolean;
-  onDecide: (liked: boolean) => void;
+  onDecide: (liked: boolean, superLiked?: boolean) => void;
   /** Whether the top card shows its details. */
   detailsOpen: boolean;
   onDetailsChange: (open: boolean) => void;

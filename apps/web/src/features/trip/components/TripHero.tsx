@@ -71,16 +71,16 @@ export function TripHero({
 
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3.5">
           {canEditConfiguration ? (
-            // The creator comes from the form: send them back to its last step, answers prefilled.
+            // The answers given before the swipe, prefilled, to change and generate again.
             <Link
               to="/trip/configure"
-              search={{ tripId: trip.id, step: 3 }}
+              search={{ tripId: trip.id }}
               className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink/55 px-3.5 text-xs font-semibold text-ink-inverse backdrop-blur-md transition hover:bg-ink/70 active:scale-95"
             >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
-              Retourner sur le formulaire
+              Modifier mes réponses
             </Link>
           ) : (
             <button type="button" onClick={() => window.history.back()} className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink/55 px-3.5 text-xs font-semibold text-ink-inverse backdrop-blur-md transition hover:bg-ink/70 active:scale-95">

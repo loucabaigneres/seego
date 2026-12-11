@@ -2,38 +2,52 @@ import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
-import { pluralize } from '@/domain/date';
 import { countryFlag } from '@/domain/place';
 import { colors } from '@seego/ui';
-import { IconButton, PhotoScrim, Text } from '@/ui';
+import { cn, IconButton, PhotoScrim, Skeleton, Text } from '@/ui';
 import { CaretDownIcon, ImageIcon, XIcon } from '@/ui/icons';
 
-import { confidenceLabel, confidencePercent, type Destination } from '../lib/recommendation';
+import {
+  relaxedSentence,
+  undecidedSentence,
+  type Destination,
+  type DestinationResult as Result,
+} from '../lib/recommendation';
 import { LikedPlacesThumbnails } from './LikedPlacesThumbnails';
-import { MatchRing } from './MatchRing';
 
-/** Ambiance pills under the liked places. */
-const MAX_AMBIANCES = 6;
-
-export interface DestinationResultProps {
-  destination: Destination;
-  confidence: number;
-  likeCount: number;
-  seenCount: number;
-  onClose: () => void;
+export interface SummaryState {
+  text: string | null;
+  hasFailed: boolean;
+  retry: () => unknown;
 }
 
-/** Scrollable body of the result once a destination is found, on the vino sheet. */
+export interface DestinationResultProps {
+  result: Result;
+  destinations: Destination[];
+  selected: Destination;
+  summary: SummaryState;
+  onSelect: (cityId: number) => void;
+  onClose: () => void;
+  /** "Pas cette ville": the selected city leaves the session. */
+  onReject: () => void;
+  isRejecting: boolean;
+}
+
+/** Scrollable body of the result once destinations are found, on the vino sheet. */
 export function DestinationResult({
-  destination,
-  confidence,
-  likeCount,
-  seenCount,
+  result,
+  destinations,
+  selected,
+  summary,
+  onSelect,
   onClose,
+  onReject,
+  isRejecting,
 }: DestinationResultProps) {
-  const percent = confidencePercent(confidence);
-  const ambiances = destination.topSubcategories.slice(0, MAX_AMBIANCES);
-  const country = [countryFlag(destination.country), destination.country].filter(Boolean).join(' ');
+  const isUndecided = result.status === 'undecided';
+  const isFirst = selected.cityId === destinations[0]?.cityId && !isUndecided;
+  const relaxed = relaxedSentence(result.relaxed);
+  const country = [countryFlag(selected.country), selected.country].filter(Boolean).join(' ');
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -69,9 +83,9 @@ export function DestinationResult({
           <View className="absolute inset-x-2 inset-y-1.5 rotate-6 rounded-md bg-accent" />
           <View className="flex-1 -rotate-[4deg] gap-2.5 rounded-md bg-background p-2.5">
             <View className="flex-1 items-center justify-center overflow-hidden bg-ink">
-              {destination.heroImage ? (
+              {selected.heroImage ? (
                 <Image
-                  source={destination.heroImage}
+                  source={selected.heroImage}
                   style={StyleSheet.absoluteFill}
                   contentFit="cover"
                 />
@@ -85,7 +99,7 @@ export function DestinationResult({
                 numberOfLines={1}
                 className="flex-1 font-display text-[30px] leading-8 android:pb-1.5"
               >
-                {destination.city}
+                {selected.city}
               </Text>
               {country ? (
                 <Text variant="caption" numberOfLines={1} className="text-[10px] tracking-[1.4px]">
@@ -98,7 +112,7 @@ export function DestinationResult({
 
         <View className="gap-1.5">
           <Text variant="overline" tone="accent">
-            Ta destination idéale
+            {isFirst ? 'Ta destination idéale' : isUndecided ? 'Une piste' : 'Une autre piste'}
           </Text>
           <Text
             variant="title"
@@ -106,48 +120,93 @@ export function DestinationResult({
             role="heading"
             className="text-[52px] leading-[54px]"
           >
-            {'C’est un\nmatch.'}
+            {isFirst ? 'C’est un\nmatch.' : `Cap sur\n${selected.city} ?`}
           </Text>
         </View>
 
-        <View className="flex-row items-center gap-3.5">
-          <MatchRing percent={percent} />
-          <View className="flex-1 gap-0.5">
-            <Text variant="label" tone="inverse" className="text-control">
-              {confidenceLabel(percent)}
-            </Text>
-            <Text variant="caption" tone="inverse" className="opacity-75">
-              D’après tes {pluralize(likeCount, 'coup de cœur', 'coups de cœur')} parmi{' '}
-              {pluralize(seenCount, 'lieu', 'lieux')}.{percent < 90 && ' Continue pour affiner.'}
-            </Text>
+        {isUndecided && (
+          <Text tone="inverse" className="opacity-90">
+            {undecidedSentence(result.toConfirm)}
+          </Text>
+        )}
+
+        {destinations.length > 1 && (
+          <View role="radiogroup" aria-label="Choisis ta destination" className="flex-row gap-2">
+            {destinations.map((destination, index) => {
+              const isSelected = destination.cityId === selected.cityId;
+              return (
+                <Pressable
+                  key={destination.cityId}
+                  role="radio"
+                  aria-checked={isSelected}
+                  onPress={() => onSelect(destination.cityId)}
+                  className={cn(
+                    'flex-1 gap-0.5 rounded-card border px-3 py-2.5 active:opacity-80',
+                    isSelected ? 'border-accent bg-accent' : 'border-accent/45',
+                  )}
+                >
+                  <Text
+                    variant="caption"
+                    tone={isSelected ? 'brand' : 'accent'}
+                    className="text-[11px]"
+                  >
+                    {index === 0 && !isUndecided ? 'Le meilleur choix' : `Piste ${index + 1}`}
+                  </Text>
+                  <Text
+                    variant="label"
+                    tone={isSelected ? 'brand' : 'accent'}
+                    numberOfLines={1}
+                    className="text-control"
+                  >
+                    {destination.city}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
+        )}
+
+        <Pressable
+          role="button"
+          onPress={onReject}
+          disabled={isRejecting}
+          hitSlop={8}
+          className={cn('self-end active:opacity-80', isRejecting && 'opacity-50')}
+        >
+          <Text variant="label" tone="accent" className="text-control underline">
+            {isRejecting ? 'Un instant…' : `Pas ${selected.city}, merci`}
+          </Text>
+        </Pressable>
+
+        <View className="gap-2.5" onLayout={(event) => setDetailsY(event.nativeEvent.layout.y)}>
+          <Text variant="overline" tone="accent" className="opacity-80">
+            Pourquoi {selected.city}
+          </Text>
+          <SummaryText summary={summary} />
         </View>
 
-        {(destination.likedHere.length > 0 || ambiances.length > 0) && (
-          <View className="gap-2.5" onLayout={(event) => setDetailsY(event.nativeEvent.layout.y)}>
-            {destination.likedHere.length > 0 && (
-              <>
-                <Text variant="overline" tone="accent" className="opacity-80">
-                  Tes coups de cœur à {destination.city}
-                </Text>
-                <LikedPlacesThumbnails places={destination.likedHere} />
-              </>
-            )}
-            {ambiances.length > 0 && (
-              <View className="flex-row flex-wrap gap-1.5 pt-1">
-                {ambiances.map((ambiance) => (
-                  <View
-                    key={ambiance.name}
-                    className="h-[30px] justify-center rounded-full border border-accent/45 px-3"
-                  >
-                    <Text tone="accent" className="font-sans-medium text-[13px] capitalize">
-                      {ambiance.name}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            )}
+        {selected.likedHere.length > 0 && (
+          <View className="gap-2.5">
+            <Text variant="overline" tone="accent" className="opacity-80">
+              Tes coups de cœur à {selected.city}
+            </Text>
+            <LikedPlacesThumbnails places={selected.likedHere} />
           </View>
+        )}
+
+        {selected.suggested.length > 0 && (
+          <View className="gap-2.5">
+            <Text variant="overline" tone="accent" className="opacity-80">
+              Aussi pour toi sur place
+            </Text>
+            <LikedPlacesThumbnails places={selected.suggested} />
+          </View>
+        )}
+
+        {relaxed && (
+          <Text variant="caption" tone="inverse" className="opacity-75">
+            {relaxed}
+          </Text>
         )}
       </ScrollView>
       {showHint && (
@@ -159,12 +218,36 @@ export function DestinationResult({
             className="absolute bottom-2 flex-row items-center gap-1.5 self-center rounded-full border border-accent/45 bg-brand px-4 py-2 active:opacity-80"
           >
             <Text tone="accent" className="font-sans-medium text-[14px]">
-              {destination.likedHere.length > 0 ? 'Voir tes coups de cœur' : 'Voir plus'}
+              Pourquoi {selected.city} ?
             </Text>
             <CaretDownIcon size={16} color={colors.accent} />
           </Pressable>
         </>
       )}
+    </View>
+  );
+}
+
+/** Widths of the lines standing for the paragraph while it is written. */
+const SKELETON_LINES = ['w-full', 'w-full', 'w-11/12', 'w-3/5'];
+
+/** The AI paragraph, a skeleton while it is written, or a way to ask for it again. */
+function SummaryText({ summary }: { summary: SummaryState }) {
+  if (summary.text) return <Text tone="inverse">{summary.text}</Text>;
+  if (summary.hasFailed) {
+    return (
+      <Pressable role="button" onPress={summary.retry} className="active:opacity-80">
+        <Text tone="inverse" className="opacity-75">
+          Impossible d’écrire ce texte pour le moment. <Text tone="accent">Réessayer</Text>
+        </Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View className="gap-2.5 pt-1" aria-label="Rédaction en cours">
+      {SKELETON_LINES.map((width, index) => (
+        <Skeleton key={index} className={cn('h-3.5 rounded-full bg-accent/20', width)} />
+      ))}
     </View>
   );
 }

@@ -27,12 +27,17 @@ export function DiscoveryCard({ item, index, photoIndex, drag, leaving, pointerH
 
   let transform = `translateY(${index * 10}px) scale(${1 - index * 0.04})`
   let transition = 'transform .3s cubic-bezier(.2,.8,.2,1)'
-  if (isTop && leaving) {
+  if (isTop && leaving === 'superlike') {
+    // A super like leaves upwards.
+    transform = `translate(${drag.x}px, -900px)`
+    transition = 'transform .32s ease-in, opacity .32s ease-in'
+  } else if (isTop && leaving) {
     const dir = leaving === 'like' ? 1 : -1
     transform = `translate(${dir * 640}px, ${drag.y - 30}px) rotate(${dir * 20}deg)`
     transition = 'transform .32s ease-in, opacity .32s ease-in'
   } else if (isTop && drag.active) {
-    transform = `translate(${drag.x}px, ${drag.y * 0.3}px) rotate(${drag.x * 0.05}deg)`
+    // Upwards (a super like) the card follows the pointer more closely than downwards.
+    transform = `translate(${drag.x}px, ${drag.y * (drag.y < 0 ? 0.6 : 0.3)}px) rotate(${drag.x * 0.05}deg)`
     transition = 'none'
   }
 

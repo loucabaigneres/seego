@@ -36,6 +36,14 @@ function formatLong(iso: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+/** "Ven. 25 décembre 2026": short enough for the field to stay on one line. */
+function formatField(iso: string): string {
+  const date = fromIso(iso);
+  const weekday = date.toLocaleDateString('fr-FR', { weekday: 'short' });
+  const rest = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${rest}`;
+}
+
 /** Date field with a calendar in the Seego charte (replaces the browser's native picker). */
 export function DatePicker({
   value,
@@ -95,7 +103,12 @@ export function DatePicker({
           invalid ? 'border-brand' : 'border-line-strong'
         }`}
       >
-        <span className={value ? 'text-ink' : 'text-ink-muted'}>{value ? formatLong(value) : placeholder}</span>
+        <span
+          title={value ? formatLong(value) : undefined}
+          className={`min-w-0 truncate ${value ? 'text-ink' : 'text-ink-muted'}`}
+        >
+          {value ? formatField(value) : placeholder}
+        </span>
         <svg className="h-5 w-5 shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden>
           <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
           <path strokeLinecap="round" d="M3.5 10h17M8 3v4m8-4v4" />

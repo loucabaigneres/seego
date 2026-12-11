@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { regeneratedTripTitle } from './discovery.js';
 import { DEFAULT_GROUP_TRIP_TITLE } from './group.js';
+
+// CI has no .env: aiProvider.ts (loaded by the summary procedure) loads env.ts, which would exit.
+vi.mock('../../lib/aiProvider.js', () => ({ getAnalysisModel: vi.fn() }));
 
 describe('regeneratedTripTitle', () => {
   it('names an unnamed group trip after the city', () => {
