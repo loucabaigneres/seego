@@ -48,8 +48,9 @@ function buildLandMask(width = 2048, height = 1024) {
 /** Map painted on the sphere under the dots: the land, tinted. Coasts are lines (see below). */
 export function buildLandTexture(anisotropy: number) {
   const canvas = document.createElement('canvas');
-  canvas.width = 4096;
-  canvas.height = 2048;
+  // Only tints the land (the coasts are lines), so a modest size is enough: ~11 MB of GPU memory.
+  canvas.width = 2048;
+  canvas.height = 1024;
   const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   if (!ctx) return texture;

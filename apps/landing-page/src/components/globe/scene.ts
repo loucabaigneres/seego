@@ -32,7 +32,12 @@ export function createGlobeScene(places: Place[], anisotropy = 1) {
   tilt.add(spin);
   scene.add(tilt, buildAtmosphere());
 
-  const land = { coarse: buildLandDots(COARSE_DOTS), fine: buildLandDots(FINE_DOTS) };
+  // The fine layer (~58k dots) is only built the first time the globe is zoomed in.
+  const land = {
+    coarse: buildLandDots(COARSE_DOTS),
+    fine: null as THREE.Points | null,
+    parent: spin,
+  };
   spin.add(
     new THREE.Mesh(
       new THREE.SphereGeometry(RADIUS, 128, 128),
@@ -44,7 +49,6 @@ export function createGlobeScene(places: Place[], anisotropy = 1) {
     ),
     buildLandOutlines(),
     land.coarse,
-    land.fine,
   );
 
   const markers = places.map((p) => buildMarker(p));
@@ -66,14 +70,19 @@ const smoothstep = THREE.MathUtils.smoothstep;
  * `scale` is the zoom relative to the default view (1, smaller when closer). Zooming in, the
  * coarse dots keep their size on screen and hand over to the fine layer, which draws the coasts.
  */
-export function scaleLandDots({ coarse, fine }: LandDots, scale: number) {
+export function scaleLandDots(land: LandDots, scale: number) {
   const detail = 1 - smoothstep(scale, 0.45, 0.8);
-  const coarseMaterial = coarse.material as THREE.PointsMaterial;
+  const coarseMaterial = land.coarse.material as THREE.PointsMaterial;
   coarseMaterial.size = COARSE_DOTS.size * Math.min(1, scale);
   coarseMaterial.opacity = 1 - detail;
-  coarse.visible = detail < 1;
-  (fine.material as THREE.PointsMaterial).opacity = detail;
-  fine.visible = detail > 0;
+  land.coarse.visible = detail < 1;
+  if (detail > 0 && !land.fine) {
+    land.fine = buildLandDots(FINE_DOTS);
+    land.parent.add(land.fine);
+  }
+  if (!land.fine) return;
+  (land.fine.material as THREE.PointsMaterial).opacity = detail;
+  land.fine.visible = detail > 0;
 }
 
 const ink = new THREE.Color(INK);
@@ -81,12 +90,12 @@ const accent = new THREE.Color(ACCENT);
 
 /**
  * `scale` keeps the markers the same size on screen whatever the zoom.
- * Markers for which `isActive` is true (selected, hovered) turn ink and pulse.
+ * Markers for which `isActive` is true (selected, hovered) turn ink and show a ring, whose
+ * `pulse` (0..1) grows and fades it.
  */
 export function animateMarkers(
   markers: Marker[],
-  time: number,
-  reduced: boolean,
+  pulse: number,
   scale: number,
   isActive: (index: number) => boolean,
 ) {
@@ -96,7 +105,6 @@ export function animateMarkers(
     (dot.material as THREE.MeshBasicMaterial).color.copy(active ? ink : accent);
     ring.visible = active;
     if (!active) return;
-    const pulse = reduced ? 0.5 : (time * 0.8) % 1;
     ring.scale.setScalar(1 + pulse * 1.6);
     (ring.material as THREE.MeshBasicMaterial).opacity = 1 - pulse;
   });

@@ -34,6 +34,8 @@ const MIN_LAT = -70;
 const MAX_LAT = 80;
 const TAP_SLOP = 6; // px a pointer may move and still count as a tap
 const LABEL_GAP = 4; // px kept between two names
+const PULSE_RATE = 0.8; // ring pulses per second around the selected or hovered city
+const PULSE_SECONDS = 3 / PULSE_RATE; // three pulses, then the ring rests (and so does the loop)
 
 const clamp = THREE.MathUtils.clamp;
 /** Signed shortest way round from longitude `a` to `b`. */
@@ -50,6 +52,7 @@ const overlaps = (a: Rect, b: Rect) =>
  * Interactive globe of every Seego destination: drag (mouse or finger) to spin it, pinch,
  * ctrl + wheel or the parent's buttons to zoom, tap a city to select it. City names are laid
  * out every frame and only drawn where they don't overlap, so zooming in reveals more of them.
+ * Frames are only drawn while something moves: a still globe costs nothing.
  */
 export default function JourneyGlobe({
   labels,
@@ -60,9 +63,11 @@ export default function JourneyGlobe({
 }: JourneyGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const controlsRef = useRef<{ flyTo: (place: Place) => void; zoomBy: (f: number) => void }>(
-    null,
-  );
+  const controlsRef = useRef<{
+    flyTo: (place: Place) => void;
+    zoomBy: (f: number) => void;
+    invalidate: () => void;
+  }>(null);
   const reduced = useReducedMotion() ?? false;
 
   // Read by the render loop, so props update the scene without rebuilding it.
@@ -74,16 +79,19 @@ export default function JourneyGlobe({
   }, [onSelect]);
   useEffect(() => {
     labelWidths.current = []; // new language, new widths
+    controlsRef.current?.invalidate();
   }, [labels]);
   useEffect(() => {
     // Names measured before the web font arrived are too narrow.
     void document.fonts?.ready.then(() => {
       labelWidths.current = [];
+      controlsRef.current?.invalidate();
     });
   }, []);
   useEffect(() => {
     selectedRef.current = selected;
     if (selected !== null) controlsRef.current?.flyTo(DESTINATIONS[selected]);
+    controlsRef.current?.invalidate();
   }, [selected]);
 
   useImperativeHandle(ref, () => ({ zoomBy: (f) => controlsRef.current?.zoomBy(f) }), []);
@@ -117,10 +125,18 @@ export default function JourneyGlobe({
       renderer.setSize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      invalidate();
     };
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(container);
-    resize();
+
+    // Render on demand: the loop runs while something moves, then stops until the next change.
+    let frame = 0;
+    let lastFrame = 0;
+    let visible = true;
+    const invalidate = () => {
+      if (frame || !visible || document.hidden) return;
+      lastFrame = performance.now();
+      frame = requestAnimationFrame(render);
+    };
 
     // View state: the point facing the camera, the camera distance, and where they are heading.
     const view: Place = { ...HOME_VIEW };
@@ -138,7 +154,11 @@ export default function JourneyGlobe({
         velocity.lat = velocity.lon = 0;
         setZoom(Math.min(zoomTarget, CITY_ZOOM));
       },
-      zoomBy: (f) => setZoom(zoomTarget * f),
+      zoomBy: (f) => {
+        setZoom(zoomTarget * f);
+        invalidate();
+      },
+      invalidate,
     };
 
     // Screen geometry from the last frame, used for hit testing.
@@ -146,6 +166,8 @@ export default function JourneyGlobe({
     const labelBoxes: (Rect | null)[] = DESTINATIONS.map(() => null);
     const labelState = DESTINATIONS.map(() => ({ opacity: '', active: '' }));
     let hovered: number | null = null;
+    let activeKey = ''; // selected + hovered city, to restart the pulse when it changes
+    let pulseStart = 0;
 
     /** Index of the city under a point (its name or its dot), or null. */
     const cityAt = (x: number, y: number, touch: boolean) => {
@@ -201,6 +223,7 @@ export default function JourneyGlobe({
       if (pointers.size === 1) travelled = 0;
       if (pointers.size === 2) pinch = { distance: pinchDistance(), zoom: zoomTarget };
       container.style.cursor = 'grabbing';
+      invalidate();
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -209,8 +232,12 @@ export default function JourneyGlobe({
       if (!previous) {
         // Plain hover (mouse): highlight the city under the cursor.
         if (e.pointerType !== 'mouse') return;
-        hovered = cityAt(point.x, point.y, false);
-        container.style.cursor = hovered === null ? 'grab' : 'pointer';
+        const next = cityAt(point.x, point.y, false);
+        container.style.cursor = next === null ? 'grab' : 'pointer';
+        if (next !== hovered) {
+          hovered = next;
+          invalidate();
+        }
         return;
       }
       pointers.set(e.pointerId, point);
@@ -219,6 +246,7 @@ export default function JourneyGlobe({
         travelled = Infinity; // a pinch never ends in a tap
         setZoom((pinch.zoom * pinch.distance) / Math.max(1, pinchDistance()));
         if (reduced) zoom = zoomTarget;
+        invalidate();
         return;
       }
 
@@ -234,6 +262,7 @@ export default function JourneyGlobe({
       // Smoothed so the flick speed doesn't hang on the very last event.
       velocity.lon = velocity.lon * 0.6 + ((-dx * k) / dt) * 0.4;
       velocity.lat = velocity.lat * 0.6 + ((dy * k) / dt) * 0.4;
+      invalidate();
     };
 
     const onPointerUp = (e: PointerEvent) => {
@@ -250,10 +279,13 @@ export default function JourneyGlobe({
       }
       // No flick if the pointer stood still before letting go, or with reduced motion.
       if (reduced || performance.now() - lastMove > 80) velocity.lat = velocity.lon = 0;
+      invalidate();
     };
 
     const onPointerLeave = () => {
-      if (pointers.size === 0) hovered = null;
+      if (pointers.size > 0 || hovered === null) return;
+      hovered = null;
+      invalidate();
     };
 
     // Ctrl + wheel is what trackpads send for a pinch: zoom the globe, not the page.
@@ -261,6 +293,7 @@ export default function JourneyGlobe({
       if (!e.ctrlKey) return;
       e.preventDefault();
       setZoom(zoomTarget * Math.exp(e.deltaY * 0.01));
+      invalidate();
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -279,7 +312,10 @@ export default function JourneyGlobe({
         setZoom(zoomTarget / 1.4);
       } else if (e.key === '-') {
         setZoom(zoomTarget * 1.4);
+      } else {
+        return;
       }
+      invalidate();
     };
 
     container.addEventListener('pointerdown', onPointerDown);
@@ -289,21 +325,22 @@ export default function JourneyGlobe({
     container.addEventListener('pointerleave', onPointerLeave);
     container.addEventListener('wheel', onWheel, { passive: false });
     container.addEventListener('keydown', onKeyDown);
+    document.addEventListener('visibilitychange', invalidate);
 
-    let visible = true;
     const visibility = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
+      invalidate();
     });
     visibility.observe(container);
 
-    const clock = new THREE.Clock();
-    let frame = 0;
-
+    // Declared after `invalidate`, which only calls it once the scene is set up (end of effect).
     const render = () => {
-      frame = requestAnimationFrame(render);
-      const dt = Math.min(clock.getDelta(), 0.05);
+      frame = 0;
       if (!visible || document.hidden) return;
-      const time = clock.elapsedTime;
+      const now = performance.now();
+      const dt = Math.min((now - lastFrame) / 1000, 0.05);
+      lastFrame = now;
+      const time = now / 1000;
       // Frame-rate independent easing towards a target.
       const ease = (rate: number) => (reduced ? 1 : 1 - Math.exp(-rate * dt));
 
@@ -323,6 +360,7 @@ export default function JourneyGlobe({
         }
       }
       zoom += (zoomTarget - zoom) * ease(4);
+      if (Math.abs(zoomTarget - zoom) < 2e-3) zoom = zoomTarget; // close enough: stop the loop
 
       orientGlobe(tilt, spin, view);
       camera.position.z = zoom;
@@ -330,9 +368,17 @@ export default function JourneyGlobe({
 
       const current = selectedRef.current;
       const isActive = (i: number) => i === current || i === hovered;
+      const key = `${current}|${hovered}`;
+      if (key !== activeKey) {
+        activeKey = key;
+        pulseStart = time;
+      }
+      const pulsing = !reduced && (current !== null || hovered !== null);
+      const pulseTime = time - pulseStart;
+      const pulse = pulsing && pulseTime < PULSE_SECONDS ? (pulseTime * PULSE_RATE) % 1 : 0;
       // Markers keep their size on screen at any zoom; so do the continents once zoomed in.
       const screenScale = (zoom - RADIUS) / (HOME_ZOOM - RADIUS);
-      animateMarkers(markers, time, reduced, screenScale, isActive);
+      animateMarkers(markers, pulse, screenScale, isActive);
       scaleLandDots(land, screenScale);
 
       // Lay out the names: selected and hovered first, then in catalogue order, skipping any
@@ -371,11 +417,24 @@ export default function JourneyGlobe({
       renderer.render(scene, camera);
       // Fade in once the first frame exists, instead of popping in when three.js arrives.
       container.style.opacity = '1';
+
+      const moving =
+        flight !== null ||
+        velocity.lat !== 0 ||
+        velocity.lon !== 0 ||
+        zoom !== zoomTarget ||
+        (pulsing && pulseTime < PULSE_SECONDS);
+      if (moving) frame = requestAnimationFrame(render);
     };
-    render();
+
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(container);
+    resize();
+    invalidate();
 
     return () => {
       cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', invalidate);
       controlsRef.current = null;
       resizeObserver.disconnect();
       visibility.disconnect();
