@@ -287,6 +287,49 @@ describe('ranking', () => {
     }
     for (const estimate of estimates) expect(estimate.score).toBeLessThan(estimate.mean);
   });
+  it('puts a city super liked before one liked as many times', () => {
+    const [five, six] = [5, 6].map((id) => catalogue.cityById.get(id)!.places);
+    const swipes = [
+      { ...swipe(five[0].id, true), superLiked: true },
+      swipe(five[1].id, false),
+      swipe(six[0].id, true),
+      swipe(six[1].id, false),
+    ];
+    const { estimates } = computeState(catalogue, session(swipes));
+    const of = (id: number) => estimates.find((e) => e.cityId === id)!;
+    expect(of(5).likes).toBeCloseTo(PARAMS.superLikeWeight * of(6).likes);
+    const order = estimates.map((e) => e.cityId);
+    expect(order.indexOf(5)).toBeLessThan(order.indexOf(6));
+  });
+
+  it('takes the share of the likes outside the cities turned down', () => {
+    const swiped = (cityId: number, likes: number, skips: number) =>
+      catalogue.cityById
+        .get(cityId)!
+        .places.slice(0, likes + skips)
+        .map((place, i) => swipe(place.id, i < likes));
+    // 4 likes out of 22 in city 6: under 20 %, until the 12 of city 5 are turned down.
+    const swipes = [
+      ...swiped(5, 12, 0),
+      ...swiped(6, 4, 0),
+      ...[2, 7, 8].flatMap((cityId) => swiped(cityId, 2, 5)),
+      ...[1, 3, 4].flatMap((cityId) => swiped(cityId, 0, 3)),
+    ];
+    const before = computeState(catalogue, session(swipes, { vetoedCityIds: [] }));
+    expect(before.confirmedCityId).toBe(5);
+    const after = computeState(catalogue, session(swipes, { vetoedCityIds: [5] }));
+    expect(after.likeCount).toBe(22);
+    expect(after.likesInPlay).toBe(10);
+    expect(after.confirmedCityId).toBe(6);
+  });
+
+  it('counts a super like as one like for the stop', () => {
+    const places = catalogue.cityById.get(5)!.places.slice(0, 2);
+    const swipes = places.map((place) => ({ ...swipe(place.id, true), superLiked: true }));
+    const state = computeState(catalogue, session(swipes));
+    expect(state.likeCount).toBe(2);
+    expect(state.closest).toEqual({ cityId: 5, missingLikes: PARAMS.minCityLikes - 2 });
+  });
 });
 
 describe('proposals', () => {

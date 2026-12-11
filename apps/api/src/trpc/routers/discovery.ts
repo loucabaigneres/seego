@@ -26,8 +26,8 @@ import {
 } from '../../lib/recommendation/model.js';
 import {
   advance,
-  averagePriceFor,
   cleanConstraints,
+  exclusionsOf,
   stayDays,
   loadSession,
   progressOf,
@@ -35,6 +35,7 @@ import {
   toCards,
   toQuiz,
   toSessionInput,
+  tripPrefill,
 } from '../../lib/recommendation/session.js';
 import { activity, discoveryContent, swipes, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip, requireCallerIdentity } from '../../lib/tripAccess.js';
@@ -319,6 +320,21 @@ const constraintsInput = z
     path: ['endDate'],
   });
 
+/** Same rules as the trip form (`tripFormSchema`): a whole number, no upper limit. */
+const travelerAge = z.number().int().min(0);
+const travelersInput = z
+  .object({
+    numberOfPeople: z.number().int().min(1).max(20),
+    ages: z.array(travelerAge).max(20),
+    intensity: z.enum(['chill', 'balanced', 'intense']),
+    dietaryRestrictions: z.string().trim().max(500).default(''),
+    medicalConditions: z.string().trim().max(500).default(''),
+  })
+  .refine((t) => t.ages.length === t.numberOfPeople, {
+    message: 'Indique un âge par voyageur.',
+    path: ['ages'],
+  });
+
 /** Cards of the deck, by place id (same shape as `discovery.feed`). */
 async function itemsById(db: Context['db']): Promise<Map<string, DiscoveryItem>> {
   const items = await getActiveCatalog(db);
@@ -497,13 +513,23 @@ export const discoveryRouter = {
 
   // ─── Swipe sessions ────────────────────────────────────────────────────────────
 
-  /** The countries and cities that can be picked on the home page: those with places to swipe. */
+  /**
+   * The countries and cities that can be picked before the swipe: those with places to swipe.
+   * With the cost of a day there (per person, travel excluded) to warn about a budget too low.
+   */
   destinations: publicProcedure.query(async ({ ctx }) => {
     const catalogue = await getModelCatalogue(ctx.db);
-    const byCountry = new Map<string, { id: number; name: string }[]>();
+    const byCountry = new Map<
+      string,
+      { id: number; name: string; dailyCostEur: number | null }[]
+    >();
     for (const city of playableCities(catalogue)) {
       const cities = byCountry.get(city.country) ?? [];
-      cities.push({ id: city.id, name: city.name });
+      cities.push({
+        id: city.id,
+        name: city.name,
+        dailyCostEur: city.profile?.dailyCostEur ?? null,
+      });
       byCountry.set(city.country, cities);
     }
     const byName = (a: string, b: string) => a.localeCompare(b, 'fr');
@@ -521,7 +547,14 @@ export const discoveryRouter = {
    */
   start: publicProcedure
     .use(rateLimited('trip-write', 20))
-    .input(z.object({ tripId: z.string().uuid(), constraints: constraintsInput }))
+    .input(
+      z.object({
+        tripId: z.string().uuid(),
+        constraints: constraintsInput,
+        /** Who travels and how: asked before the swipe since the trip form is gone from the flow. */
+        travelers: travelersInput.optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const userId = requireCallerIdentity(ctx);
       const { trip: tripRow, isOwner } = await getAccessibleTrip(ctx, input.tripId);
@@ -562,15 +595,10 @@ export const discoveryRouter = {
         })
         .returning();
 
-      // The answers prefill the trip form. They are the latest the owner gave: each one given
-      // replaces the trip's value (a new session after "Recommencer" may change them).
+      // The answers fill in the trip the itinerary is built from. They are the latest the owner
+      // gave (a new session after "Recommencer" may change them); other members only swipe.
+      const prefill = isOwner ? tripPrefill(constraints, input.travelers, !!ctx.user) : {};
       if (isOwner) {
-        const prefill: Partial<typeof trip.$inferInsert> = {};
-        if (constraints.startDate) prefill.startDate = constraints.startDate;
-        if (constraints.durationDays) prefill.durationDays = constraints.durationDays;
-        if (constraints.budgetEur) {
-          prefill.averagePrice = averagePriceFor(constraints.budgetEur, constraints.durationDays);
-        }
         if (Object.keys(prefill).length > 0) {
           await ctx.db
             .update(trip)
@@ -580,7 +608,15 @@ export const discoveryRouter = {
       }
 
       const items = await itemsById(ctx.db);
-      const { state, picks } = advance(catalogue, toSessionInput(session, []), [], 3);
+      // The answers just given (owner), else the trip's: health and ages rule places out.
+      const exclusions = exclusionsOf({
+        medicalConditions:
+          prefill.medicalConditions !== undefined
+            ? prefill.medicalConditions
+            : tripRow.medicalConditions,
+        ages: prefill.ages ?? tripRow.ages,
+      });
+      const { state, picks } = advance(catalogue, toSessionInput(session, [], exclusions), [], 3);
       return {
         sessionId: session.id,
         cards: toCards(picks, items),
@@ -596,6 +632,8 @@ export const discoveryRouter = {
         sessionId: z.string().uuid(),
         placeId: z.string().uuid(),
         liked: z.boolean(),
+        /** A like the user insisted on: it weighs more in the model. Only with `liked`. */
+        superLiked: z.boolean().default(false),
         viewDurationMs: z.number().int().nonnegative().max(3_600_000).nullable().default(null),
         detailOpened: z.boolean().default(false),
         reason: z.enum(swipeReasons).nullable().default(null),
@@ -603,6 +641,9 @@ export const discoveryRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (input.superLiked && !input.liked) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Un super like est un like.' });
+      }
       const { row, input: session, catalogue } = await loadSession(ctx, input.sessionId);
       if (row.endedAt) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Cette session est terminée.' });
@@ -621,6 +662,7 @@ export const discoveryRouter = {
             placeId: place.id,
             cityId: place.cityId,
             liked: input.liked,
+            superLiked: input.superLiked,
             viewDurationMs: input.viewDurationMs,
             detailOpened: input.detailOpened,
             reason: input.reason,
@@ -631,6 +673,7 @@ export const discoveryRouter = {
           placeId: place.id,
           liked: input.liked,
           detailOpened: input.detailOpened,
+          superLiked: input.superLiked,
         });
       }
 

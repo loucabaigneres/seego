@@ -44,6 +44,12 @@ export interface ModelPlace {
   rating: number | null;
   /** Number of reviews behind the rating: how touristic the place is. Null when unknown. */
   reviews: number | null;
+  /** Who the place does not suit (`femmes-enceintes`, `vertige`…), from the catalogue. */
+  notSuitableFor?: string[];
+  /** Youngest age allowed (activities), null when none. */
+  minAge?: number | null;
+  /** False when a wheelchair cannot get in; null when unknown. */
+  wheelchairAccessible?: boolean | null;
 }
 
 export interface CityProfile {
@@ -86,6 +92,16 @@ export interface Observation {
   placeId: string;
   liked: boolean;
   detailOpened: boolean;
+  /** A like the user insisted on (always with `liked`): it weighs `superLikeWeight` likes. */
+  superLiked?: boolean;
+}
+
+/** What the travelers' answers rule out: those places are never shown nor suggested. */
+export interface Exclusions {
+  /** `not_suitable_for` tags of the catalogue to avoid (`femmes-enceintes`…). */
+  avoid: string[];
+  /** The youngest traveler: activities from an older age are left out. */
+  youngestAge: number | null;
 }
 
 export interface SessionInput {
@@ -93,6 +109,7 @@ export interface SessionInput {
   constraints: Constraints;
   quiz: Quiz | null;
   vetoedCityIds: number[];
+  exclusions?: Exclusions;
   /** Seeds the random draws: the same session state always gives the same answer. */
   seed: string;
 }
@@ -138,6 +155,11 @@ export interface ModelState {
   preferences: Map<string, number>;
   swipeCount: number;
   likeCount: number;
+  /**
+   * Likes outside the cities the user said no to: the shares of the stop rule are taken of
+   * these. A city turned down does not keep its likes as votes against the others.
+   */
+  likesInPlay: number;
   confidence: number;
   /**
    * The city that holds enough of the likes to be proposed as THE destination (the city picked
@@ -180,6 +202,14 @@ export const PARAMS = {
   /** A like after opening the details counts more; a skip after it counts less. */
   detailLikeWeight: 1.25,
   detailSkipWeight: 0.5,
+  /**
+   * A super like weighs this many likes in the estimates and the tastes. It is still one like
+   * for the stop rule (`minCityLikes`): it ranks its city higher, it does not end the session.
+   * Simulated on the real catalogue (personas super liking 30 % of the likes they love, 5 % of
+   * the others): favourite city first 43.8 % at 3, against 41.1 % at 1 (no effect), 42.4 % at 2
+   * and 43.7 % at 4; 28 % instead of 24.6 % for the personas hard to read.
+   */
+  superLikeWeight: 3,
   /** Bounds of the category correction (a user who skips most hotels…). */
   categoryWeightRange: [0.5, 1.5] as const,
   /**
@@ -469,13 +499,14 @@ function weighSwipes(catalogue: Catalogue, swipes: Observation[]): WeightedSwipe
     else counts.skips++;
     byCategory.set(place.category, counts);
   }
-  return known.map(({ place, liked, detailOpened }) => {
+  return known.map(({ place, liked, detailOpened, superLiked }) => {
     const counts = byCategory.get(place.category)!;
     const rate = (counts.likes + 2 * base) / (counts.likes + counts.skips + 2);
     let weight = liked
       ? clamp(base / rate, PARAMS.categoryWeightRange)
       : clamp((1 - base) / (1 - rate), PARAMS.categoryWeightRange);
     if (detailOpened) weight *= liked ? PARAMS.detailLikeWeight : PARAMS.detailSkipWeight;
+    if (liked && superLiked) weight *= PARAMS.superLikeWeight;
     return { place, liked, weight };
   });
 }
@@ -669,10 +700,14 @@ export function computeState(catalogue: Catalogue, session: SessionInput): Model
   }
   const swipeCount = session.swipes.length;
   const preferences = preferencesFrom(allCounts, pseudo, base);
+  const vetoed = new Set(session.vetoedCityIds);
+  const likesInPlay = [...likesByCity(catalogue, session)]
+    .filter(([cityId]) => !vetoed.has(cityId))
+    .reduce((sum, [, likes]) => sum + likes, 0);
   const stop =
     session.constraints.cityId != null
       ? tasteStop(catalogue, session, estimates, preferences, likeCount)
-      : destinationStop(catalogue, session, estimates, likeCount);
+      : destinationStop(catalogue, session, estimates, likeCount, likesInPlay);
   return {
     eligibleCityIds: cities.map((city) => city.id),
     relaxed,
@@ -680,6 +715,7 @@ export function computeState(catalogue: Catalogue, session: SessionInput): Model
     preferences,
     swipeCount,
     likeCount,
+    likesInPlay,
     confidence,
     ...stop,
   };
@@ -707,6 +743,7 @@ function destinationStop(
   session: SessionInput,
   estimates: CityEstimate[],
   likeCount: number,
+  likesInPlay: number,
 ): Stop {
   const best = estimates[0];
   const closest = best
@@ -714,7 +751,7 @@ function destinationStop(
         cityId: best.cityId,
         missingLikes: missingLikes(
           likesByCity(catalogue, session).get(best.cityId) ?? 0,
-          likeCount,
+          likesInPlay,
           PARAMS.minLikeShare,
           PARAMS.minCityLikes,
         ),
@@ -872,6 +909,28 @@ function drawCity(state: ModelState, random: () => number): { cityId: number; re
   return { cityId, reason };
 }
 
+/** The tag of a traveler in a wheelchair: a place known not to be accessible is ruled out too. */
+export const WHEELCHAIR = 'fauteuil-roulant';
+
+/** True when nothing in the travelers' answers rules the place out. */
+export function placeAllowed(place: ModelPlace, exclusions: Exclusions | undefined): boolean {
+  if (!exclusions) return true;
+  if (place.notSuitableFor?.some((tag) => exclusions.avoid.includes(tag))) return false;
+  if (exclusions.avoid.includes(WHEELCHAIR) && place.wheelchairAccessible === false) return false;
+  const { youngestAge } = exclusions;
+  return youngestAge === null || place.minAge == null || place.minAge <= youngestAge;
+}
+
+/** Ids of the places the travelers' answers rule out. */
+function ruledOut(catalogue: Catalogue, exclusions: Exclusions | undefined): Set<string> {
+  const ids = new Set<string>();
+  if (!exclusions) return ids;
+  for (const place of catalogue.placeById.values()) {
+    if (!placeAllowed(place, exclusions)) ids.add(place.id);
+  }
+  return ids;
+}
+
 /** 0 to 1: how touristic a place is, from its number of reviews (10 000 or more: 1). */
 function touristic(place: ModelPlace): number {
   return place.reviews ? Math.min(1, Math.log10(1 + place.reviews) / 4) : 0;
@@ -935,6 +994,8 @@ export function nextCards(
 ): NextCard[] {
   const random = createRandom(`${session.seed}:next:${session.swipes.length}:${excludeIds.length}`);
   const excluded = new Set([...excludeIds, ...session.swipes.map((s) => s.placeId)]);
+  // Kept apart from `excluded`: they were never shown, so they count in no share below.
+  const forbidden = ruledOut(catalogue, session.exclusions);
   const eligible = new Set(state.eligibleCityIds);
 
   // Categories already shown per city, waiting cards included.
@@ -969,7 +1030,7 @@ export function nextCards(
         ? pickPlace(
             catalogue,
             city,
-            excluded,
+            forbidden.size > 0 ? new Set([...excluded, ...forbidden]) : excluded,
             seen.get(cityId) ?? new Map(),
             random,
             wantsActivity(),
@@ -1074,10 +1135,11 @@ function suggestedPlaces(
   preferences: Map<string, number>,
   swiped: Set<string>,
   count: number,
+  exclusions: Exclusions | undefined,
 ): string[] {
   const perCategory = new Map<ModelCategory, number>();
   return city.places
-    .filter((place) => !swiped.has(place.id))
+    .filter((place) => !swiped.has(place.id) && placeAllowed(place, exclusions))
     .map((place) => {
       let taste = 0;
       for (const feature of place.features) taste += preferences.get(feature) ?? 0;
@@ -1115,7 +1177,7 @@ export function proposedCityIds(
       .filter(
         (cityId) =>
           cityId !== state.confirmedCityId &&
-          holds(likes(cityId), state.likeCount, PARAMS.altLikeShare, PARAMS.altCityLikes),
+          holds(likes(cityId), state.likesInPlay, PARAMS.altLikeShare, PARAMS.altCityLikes),
       );
     return [state.confirmedCityId, ...alternatives].slice(0, count);
   }
@@ -1163,7 +1225,7 @@ export function proposals(
         .filter((s) => catalogue.placeById.get(s.placeId)?.cityId === city.id)
         .map((s) => s.placeId),
       // More than shown: the caller keeps those it has a card for.
-      suggestedPlaceIds: suggestedPlaces(city, state.preferences, swiped, 12),
+      suggestedPlaceIds: suggestedPlaces(city, state.preferences, swiped, 12, session.exclusions),
     };
   });
 }

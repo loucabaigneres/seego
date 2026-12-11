@@ -15,6 +15,7 @@ import {
 import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip } from '../../lib/tripAccess.js';
 import { publicProcedure, rateLimited } from '../init.js';
+import { exclusionsOf, ruledOutPlaceIds } from '../../lib/recommendation/session.js';
 import { getCatalog } from './discovery.js';
 
 /** `trip_day` rows outside the planning itself. */
@@ -342,7 +343,11 @@ export const itineraryRouter = {
             .where(eq(activity.tripDayId, likedDay.id))
         : [];
 
-      const catalog = await getCatalog(ctx.db);
+      const [catalog, ruledOut] = await Promise.all([
+        getCatalog(ctx.db),
+        // Health answers and ages: places that do not suit a traveler are never planned.
+        ruledOutPlaceIds(ctx.db, exclusionsOf(tripRow)),
+      ]);
       const tripCity = tripRow.destination ?? '';
 
       // Single catalog pass: build catByCoords + per-category pools for this city
@@ -350,6 +355,7 @@ export const itineraryRouter = {
       const catalogByCategory = new Map<string, ItinItem[]>();
       for (const i of catalog) {
         if (i.coordinates) catByCoords.set(i.coordinates, i.tags?.category ?? null);
+        if (ruledOut.has(i.id)) continue;
         const cityMatch = i.city === tripCity || i.city?.toLowerCase() === tripCity.toLowerCase();
         if (!cityMatch || !i.tags?.category) continue;
         const coords = parseWkt(i.coordinates ?? null);
@@ -374,24 +380,27 @@ export const itineraryRouter = {
         catalogByCategory.set(i.tags.category, bucket);
       }
 
-      const liked: ItinItem[] = rawLiked.map((r) => {
-        const coords = parseWkt(r.coordinates);
-        return {
-          activityId: r.activityId,
-          discoveryContentId: r.discoveryContentId,
-          title: r.title,
-          locationName: r.locationName,
-          description: r.description,
-          coordinates: r.coordinates,
-          lat: coords?.lat ?? null,
-          lng: coords?.lng ?? null,
-          mainMediaUrl: r.mainMediaUrl,
-          category: r.dbCategory ?? catByCoords.get(r.coordinates ?? '') ?? 'activité',
-          price: r.dbPrice,
-          subcategory: Array.isArray(r.dbSubcategory) ? r.dbSubcategory : null,
-          liked: true,
-        };
-      });
+      // A place liked before the answers ruled it out (answers changed, older session).
+      const liked: ItinItem[] = rawLiked
+        .filter((r) => !ruledOut.has(r.discoveryContentId ?? ''))
+        .map((r) => {
+          const coords = parseWkt(r.coordinates);
+          return {
+            activityId: r.activityId,
+            discoveryContentId: r.discoveryContentId,
+            title: r.title,
+            locationName: r.locationName,
+            description: r.description,
+            coordinates: r.coordinates,
+            lat: coords?.lat ?? null,
+            lng: coords?.lng ?? null,
+            mainMediaUrl: r.mainMediaUrl,
+            category: r.dbCategory ?? catByCoords.get(r.coordinates ?? '') ?? 'activité',
+            price: r.dbPrice,
+            subcategory: Array.isArray(r.dbSubcategory) ? r.dbSubcategory : null,
+            liked: true,
+          };
+        });
 
       // Compute city center from liked items, fall back to catalog
       const withCoords = liked.filter((i) => i.lat != null && i.lng != null);
@@ -548,7 +557,7 @@ export const itineraryRouter = {
       const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
       const current = await loadPlanningActivity(ctx.db, input.tripId, input.activityId);
 
-      const [catalogPool, importedPool, planned] = await Promise.all([
+      const [catalogPool, importedPool, planned, ruledOut] = await Promise.all([
         fetchCityItems(ctx.db, current.category, tripRow.destination ?? ''),
         // Toute la bibliothèque de lieux importés de l'utilisateur, même catégorie.
         fetchImportedPlaces(ctx.db, tripRow.userId, current.category),
@@ -561,6 +570,7 @@ export const itineraryRouter = {
           .from(activity)
           .innerJoin(tripDay, eq(activity.tripDayId, tripDay.id))
           .where(and(eq(tripDay.tripId, input.tripId), ne(tripDay.dayIndex, LIKED_DAY_INDEX))),
+        ruledOutPlaceIds(ctx.db, exclusionsOf(tripRow)),
       ]);
 
       const importedIds = new Set(importedPool.map((i) => i.discoveryContentId));
@@ -614,7 +624,11 @@ export const itineraryRouter = {
         ...opts,
         limit: 50,
       });
-      const catalogRanked = rankReplacements(currentItem, prepare(catalogPool), opts);
+      const catalogRanked = rankReplacements(
+        currentItem,
+        prepare(catalogPool.filter((i) => !ruledOut.has(i.discoveryContentId ?? ''))),
+        opts,
+      );
 
       const seen = new Set<string>();
       const ranked = [...importedRanked, ...catalogRanked].filter((i) => {
