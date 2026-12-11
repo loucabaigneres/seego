@@ -9,70 +9,25 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root';
-import { Route as ResetPasswordRouteImport } from './routes/reset-password';
-import { Route as RegisterRouteImport } from './routes/register';
-import { Route as ProfileRouteImport } from './routes/profile';
-import { Route as OnboardingRouteImport } from './routes/onboarding';
-import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales';
-import { Route as LoginRouteImport } from './routes/login';
-import { Route as ImportVideoRouteImport } from './routes/importVideo';
-import { Route as ForgotPasswordRouteImport } from './routes/forgot-password';
-import { Route as DiscoveryRouteImport } from './routes/discovery';
-import { Route as ConfidentialiteRouteImport } from './routes/confidentialite';
-import { Route as CguRouteImport } from './routes/cgu';
 import { Route as IndexRouteImport } from './routes/index';
-import { Route as TripConfigureRouteImport } from './routes/trip/configure';
-import { Route as TripTripIdRouteImport } from './routes/trip.$tripId';
+import { Route as CguRouteImport } from './routes/cgu';
+import { Route as ConfidentialiteRouteImport } from './routes/confidentialite';
+import { Route as DiscoveryRouteImport } from './routes/discovery';
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password';
+import { Route as ImportVideoRouteImport } from './routes/importVideo';
+import { Route as LoginRouteImport } from './routes/login';
+import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales';
+import { Route as OnboardingRouteImport } from './routes/onboarding';
+import { Route as ProfileRouteImport } from './routes/profile';
+import { Route as RegisterRouteImport } from './routes/register';
+import { Route as ResetPasswordRouteImport } from './routes/reset-password';
 import { Route as JoinInviteCodeRouteImport } from './routes/join.$inviteCode';
+import { Route as TripTripIdRouteImport } from './routes/trip.$tripId';
+import { Route as TripConfigureRouteImport } from './routes/trip/configure';
 
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const RegisterRoute = RegisterRouteImport.update({
-  id: '/register',
-  path: '/register',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const ProfileRoute = ProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const OnboardingRoute = OnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
-  id: '/mentions-legales',
-  path: '/mentions-legales',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const ImportVideoRoute = ImportVideoRouteImport.update({
-  id: '/importVideo',
-  path: '/importVideo',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const DiscoveryRoute = DiscoveryRouteImport.update({
-  id: '/discovery',
-  path: '/discovery',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
-  id: '/confidentialite',
-  path: '/confidentialite',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any);
 const CguRoute = CguRouteImport.update({
@@ -80,14 +35,59 @@ const CguRoute = CguRouteImport.update({
   path: '/cgu',
   getParentRoute: () => rootRouteImport,
 } as any);
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
+  id: '/confidentialite',
+  path: '/confidentialite',
   getParentRoute: () => rootRouteImport,
 } as any);
-const TripConfigureRoute = TripConfigureRouteImport.update({
-  id: '/trip/configure',
-  path: '/trip/configure',
+const DiscoveryRoute = DiscoveryRouteImport.update({
+  id: '/discovery',
+  path: '/discovery',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ImportVideoRoute = ImportVideoRouteImport.update({
+  id: '/importVideo',
+  path: '/importVideo',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
+  id: '/mentions-legales',
+  path: '/mentions-legales',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const JoinInviteCodeRoute = JoinInviteCodeRouteImport.update({
+  id: '/join/$inviteCode',
+  path: '/join/$inviteCode',
   getParentRoute: () => rootRouteImport,
 } as any);
 const TripTripIdRoute = TripTripIdRouteImport.update({
@@ -95,9 +95,9 @@ const TripTripIdRoute = TripTripIdRouteImport.update({
   path: '/trip/$tripId',
   getParentRoute: () => rootRouteImport,
 } as any);
-const JoinInviteCodeRoute = JoinInviteCodeRouteImport.update({
-  id: '/join/$inviteCode',
-  path: '/join/$inviteCode',
+const TripConfigureRoute = TripConfigureRouteImport.update({
+  id: '/trip/configure',
+  path: '/trip/configure',
   getParentRoute: () => rootRouteImport,
 } as any);
 
@@ -227,74 +227,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/reset-password': {
-      id: '/reset-password';
-      path: '/reset-password';
-      fullPath: '/reset-password';
-      preLoaderRoute: typeof ResetPasswordRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/register': {
-      id: '/register';
-      path: '/register';
-      fullPath: '/register';
-      preLoaderRoute: typeof RegisterRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/profile': {
-      id: '/profile';
-      path: '/profile';
-      fullPath: '/profile';
-      preLoaderRoute: typeof ProfileRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/onboarding': {
-      id: '/onboarding';
-      path: '/onboarding';
-      fullPath: '/onboarding';
-      preLoaderRoute: typeof OnboardingRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/mentions-legales': {
-      id: '/mentions-legales';
-      path: '/mentions-legales';
-      fullPath: '/mentions-legales';
-      preLoaderRoute: typeof MentionsLegalesRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/login': {
-      id: '/login';
-      path: '/login';
-      fullPath: '/login';
-      preLoaderRoute: typeof LoginRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/importVideo': {
-      id: '/importVideo';
-      path: '/importVideo';
-      fullPath: '/importVideo';
-      preLoaderRoute: typeof ImportVideoRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/forgot-password': {
-      id: '/forgot-password';
-      path: '/forgot-password';
-      fullPath: '/forgot-password';
-      preLoaderRoute: typeof ForgotPasswordRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/discovery': {
-      id: '/discovery';
-      path: '/discovery';
-      fullPath: '/discovery';
-      preLoaderRoute: typeof DiscoveryRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/confidentialite': {
-      id: '/confidentialite';
-      path: '/confidentialite';
-      fullPath: '/confidentialite';
-      preLoaderRoute: typeof ConfidentialiteRouteImport;
+    '/': {
+      id: '/';
+      path: '/';
+      fullPath: '/';
+      preLoaderRoute: typeof IndexRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/cgu': {
@@ -304,18 +241,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CguRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    '/': {
-      id: '/';
-      path: '/';
-      fullPath: '/';
-      preLoaderRoute: typeof IndexRouteImport;
+    '/confidentialite': {
+      id: '/confidentialite';
+      path: '/confidentialite';
+      fullPath: '/confidentialite';
+      preLoaderRoute: typeof ConfidentialiteRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    '/trip/configure': {
-      id: '/trip/configure';
-      path: '/trip/configure';
-      fullPath: '/trip/configure';
-      preLoaderRoute: typeof TripConfigureRouteImport;
+    '/discovery': {
+      id: '/discovery';
+      path: '/discovery';
+      fullPath: '/discovery';
+      preLoaderRoute: typeof DiscoveryRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/forgot-password': {
+      id: '/forgot-password';
+      path: '/forgot-password';
+      fullPath: '/forgot-password';
+      preLoaderRoute: typeof ForgotPasswordRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/importVideo': {
+      id: '/importVideo';
+      path: '/importVideo';
+      fullPath: '/importVideo';
+      preLoaderRoute: typeof ImportVideoRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/login': {
+      id: '/login';
+      path: '/login';
+      fullPath: '/login';
+      preLoaderRoute: typeof LoginRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/mentions-legales': {
+      id: '/mentions-legales';
+      path: '/mentions-legales';
+      fullPath: '/mentions-legales';
+      preLoaderRoute: typeof MentionsLegalesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/onboarding': {
+      id: '/onboarding';
+      path: '/onboarding';
+      fullPath: '/onboarding';
+      preLoaderRoute: typeof OnboardingRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/profile': {
+      id: '/profile';
+      path: '/profile';
+      fullPath: '/profile';
+      preLoaderRoute: typeof ProfileRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/register': {
+      id: '/register';
+      path: '/register';
+      fullPath: '/register';
+      preLoaderRoute: typeof RegisterRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/reset-password': {
+      id: '/reset-password';
+      path: '/reset-password';
+      fullPath: '/reset-password';
+      preLoaderRoute: typeof ResetPasswordRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/join/$inviteCode': {
+      id: '/join/$inviteCode';
+      path: '/join/$inviteCode';
+      fullPath: '/join/$inviteCode';
+      preLoaderRoute: typeof JoinInviteCodeRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/trip/$tripId': {
@@ -325,11 +325,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TripTripIdRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    '/join/$inviteCode': {
-      id: '/join/$inviteCode';
-      path: '/join/$inviteCode';
-      fullPath: '/join/$inviteCode';
-      preLoaderRoute: typeof JoinInviteCodeRouteImport;
+    '/trip/configure': {
+      id: '/trip/configure';
+      path: '/trip/configure';
+      fullPath: '/trip/configure';
+      preLoaderRoute: typeof TripConfigureRouteImport;
       parentRoute: typeof rootRouteImport;
     };
   }

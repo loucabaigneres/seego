@@ -59,11 +59,22 @@ describe('buildTripHtml', () => {
     expect(out).toContain('src="https://img.test/restaurant.jpg"');
   });
 
-  it('prints coordinates and the trip facts', () => {
-    const out = html([place({ coordinates: 'POINT(12.4922 41.8902)' })]);
-    expect(out).toContain('GPS : 41.89020, 12.49220');
+  it('prints the trip facts, without coordinates', () => {
+    const out = html([
+      place({ id: 'a', title: 'Colisée', orderIndex: 1, coordinates: 'POINT(12.4922 41.8902)' }),
+      place({ id: 'b', title: 'Forum', orderIndex: 2 }),
+      place({ id: 'c', title: 'Trastevere', orderIndex: 3 }),
+      place({ id: 'd', title: 'Da Enzo', orderIndex: 4 }),
+    ]);
     expect(out).toContain('2 jours');
-    expect(out).toContain('1 étape');
+    expect(out).toContain('4 étapes');
+    expect(out).not.toContain('GPS');
+  });
+
+  it('cuts long descriptions on a word', () => {
+    const out = html([place({ description: `${'mot '.repeat(60)}fin` })]);
+    expect(out).not.toContain('fin</div>');
+    expect(out).toContain('mot…');
   });
 
   it('renders a trip without cover photo nor planned places', () => {

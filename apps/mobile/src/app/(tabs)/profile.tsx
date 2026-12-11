@@ -27,7 +27,7 @@ export default function ProfileScreen() {
   if (!isSignedIn) {
     return (
       <Screen edges={['top']}>
-        <GuestInvite />
+        <GuestInvite variant="profile" />
       </Screen>
     );
   }
@@ -70,7 +70,6 @@ export default function ProfileScreen() {
           </Text>
           <Button
             label="Importer"
-            variant="outline"
             size="sm"
             icon={PlusIcon}
             onPress={() => router.push('/inspiration/import')}

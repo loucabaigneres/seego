@@ -102,7 +102,7 @@ export function ResultSheet({ result, likeCount, seenCount, onRestart }: ResultS
               />
               <View className="flex-row gap-2">
                 <Button
-                  label="Continuer à swiper"
+                  label="Swiper encore"
                   variant="onBrandSoft"
                   size="sm"
                   onPress={result.close}

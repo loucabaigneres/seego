@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -9,8 +10,8 @@ import { PencilSimpleIcon } from '@/ui/icons';
 
 import type { DayEdit } from '../hooks/usePlanningDraft';
 import type { TripActivity, TripDay } from '../hooks/useTrip';
-import { stepLabel } from '../lib/steps';
 import { ActivityRow } from './ActivityRow';
+import { CategoryIcon } from './category-icons';
 import { EditControls } from './EditControls';
 import { PillButton } from './PillButton';
 
@@ -72,10 +73,8 @@ export function DayTimeline({ day, edit, onReplace, onEdit }: DayTimelineProps) 
             const isLast = index === activities.length - 1;
             return (
               <View key={activity.id} className="flex-row gap-3">
-                <View className="w-9 items-center">
-                  <Text variant="section" tone="brand">
-                    {stepLabel(index + 1)}
-                  </Text>
+                <View className="w-6 items-center pt-3">
+                  <StepDot step={index + 1} />
                   {!isLast && <View className="mt-1.5 w-px flex-1 bg-line-strong opacity-50" />}
                 </View>
                 <View className={cn('flex-1', !isLast && 'pb-3.5')}>
@@ -96,30 +95,62 @@ export function DayTimeline({ day, edit, onReplace, onEdit }: DayTimelineProps) 
 interface EditRowProps {
   activity: TripActivity;
   step: number;
-  /** Moved since the last save: outlined on crema. */
+  /** Moved since the last save: albicocca tint and a "Déplacé" badge. */
   changed: boolean;
   children: ReactNode;
 }
 
 function EditRow({ activity, step, changed, children }: EditRowProps) {
+  const meta = categoryMeta(activity.category);
+
   return (
     <View
       className={cn(
         // The border is always there, so highlighting a row does not shift its content.
         'gap-2.5 rounded-field border-[1.5px] px-3.5 py-3',
-        changed ? 'border-brand bg-background' : 'border-transparent bg-surface',
+        changed ? 'border-cta bg-cta/20' : 'border-transparent bg-surface',
       )}
     >
-      <View className="flex-row items-center gap-3">
-        <Text variant="section" tone="brand" className="w-7">
-          {stepLabel(step)}
-        </Text>
+      <View className="flex-row items-center gap-2.5">
+        <StepDot step={step} />
+        <View
+          className="size-10 items-center justify-center overflow-hidden rounded-lg"
+          style={{ backgroundColor: meta.colors.fill }}
+        >
+          {activity.mainMediaUrl ? (
+            <Image
+              source={activity.mainMediaUrl}
+              style={{ width: '100%', height: '100%' }}
+              contentFit="cover"
+            />
+          ) : (
+            <CategoryIcon category={activity.category} size={20} color={meta.colors.ink} />
+          )}
+        </View>
         <View className="flex-1">
-          <Text variant="label">{activity.title}</Text>
-          <Text variant="caption">{categoryMeta(activity.category).label}</Text>
+          <Text variant="label" numberOfLines={2}>
+            {activity.title}
+          </Text>
+          <View className="flex-row items-center gap-2">
+            <Text variant="caption">{meta.label}</Text>
+            {changed && (
+              <Text className="rounded-full bg-cta px-2 font-sans-semibold text-caption text-ink">
+                Déplacé
+              </Text>
+            )}
+          </View>
         </View>
       </View>
-      <View className="pl-10">{children}</View>
+      <View className="pl-8">{children}</View>
+    </View>
+  );
+}
+
+/** Small vino disc with the step number, as on the map pins. */
+function StepDot({ step }: { step: number }) {
+  return (
+    <View className="size-6 items-center justify-center rounded-full bg-brand">
+      <Text className="font-sans-semibold text-[12px] leading-4 text-accent">{step}</Text>
     </View>
   );
 }

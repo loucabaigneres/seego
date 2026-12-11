@@ -26,7 +26,7 @@ export default function TripsScreen() {
   if (!isSignedIn) {
     return (
       <Screen edges={['top']}>
-        <GuestInvite overline="Mes voyages" />
+        <GuestInvite variant="trips" />
       </Screen>
     );
   }
