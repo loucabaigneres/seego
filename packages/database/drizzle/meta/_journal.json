@@ -106,6 +106,20 @@
       "when": 1796829871031,
       "tag": "0014_city_photos_and_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796985334530,
+      "tag": "0015_view_price_in_euros",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796985849017,
+      "tag": "0016_discovery_super_like",
+      "breakpoints": true
     }
   ]
 }

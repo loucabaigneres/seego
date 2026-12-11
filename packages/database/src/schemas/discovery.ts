@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigserial,
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -142,6 +143,8 @@ export const discoverySwipes = pgTable(
       .notNull()
       .references(() => cities.id),
     liked: boolean('liked').notNull(),
+    // Super like : un like appuyé, qui pèse plus dans le modèle (toujours un like)
+    superLiked: boolean('super_liked').notNull().default(false),
     viewDurationMs: integer('view_duration_ms'),
     // Fiche ouverte ou photos parcourues : un signe d'intérêt
     detailOpened: boolean('detail_opened').notNull().default(false),
@@ -149,5 +152,8 @@ export const discoverySwipes = pgTable(
     position: smallint('position').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique('discovery_swipes_session_place').on(t.sessionId, t.placeId)],
+  (t) => [
+    unique('discovery_swipes_session_place').on(t.sessionId, t.placeId),
+    check('discovery_swipes_super_like_is_like', sql`NOT ${t.superLiked} OR ${t.liked}`),
+  ],
 );
