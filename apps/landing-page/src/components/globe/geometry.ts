@@ -1,17 +1,14 @@
 import { colors } from '@seego/ui';
-
 import * as THREE from 'three';
 
-// Brand tokens, mirrored from index.css (WebGL can't read CSS variables).
 /** A point on the globe. */
 export type Place = { lat: number; lon: number };
 
+// Brand tokens (WebGL can't read CSS variables).
 export const ACCENT: string = colors.cta;
 export const INK: string = colors.ink.DEFAULT;
 
 export const RADIUS = 1;
-const TUBE_SEGMENTS = 64;
-export const TUBE_RADIAL = 6;
 
 export function toVector(lat: number, lon: number, radius = RADIUS) {
   const phi = THREE.MathUtils.degToRad(90 - lat);
@@ -48,46 +45,24 @@ export function buildAtmosphere() {
   );
 }
 
-export type Route = {
-  curve: THREE.QuadraticBezierCurve3;
-  tube: THREE.Mesh<THREE.TubeGeometry, THREE.MeshBasicMaterial>;
-  traveller: THREE.Mesh;
-};
-
-export function buildRoute(from: Place, to: Place): Route {
-  const start = toVector(from.lat, from.lon);
-  const end = toVector(to.lat, to.lon);
-  const lift = RADIUS + start.distanceTo(end) * 0.55;
-  const control = start.clone().add(end).normalize().multiplyScalar(lift);
-  const curve = new THREE.QuadraticBezierCurve3(start, control, end);
-
-  const tube = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, TUBE_SEGMENTS, 0.005, TUBE_RADIAL, false),
-    new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.9 }),
-  );
-  const traveller = new THREE.Mesh(
-    new THREE.SphereGeometry(0.018, 16, 16),
-    new THREE.MeshBasicMaterial({ color: ACCENT }),
-  );
-  return { curve, tube, traveller };
-}
-
-export function buildMarker(place: Place, color: string) {
+export function buildMarker(place: Place) {
   const group = new THREE.Group();
   const position = toVector(place.lat, place.lon, RADIUS * 1.004);
   group.position.copy(position);
   group.lookAt(position.clone().multiplyScalar(2));
 
   const dot = new THREE.Mesh(
-    new THREE.CircleGeometry(0.018, 24),
-    new THREE.MeshBasicMaterial({ color }),
+    new THREE.CircleGeometry(0.009, 20),
+    new THREE.MeshBasicMaterial({ color: ACCENT }),
   );
+  // Pulses around the selected (or hovered) city only.
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.026, 0.034, 32),
-    new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide }),
+    new THREE.RingGeometry(0.013, 0.017, 32),
+    new THREE.MeshBasicMaterial({ color: INK, transparent: true, side: THREE.DoubleSide }),
   );
+  ring.visible = false;
   group.add(dot, ring);
-  return { group, ring };
+  return { group, dot, ring };
 }
 
 export type Marker = ReturnType<typeof buildMarker>;
