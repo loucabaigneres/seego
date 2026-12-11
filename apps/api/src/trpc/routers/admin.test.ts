@@ -15,7 +15,7 @@ vi.mock('../../env.js', () => ({
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
     FRONTEND_URL: 'http://localhost:5173',
-    AI_MODEL: 'google:gemini-flash-lite-latest',
+    AI_MODEL: 'mistral:mistral-medium-latest',
     RESEND_API_KEY: 're_test',
   },
 }));
