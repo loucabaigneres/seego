@@ -1,4 +1,12 @@
-import { dayRoutes, filterPins, pinCategories, regionFor, tripPins } from './map-pins';
+import {
+  dayRoutes,
+  filterPins,
+  mergeRepeatedPlaces,
+  pinCategories,
+  regionFor,
+  sideBySideShifts,
+  tripPins,
+} from './map-pins';
 
 const activity = (
   id: string,
@@ -113,5 +121,48 @@ describe('regionFor', () => {
     expect(region?.longitude).toBeCloseTo(-3);
     expect(region?.latitudeDelta).toBeCloseTo(2.8);
     expect(region?.longitudeDelta).toBeCloseTo(2.8);
+  });
+});
+
+describe('mergeRepeatedPlaces', () => {
+  const pin = (id: string, dayIndex: number, title: string, latitude: number) => ({
+    id,
+    dayIndex,
+    activity: { title },
+    coordinate: { latitude, longitude: 2.3 },
+  });
+
+  it('keeps one pin for a place planned on several days, flagged repeated', () => {
+    const merged = mergeRepeatedPlaces([
+      pin('h1', 1, 'Hôtel', 48.8),
+      pin('a', 1, 'Musée', 48.9),
+      pin('h2', 2, 'Hôtel', 48.8),
+    ]);
+
+    expect(merged.map((p) => [p.id, p.repeated])).toEqual([
+      ['h1', true],
+      ['a', false],
+    ]);
+  });
+
+  it('keeps two different places sharing a spot', () => {
+    expect(mergeRepeatedPlaces([pin('a', 1, 'Bar', 48.8), pin('b', 1, 'Club', 48.8)])).toHaveLength(
+      2,
+    );
+  });
+});
+
+describe('sideBySideShifts', () => {
+  const pin = (id: string, latitude: number) => ({ id, coordinate: { latitude, longitude: 2.3 } });
+
+  it('spreads pins on the same spot around it, leaves lone pins in place', () => {
+    const shifts = sideBySideShifts([
+      pin('a', 48.8),
+      pin('b', 48.9),
+      pin('c', 48.8),
+      pin('d', 48.8),
+    ]);
+
+    expect(Object.fromEntries(shifts)).toEqual({ a: -1, b: 0, c: 0, d: 1 });
   });
 });

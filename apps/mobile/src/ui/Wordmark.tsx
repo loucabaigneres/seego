@@ -14,7 +14,7 @@ export function Wordmark({
       role="heading"
       aria-label="Seego"
       className={cn(
-        'font-display text-section',
+        'font-display text-section android:pb-0.5',
         inverse ? 'text-ink-inverse' : 'text-brand',
         className,
       )}

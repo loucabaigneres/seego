@@ -1,10 +1,11 @@
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { categoryMeta, cleanDescription } from '@/domain/place';
+import { categoryMeta, cleanDescription, offerHost } from '@/domain/place';
 import { colors } from '@seego/ui';
 import { Tag, Text } from '@/ui';
-import { MapPinIcon } from '@/ui/icons';
+import { ArrowSquareOutIcon, MapPinIcon } from '@/ui/icons';
 
 import {
   placeCategory,
@@ -27,6 +28,7 @@ export function PlaceDetails({ place }: { place: DiscoveryPlace }) {
   const description = cleanDescription(place.description);
   const isLong = description.length > LONG_DESCRIPTION;
   const location = [place.city, place.country].filter(Boolean).join(', ');
+  const host = offerHost(place.url);
 
   return (
     <View className="gap-5">
@@ -72,6 +74,20 @@ export function PlaceDetails({ place }: { place: DiscoveryPlace }) {
         )}
       </View>
 
+      {place.url ? (
+        <Pressable
+          role="link"
+          onPress={() => place.url && WebBrowser.openBrowserAsync(place.url)}
+          hitSlop={8}
+          className="flex-row items-center gap-1.5 self-start active:opacity-80"
+        >
+          <Text variant="label" tone="brand" className="text-control" numberOfLines={1}>
+            {host ? `Voir l’offre sur ${host}` : 'Voir l’offre'}
+          </Text>
+          <ArrowSquareOutIcon size={16} color={colors.brand} />
+        </Pressable>
+      ) : null}
+
       {description ? (
         <View className="gap-2">
           <Text variant="overline">À propos</Text>
@@ -108,7 +124,6 @@ export function PlaceDetails({ place }: { place: DiscoveryPlace }) {
           </View>
         </View>
       )}
-
     </View>
   );
 }

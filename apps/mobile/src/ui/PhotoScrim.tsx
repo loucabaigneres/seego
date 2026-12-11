@@ -26,10 +26,12 @@ export interface PhotoScrimProps {
   edge: keyof typeof STOPS;
   /** Height of the veil, e.g. `h-28` or `h-3/5`. */
   className?: string;
+  /** Veil colour, notte by default. */
+  color?: string;
 }
 
 /** Gradient veil that keeps text readable on top of a photo. */
-export function PhotoScrim({ edge, className }: PhotoScrimProps) {
+export function PhotoScrim({ edge, className, color = colors.ink.DEFAULT }: PhotoScrimProps) {
   // `url(#…)` only accepts plain identifiers, and `useId` may contain other characters.
   const gradientId = `scrim${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
@@ -51,12 +53,7 @@ export function PhotoScrim({ edge, className }: PhotoScrimProps) {
             y2={edge === 'bottom' ? '0' : '1'}
           >
             {STOPS[edge].map(({ offset, opacity }) => (
-              <Stop
-                key={offset}
-                offset={offset}
-                stopColor={colors.ink.DEFAULT}
-                stopOpacity={opacity}
-              />
+              <Stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
             ))}
           </LinearGradient>
         </Defs>

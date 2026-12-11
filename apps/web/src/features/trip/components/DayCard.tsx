@@ -20,8 +20,8 @@ export function DayCard({
   const activities = day.activities.filter((a) => a.category === 'activité')
   const restaurants = day.activities.filter((a) => a.category === 'restaurant')
 
-  // The planner emits each day as a real route (hotel → matin → déjeuner →
-  // après-midi → dîner), so `orderIndex` is the order to display. A draft is
+  // The planner emits each day as a real route (matin → déjeuner →
+  // après-midi → dîner → hôtel), so `orderIndex` is the order to display. A draft is
   // already in its edited order.
   const ordered = edit ? day.activities : [...day.activities].sort((a, b) => a.orderIndex - b.orderIndex)
 

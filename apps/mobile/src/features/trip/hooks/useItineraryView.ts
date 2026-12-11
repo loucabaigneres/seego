@@ -4,7 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type ItineraryView = 'itinerary' | 'map';
 
-/** `Screen`'s gap-4 between the toolbar and the content. No bottom padding: `TripMap` bleeds over it. */
+/**
+ * `Screen`'s gap-4 between the toolbar and the content. No bottom padding: `TripMap` bleeds over it,
+ * down to the bottom edge of the screen (the trip screen drops its bottom safe area for the map).
+ */
 const CONTENT_GAP = 16;
 
 /**
@@ -24,7 +27,7 @@ export function useItineraryView(scrollToPicker: (animated?: boolean) => void) {
       // Next frame: the map has to be laid out first, or the scroll stops short of the picker.
       if (next === 'map') requestAnimationFrame(() => scrollToPicker(true));
     },
-    mapHeight: windowHeight - insets.top - insets.bottom - toolbarHeight - CONTENT_GAP,
+    mapHeight: windowHeight - insets.top - toolbarHeight - CONTENT_GAP,
     onToolbarLayout: (event: LayoutChangeEvent) => {
       setToolbarHeight(event.nativeEvent.layout.height);
     },

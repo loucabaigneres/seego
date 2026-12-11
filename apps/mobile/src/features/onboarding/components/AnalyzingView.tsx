@@ -86,7 +86,7 @@ export function AnalyzingView({ answers }: AnalyzingViewProps) {
       </View>
 
       <View className="mt-auto gap-3">
-        <Text role="heading" className="font-display text-[44px] leading-[46px] text-ink-inverse">
+        <Text role="heading" className="font-display text-[44px] leading-[46px] text-ink-inverse android:pb-2">
           {'On analyse\ntes envies…'}
         </Text>
         <Text className="font-sans text-body text-ink-inverse/80">
@@ -187,7 +187,7 @@ function RowText({ name, lat, focus }: { name: string; lat: string; focus: boole
   return (
     <View className="h-full flex-row items-center justify-between">
       <Text
-        className={`font-display text-[34px] leading-[38px] ${focus ? 'text-accent' : 'text-ink-inverse'}`}
+        className={`font-display text-[34px] leading-[38px] android:pb-1 ${focus ? 'text-accent' : 'text-ink-inverse'}`}
       >
         {name}
       </Text>
