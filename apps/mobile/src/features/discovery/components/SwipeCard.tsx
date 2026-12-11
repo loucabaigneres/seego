@@ -337,7 +337,14 @@ export function SwipeCard({
                     </Text>
                   </View>
                 ) : null}
-                <Text variant="title" tone="inverse">
+                {/* Long names shrink, then end in "…": the full name is in the details. */}
+                <Text
+                  variant="title"
+                  tone="inverse"
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
                   {place.locationName}
                 </Text>
                 {description ? (
@@ -399,12 +406,15 @@ export function SwipeCard({
             {/* Only the top card can open: the cards behind skip this content. */}
             {isTop && (
               <ScrollView
-                contentContainerClassName="px-5 pb-6"
+                // pb-10 lifts the last line clear of the fade once scrolled to the end.
+                contentContainerClassName="px-5 pb-10"
                 showsVerticalScrollIndicator={false}
               >
                 <PlaceDetails place={place} />
               </ScrollView>
             )}
+            {/* Fades the cut at the screen's bottom edge: the list reads as going on, not broken. */}
+            {isTop && <PhotoScrim edge="bottom" color={colors.background} className="h-10" />}
           </View>
         </Animated.View>
 

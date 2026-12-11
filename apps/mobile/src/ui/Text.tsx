@@ -46,9 +46,17 @@ export interface TextProps extends RNTextProps {
   className?: string;
 }
 
+/**
+ * Cap on the system text size (iOS Dynamic Type, Android font scale). 1.35 is the top of the iOS
+ * "Taille du texte" slider, so that setting applies in full; only the accessibility sizes (1.8 to
+ * 3.6) are capped, as the fixed-size layouts (photo cards, pills) overflow beyond it.
+ */
+export const MAX_FONT_SCALE = 1.35;
+
 export function Text({ variant = 'body', tone, className, ...props }: TextProps) {
   return (
     <RNText
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
       className={cn(VARIANTS[variant], TONES[tone ?? DEFAULT_TONE[variant]], className)}
       {...props}
     />

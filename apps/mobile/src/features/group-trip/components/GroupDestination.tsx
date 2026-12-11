@@ -55,7 +55,7 @@ export function GroupDestination({ trip, group }: GroupDestinationProps) {
             variant="title"
             tone="inverse"
             role="heading"
-            className="text-[42px] leading-[44px]"
+            className="text-[36px] leading-[38px]"
           >
             {tripDisplayTitle({ title: trip.title })}
           </Text>
@@ -93,7 +93,7 @@ export function GroupDestination({ trip, group }: GroupDestinationProps) {
             showsVerticalScrollIndicator={false}
           >
             <View className="gap-1">
-              <Text variant="title" role="heading" className="text-[30px] leading-[34px]">
+              <Text variant="title" role="heading" className="text-[26px] leading-[30px]">
                 Où part le groupe ?
               </Text>
               <Text variant="caption" className="text-[14px] leading-5">

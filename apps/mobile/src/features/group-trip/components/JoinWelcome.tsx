@@ -20,7 +20,7 @@ function Polaroid({ image, caption }: { image: string | null; caption: string | 
         variant="title"
         tone="brand"
         numberOfLines={1}
-        className="px-1 pt-2.5 text-[30px] leading-8"
+        className="px-1 pt-2.5 text-[26px] leading-7"
       >
         {caption ?? ' '}
       </Text>
@@ -66,7 +66,7 @@ export function JoinWelcome({ tripId }: { tripId: string }) {
             variant="title"
             tone="inverse"
             role="heading"
-            className="text-center text-[46px] leading-[48px]"
+            className="text-center text-[40px] leading-[42px]"
           >
             Tu fais partie du voyage.
           </Text>

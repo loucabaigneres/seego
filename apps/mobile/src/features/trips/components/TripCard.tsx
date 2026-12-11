@@ -78,7 +78,7 @@ export function TripFeatureCard(props: TripCardProps) {
       >
         <Badge label={status.label} tone={status.tone === 'success' ? 'success' : 'accent'} />
         <View className="gap-1">
-          <Text variant="title" tone="inverse" className="text-[34px] leading-9">
+          <Text variant="title" tone="inverse" className="text-[30px] leading-8">
             {title}
           </Text>
           <Text variant="caption" tone="accent" numberOfLines={1}>

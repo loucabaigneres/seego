@@ -83,7 +83,7 @@ export function DestinationResult({
               <Text
                 tone="brand"
                 numberOfLines={1}
-                className="flex-1 font-display text-[30px] leading-8 android:pb-1.5"
+                className="flex-1 font-display text-[26px] leading-7 android:pb-1.5"
               >
                 {destination.city}
               </Text>
@@ -104,7 +104,7 @@ export function DestinationResult({
             variant="title"
             tone="inverse"
             role="heading"
-            className="text-[52px] leading-[54px]"
+            className="text-[44px] leading-[46px]"
           >
             {'C’est un\nmatch.'}
           </Text>

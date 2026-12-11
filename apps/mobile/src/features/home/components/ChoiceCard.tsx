@@ -24,6 +24,9 @@ export interface ChoiceCardProps {
   disabled?: boolean;
 }
 
+/** Short titles shrink to stay on one line rather than break mid-word on a narrow screen. */
+const FIT_ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 } as const;
+
 /** One of the two ways to start a trip on the home screen. */
 export function ChoiceCard({
   icon: Icon,
@@ -83,7 +86,12 @@ export function ChoiceCard({
               {eyebrow}
             </Text>
           )}
-          <Text className="font-display text-[40px] leading-[42px] text-ink-inverse android:pb-2">{title}</Text>
+          <Text
+            {...FIT_ONE_LINE}
+            className="font-display text-[34px] leading-[36px] text-ink-inverse android:pb-2"
+          >
+            {title}
+          </Text>
           <Text className="font-sans text-[15px] leading-[21px] text-ink-inverse/85">
             {description}
           </Text>
@@ -110,7 +118,9 @@ export function ChoiceCard({
         <Icon size={24} color={colors.brand} />
       </View>
       <View className="flex-1 gap-0.5">
-        <Text variant="section">{title}</Text>
+        <Text {...FIT_ONE_LINE} variant="section">
+          {title}
+        </Text>
         <Text variant="caption">{loading ? loadingLabel : description}</Text>
       </View>
       {loading ? <Spinner tone="brand" /> : <CaretRightIcon size={20} color={colors.brand} />}

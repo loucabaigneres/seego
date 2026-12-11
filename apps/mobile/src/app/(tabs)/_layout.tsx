@@ -27,6 +27,8 @@ export default function TabsLayout() {
         tabBarActiveTintColor: ACTIVE_COLOR,
         tabBarInactiveTintColor: INACTIVE_COLOR,
         tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.line.DEFAULT },
+        // Like the native iOS tab bar: fixed labels, a 3-tab bar has no room to grow.
+        tabBarAllowFontScaling: false,
         tabBarLabelStyle: { fontFamily: fonts['sans-medium'], fontSize: 12 },
         sceneStyle: { backgroundColor: colors.background },
       }}

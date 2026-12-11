@@ -194,7 +194,7 @@ export function CreateGroupTrip() {
           <Text variant="overline" tone="brand">
             Voyage de groupe
           </Text>
-          <Text variant="title" role="heading" className="text-[38px] leading-10">
+          <Text variant="title" role="heading" className="text-[32px] leading-[34px]">
             Partir à plusieurs
           </Text>
           <Text tone="muted">Crée un voyage commun : tes amis le rejoignent avec un code.</Text>

@@ -26,7 +26,7 @@ export default function ProfileScreen() {
 
   if (!isSignedIn) {
     return (
-      <Screen edges={['top']}>
+      <Screen scroll edges={['top']}>
         <GuestInvite variant="profile" />
       </Screen>
     );

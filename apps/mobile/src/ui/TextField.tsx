@@ -11,7 +11,7 @@ import { colors } from '@seego/ui';
 
 import { cn } from './cn';
 import { EyeIcon, EyeSlashIcon, type AppIcon } from './icons';
-import { Text } from './Text';
+import { MAX_FONT_SCALE, Text } from './Text';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'className'> {
   label: string;
@@ -93,6 +93,7 @@ export function TextField({
         >
           {Icon && <Icon size={20} color={isFocused ? colors.brand : colors.ink.muted} />}
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             aria-label={label}
             aria-invalid={!!error}
             aria-disabled={!editable}
