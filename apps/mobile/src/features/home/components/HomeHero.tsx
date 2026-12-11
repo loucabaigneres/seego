@@ -6,7 +6,7 @@ import { Text, Wordmark } from '@/ui';
 import { UserIcon } from '@/ui/icons';
 
 export interface HomeHeroProps {
-  /** Signed-in user's name, for the profile disc; a guest gets an icon. */
+  /** Name of the signed-in user, for the profile disc; a guest gets an icon. */
   userName?: string | null;
 }
 
