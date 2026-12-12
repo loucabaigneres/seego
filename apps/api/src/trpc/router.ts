@@ -11,6 +11,7 @@ import { groupRouter } from './routers/group.js';
 import { inspirationRouter } from './routers/inspiration.js';
 import { itineraryRouter } from './routers/itinerary.js';
 import { onboardingRouter } from './routers/onboarding.js';
+import { referralRouter } from './routers/referral.js';
 import { userRouter } from './routers/user.js';
 import { waitlistRouter } from './routers/waitlist.js';
 import { tripFormSchema } from './schemas/trip.js';
@@ -180,6 +181,7 @@ export const appRouter = createTRPCRouter({
   inspiration: inspirationRouter,
   onboarding: onboardingRouter,
   waitlist: waitlistRouter,
+  referral: referralRouter,
   contact: contactRouter,
   admin: adminRouter,
 });

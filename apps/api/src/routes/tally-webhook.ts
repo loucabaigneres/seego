@@ -74,7 +74,7 @@ export function registerTallyWebhook(server: FastifyInstance) {
       const outcome = await upsertTallyLead(db, email, submittedAt);
       if (outcome !== 'unchanged') {
         void sendWaitlistConfirmation(email);
-        void upsertNewsletterContact(email);
+        void upsertNewsletterContact(db, email);
       }
 
       return reply.send({ received: true });

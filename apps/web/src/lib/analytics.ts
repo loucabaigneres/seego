@@ -44,6 +44,7 @@ export interface AnalyticsEvents {
   password_reset_requested: Record<string, never>;
   password_reset_completed: Record<string, never>;
   guest_trips_claimed: { count: number };
+  referral_claimed: Record<string, never>;
   profile_updated: Record<string, never>;
   account_deleted: Record<string, never>;
   // Group trips

@@ -9,20 +9,21 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root';
-import { Route as LoginRouteImport } from './routes/login';
 import { Route as AuthedRouteImport } from './routes/_authed';
+import { Route as LoginRouteImport } from './routes/login';
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index';
-import { Route as AuthedWaitlistRouteImport } from './routes/_authed/waitlist';
-import { Route as AuthedEmailsRouteImport } from './routes/_authed/emails';
 import { Route as AuthedAdminsRouteImport } from './routes/_authed/admins';
+import { Route as AuthedEmailsRouteImport } from './routes/_authed/emails';
+import { Route as AuthedWaitlistRouteImport } from './routes/_authed/waitlist';
+import { Route as AuthedEmailsTemplateIdRouteImport } from './routes/_authed/emails_.$templateId';
 
+const AuthedRoute = AuthedRouteImport.update({
+  id: '/_authed',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const AuthedRoute = AuthedRouteImport.update({
-  id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any);
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
@@ -30,9 +31,9 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedRoute,
 } as any);
-const AuthedWaitlistRoute = AuthedWaitlistRouteImport.update({
-  id: '/waitlist',
-  path: '/waitlist',
+const AuthedAdminsRoute = AuthedAdminsRouteImport.update({
+  id: '/admins',
+  path: '/admins',
   getParentRoute: () => AuthedRoute,
 } as any);
 const AuthedEmailsRoute = AuthedEmailsRouteImport.update({
@@ -40,9 +41,14 @@ const AuthedEmailsRoute = AuthedEmailsRouteImport.update({
   path: '/emails',
   getParentRoute: () => AuthedRoute,
 } as any);
-const AuthedAdminsRoute = AuthedAdminsRouteImport.update({
-  id: '/admins',
-  path: '/admins',
+const AuthedWaitlistRoute = AuthedWaitlistRouteImport.update({
+  id: '/waitlist',
+  path: '/waitlist',
+  getParentRoute: () => AuthedRoute,
+} as any);
+const AuthedEmailsTemplateIdRoute = AuthedEmailsTemplateIdRouteImport.update({
+  id: '/emails_/$templateId',
+  path: '/emails/$templateId',
   getParentRoute: () => AuthedRoute,
 } as any);
 
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/admins': typeof AuthedAdminsRoute;
   '/emails': typeof AuthedEmailsRoute;
   '/waitlist': typeof AuthedWaitlistRoute;
+  '/emails/$templateId': typeof AuthedEmailsTemplateIdRoute;
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute;
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/emails': typeof AuthedEmailsRoute;
   '/waitlist': typeof AuthedWaitlistRoute;
   '/': typeof AuthedIndexRoute;
+  '/emails/$templateId': typeof AuthedEmailsTemplateIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -68,12 +76,13 @@ export interface FileRoutesById {
   '/_authed/emails': typeof AuthedEmailsRoute;
   '/_authed/waitlist': typeof AuthedWaitlistRoute;
   '/_authed/': typeof AuthedIndexRoute;
+  '/_authed/emails_/$templateId': typeof AuthedEmailsTemplateIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: '/' | '/login' | '/admins' | '/emails' | '/waitlist';
+  fullPaths: '/' | '/login' | '/admins' | '/emails' | '/waitlist' | '/emails/$templateId';
   fileRoutesByTo: FileRoutesByTo;
-  to: '/login' | '/admins' | '/emails' | '/waitlist' | '/';
+  to: '/login' | '/admins' | '/emails' | '/waitlist' | '/' | '/emails/$templateId';
   id:
     | '__root__'
     | '/_authed'
@@ -81,7 +90,8 @@ export interface FileRouteTypes {
     | '/_authed/admins'
     | '/_authed/emails'
     | '/_authed/waitlist'
-    | '/_authed/';
+    | '/_authed/'
+    | '/_authed/emails_/$templateId';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -91,18 +101,18 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/login': {
-      id: '/login';
-      path: '/login';
-      fullPath: '/login';
-      preLoaderRoute: typeof LoginRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
     '/_authed': {
       id: '/_authed';
       path: '';
       fullPath: '/';
       preLoaderRoute: typeof AuthedRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/login': {
+      id: '/login';
+      path: '/login';
+      fullPath: '/login';
+      preLoaderRoute: typeof LoginRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/_authed/': {
@@ -112,11 +122,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIndexRouteImport;
       parentRoute: typeof AuthedRoute;
     };
-    '/_authed/waitlist': {
-      id: '/_authed/waitlist';
-      path: '/waitlist';
-      fullPath: '/waitlist';
-      preLoaderRoute: typeof AuthedWaitlistRouteImport;
+    '/_authed/admins': {
+      id: '/_authed/admins';
+      path: '/admins';
+      fullPath: '/admins';
+      preLoaderRoute: typeof AuthedAdminsRouteImport;
       parentRoute: typeof AuthedRoute;
     };
     '/_authed/emails': {
@@ -126,11 +136,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedEmailsRouteImport;
       parentRoute: typeof AuthedRoute;
     };
-    '/_authed/admins': {
-      id: '/_authed/admins';
-      path: '/admins';
-      fullPath: '/admins';
-      preLoaderRoute: typeof AuthedAdminsRouteImport;
+    '/_authed/waitlist': {
+      id: '/_authed/waitlist';
+      path: '/waitlist';
+      fullPath: '/waitlist';
+      preLoaderRoute: typeof AuthedWaitlistRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
+    '/_authed/emails_/$templateId': {
+      id: '/_authed/emails_/$templateId';
+      path: '/emails/$templateId';
+      fullPath: '/emails/$templateId';
+      preLoaderRoute: typeof AuthedEmailsTemplateIdRouteImport;
       parentRoute: typeof AuthedRoute;
     };
   }
@@ -141,6 +158,7 @@ interface AuthedRouteChildren {
   AuthedEmailsRoute: typeof AuthedEmailsRoute;
   AuthedWaitlistRoute: typeof AuthedWaitlistRoute;
   AuthedIndexRoute: typeof AuthedIndexRoute;
+  AuthedEmailsTemplateIdRoute: typeof AuthedEmailsTemplateIdRoute;
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -148,6 +166,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedEmailsRoute: AuthedEmailsRoute,
   AuthedWaitlistRoute: AuthedWaitlistRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedEmailsTemplateIdRoute: AuthedEmailsTemplateIdRoute,
 };
 
 const AuthedRouteWithChildren = AuthedRoute._addFileChildren(AuthedRouteChildren);

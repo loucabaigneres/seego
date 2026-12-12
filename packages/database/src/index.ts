@@ -7,6 +7,7 @@ import * as auth from './schemas/auth.js';
 import * as catalogue from './schemas/catalogue.js';
 import * as document from './schemas/document.js';
 import * as inspiration from './schemas/inspiration.js';
+import * as newsletter from './schemas/newsletter.js';
 import * as payment from './schemas/payment.js';
 import * as privacy from './schemas/privacy.js';
 import * as trip from './schemas/trip.js';
@@ -19,6 +20,7 @@ export * from './schemas/auth.js';
 export * from './schemas/catalogue.js';
 export * from './schemas/document.js';
 export * from './schemas/inspiration.js';
+export * from './schemas/newsletter.js';
 export * from './schemas/payment.js';
 export * from './schemas/privacy.js';
 export * from './schemas/trip.js';
@@ -36,6 +38,7 @@ export const schema = {
   ...catalogue,
   ...document,
   ...inspiration,
+  ...newsletter,
   ...payment,
   ...privacy,
   ...trip,

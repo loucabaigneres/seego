@@ -60,7 +60,7 @@ export const waitlistRouter = createTRPCRouter({
 
       if (inserted.length > 0) {
         void sendWaitlistConfirmation(email);
-        void upsertNewsletterContact(email);
+        void upsertNewsletterContact(ctx.db, email);
       }
 
       return { success: true };
