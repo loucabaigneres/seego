@@ -1,5 +1,6 @@
 import { env } from '@/config/env';
 import { type FirstTouch, firstTouch, firstTouchKeys } from '@/lib/attribution';
+import { withoutToken } from '@/lib/url';
 import posthog from 'posthog-js';
 import { useSyncExternalStore } from 'react';
 
@@ -40,6 +41,8 @@ export interface AnalyticsEvents {
   signup_completed: { method: 'email' };
   email_verified: Record<string, never>;
   login_completed: { method: 'email' };
+  /** Apple then takes over the page: the sign-in itself shows up as `$identify`. */
+  social_login_clicked: { method: 'apple' };
   logout: Record<string, never>;
   password_reset_requested: Record<string, never>;
   password_reset_completed: Record<string, never>;
@@ -64,8 +67,9 @@ export interface AnalyticsEvents {
 export type AnalyticsEventName = keyof AnalyticsEvents;
 
 /**
- * Starts PostHog in opted-out mode: nothing is captured and no cookie/localStorage entry
- * is written until the visitor accepts the consent banner (GDPR / ePrivacy).
+ * Starts PostHog without cookie or localStorage entry until the visitor accepts the consent
+ * banner (GDPR / ePrivacy): until they answer, only page views are counted, anonymously
+ * (cookieless mode). After a refusal nothing is sent at all.
  * A no-op in dev or when no key is configured.
  */
 export function initAnalytics(): void {
@@ -77,21 +81,40 @@ export function initAnalytics(): void {
     ui_host: 'https://eu.posthog.com',
     defaults: '2026-01-30',
     opt_out_capturing_by_default: true,
-    // Before an answer to the banner and after a refusal, events are still sent but without any
-    // cookie or local storage (PostHog hashes the visitor server-side, salt rotated daily).
-    // Requires cookieless mode to be enabled in the PostHog project settings.
+    // Without consent, no cookie or local storage: PostHog hashes the visitor server-side, with a
+    // salt rotated daily. `before_send` below then keeps page views only, and nothing after a
+    // refusal. Requires cookieless mode to be enabled in the PostHog project settings.
     cookieless_mode: 'on_reject',
     // Anonymous visitors (guests) only get a person profile once they sign in.
     person_profiles: 'identified_only',
     // Session replay (turned on in the PostHog project) only runs after consent. Whatever is
     // typed in a field is masked before it leaves the browser, as the privacy policy says.
-    session_recording: { maskAllInputs: true },
+    session_recording: {
+      maskAllInputs: true,
+      // Network timings also hold the page URL, which `mask_personal_data_properties` may miss.
+      maskCapturedNetworkRequestFn: (request) => ({
+        ...request,
+        name: request.name && withoutToken(request.name),
+      }),
+    },
+    // The password reset link carries a secret (`/reset-password?token=…`): its value is masked in
+    // every URL sent, replays included. Also masks PostHog's own list of ad click ids (gclid…).
+    mask_personal_data_properties: true,
+    custom_personal_data_properties: ['token'],
+    // Tags every event, to tell the web app from the landing page and the mobile app in the
+    // shared PostHog project. Not `register`: super properties are lost when the visitor accepts
+    // the banner (the cookieless store is swapped for the real one) and on `reset()`.
+    before_send: (event) => {
+      const consent = posthog.get_explicit_consent_status();
+      if (consent === 'denied') return null;
+      if (consent === 'pending' && event?.event !== '$pageview') return null;
+      if (event) event.properties = { ...event.properties, app: 'web' };
+      return event;
+    },
   });
-  // Sent with every event: lets one PostHog project tell the web app from the landing page.
-  posthog.register({ app: 'web' });
 }
 
-/** Records a custom event. A no-op when tracking is off. */
+/** Records a custom event. A no-op when tracking is off or the visitor has not consented. */
 export function track<E extends AnalyticsEventName>(
   event: E,
   ...[properties]: AnalyticsEvents[E] extends Record<string, never> ? [] : [AnalyticsEvents[E]]
@@ -120,9 +143,13 @@ function storedFirstTouch(): Partial<FirstTouch> {
   return stored;
 }
 
-/** Forgets the identity on logout, so the next person on this device starts anonymous. */
+/**
+ * Forgets the identity on logout, so the next person on this device starts anonymous. Without
+ * consent there is no identity, and `reset()` would also erase a refusal: page views would be
+ * counted again.
+ */
 export function resetAnalytics(): void {
-  if (!analyticsEnabled) return;
+  if (getConsent() !== 'granted') return;
   posthog.reset();
 }
 

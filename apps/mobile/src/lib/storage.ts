@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 /** Every persisted key lives here so nothing collides or gets forgotten. */
 export const STORAGE_KEYS = {
   guestId: 'seego_guest_id',
+  analyticsConsent: 'seego_analytics_consent',
 } as const;
 
 type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

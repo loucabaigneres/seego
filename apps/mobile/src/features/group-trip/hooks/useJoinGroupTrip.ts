@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 import { isCodeRejected } from '../lib/invite';
@@ -15,6 +16,7 @@ export function useJoinGroupTrip() {
   const mutation = useMutation(
     trpc.group.joinGroupTrip.mutationOptions({
       onSuccess: ({ tripId }) => {
+        track('group_trip_joined', { method: 'invitation' });
         void queryClient.invalidateQueries({ queryKey: trpc.group.pathKey() });
         void queryClient.invalidateQueries({
           queryKey: trpc.discovery.getTrip.queryKey({ tripId }),
@@ -22,6 +24,7 @@ export function useJoinGroupTrip() {
         router.replace({ pathname: '/trip/[tripId]/welcome', params: { tripId } });
       },
       onError: (error, { inviteCode }) => {
+        track('group_trip_join_failed', { method: 'invitation', message: error.message });
         const code = error.data?.code;
         if (isCodeRejected(code))
           router.replace({ pathname: '/join', params: { code: inviteCode, error: code } });

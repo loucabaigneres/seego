@@ -4,6 +4,7 @@ import { useReducer } from 'react';
 
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 import {
@@ -29,8 +30,12 @@ export function useTripConfig(tripId: string) {
   const configuration = useQuery(trpc.getTripConfiguration.queryOptions({ tripId }));
   const destination = configuration.data?.destination ?? null;
 
+  const onFailure = (error: { message: string }) =>
+    track('trip_configuration_failed', { message: error.message });
+
   const generation = useMutation(
     trpc.discovery.generateItinerary.mutationOptions({
+      onError: onFailure,
       onSuccess: (data) => {
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
         queryClient.invalidateQueries({
@@ -44,7 +49,20 @@ export function useTripConfig(tripId: string) {
 
   const submission = useMutation(
     trpc.submitTripConfiguration.mutationOptions({
-      onSuccess: (data) => generation.mutate({ tripId: data.tripId }),
+      onError: onFailure,
+      onSuccess: (data, input) =>
+        generation.mutate(
+          { tripId: data.tripId },
+          {
+            // Once the itinerary exists, as on the web.
+            onSuccess: () =>
+              track('trip_configured', {
+                duration_days: input.durationDays,
+                travelers: input.ages.length,
+                is_new_trip: false,
+              }),
+          },
+        ),
     }),
   );
 

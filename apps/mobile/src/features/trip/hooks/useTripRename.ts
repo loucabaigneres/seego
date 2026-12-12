@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { tripDisplayTitle } from '@/domain/trip-summary';
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 import { titleChange } from '../lib/trip-title';
@@ -20,6 +21,7 @@ export function useTripRename(tripId: string, trip: Trip | null) {
   const mutation = useMutation(
     trpc.user.renameTrip.mutationOptions({
       onSuccess: async () => {
+        track('trip_renamed');
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
         // Awaited so the sheet closes on the new title, not the stale one.
         await queryClient.invalidateQueries({

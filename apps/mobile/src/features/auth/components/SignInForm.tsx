@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useRef } from 'react';
 import { View, type TextInputInstance } from 'react-native';
 
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { Button, Notice, TextField } from '@/ui';
 import { EnvelopeIcon, LockSimpleIcon } from '@/ui/icons';
@@ -18,7 +19,10 @@ export function SignInForm() {
     schema: signInSchema,
     initialValues: { email: '', password: '' },
     request: (credentials) => authClient.signIn.email(credentials),
-    onSuccess: finishSignIn,
+    onSuccess: () => {
+      track('login_completed', { method: 'email' });
+      return finishSignIn();
+    },
     // An account whose e-mail is not confirmed yet gets a fresh code instead of an error.
     onError: async (error, credentials) => {
       if (error.code !== 'EMAIL_NOT_VERIFIED') return false;

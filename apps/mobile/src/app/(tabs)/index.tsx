@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 
+import { ConsentSheet } from '@/features/consent/components/ConsentSheet';
 import { ChoiceCard } from '@/features/home/components/ChoiceCard';
 import { DraftResume } from '@/features/home/components/DraftResume';
 import { HomeHero } from '@/features/home/components/HomeHero';
@@ -7,6 +8,7 @@ import { useStartDirectTrip } from '@/features/home/hooks/useStartDirectTrip';
 import { useMyTrips } from '@/features/trips/hooks/useMyTrips';
 import { tripDisplayTitle } from '@/domain/trip-summary';
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { track } from '@/lib/analytics';
 import { Notice, Reveal, Screen } from '@/ui';
 import { CompassIcon, ShuffleIcon } from '@/ui/icons';
 
@@ -38,7 +40,10 @@ export default function HomeScreen() {
           title="Guide-moi"
           description="Ambiance, météo, compagnie : on vise juste du premier coup."
           cta="Lancer le quiz"
-          onPress={() => router.push('/onboarding')}
+          onPress={() => {
+            track('trip_start_clicked', { mode: 'guided', source: 'hero' });
+            router.push('/onboarding');
+          }}
         />
       </Reveal>
       <Reveal order={2}>
@@ -49,7 +54,10 @@ export default function HomeScreen() {
           loadingLabel="On prépare ton deck…"
           loading={directTrip.isStarting}
           disabled={!directTrip.isReady}
-          onPress={directTrip.start}
+          onPress={() => {
+            track('trip_start_clicked', { mode: 'surprise', source: 'hero' });
+            directTrip.start();
+          }}
         />
       </Reveal>
 
@@ -67,6 +75,8 @@ export default function HomeScreen() {
           />
         </Reveal>
       )}
+
+      <ConsentSheet />
     </Screen>
   );
 }

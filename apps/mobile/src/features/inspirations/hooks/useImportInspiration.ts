@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
 
+import { track } from '@/lib/analytics';
+import { socialPlatform } from '@/lib/analytics-rules';
 import { trpc } from '@/lib/trpc';
 
 import { importErrorState } from '../lib/import-errors';
@@ -22,13 +24,18 @@ export function useImportInspiration({ canAnalyze }: { canAnalyze: boolean }) {
 
   const mutation = useMutation(
     trpc.inspiration.analyzeFromUrl.mutationOptions({
-      onSuccess: () => {
+      onSuccess: (_data, { url: link }) => {
+        track('inspiration_imported', { platform: socialPlatform(link) });
         setError(null);
         setShowCaption(false);
         setCaption('');
         queryClient.invalidateQueries({ queryKey: trpc.inspiration.listMine.queryKey() });
       },
-      onError: (failure) => {
+      onError: (failure, { url: link }) => {
+        track('inspiration_import_failed', {
+          platform: socialPlatform(link),
+          message: failure.message,
+        });
         const state = importErrorState(failure.message);
         setError(state.message);
         if (state.needsCaption) setShowCaption(true);
@@ -45,6 +52,7 @@ export function useImportInspiration({ canAnalyze }: { canAnalyze: boolean }) {
     const link = extractSupportedUrl(text)!;
     setUrl(link);
     setError(null);
+    track('inspiration_import_submitted', { platform: socialPlatform(link) });
     mutation.mutate({ url: link, caption: caption.trim() || undefined });
   };
 

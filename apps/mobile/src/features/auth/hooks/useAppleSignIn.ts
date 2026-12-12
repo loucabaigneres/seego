@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 
 import { appleProfileStore } from '../lib/apple-profile-store';
@@ -64,6 +65,7 @@ export function useAppleSignIn() {
 
     if (outcome.status === 'failed') setError(authErrorMessage(outcome.error));
     if (outcome.status !== 'signed-in') return;
+    track('login_completed', { method: 'apple' });
 
     // The session exists at this point: if refreshing the account data fails,
     // close the auth screen anyway rather than show a sign-in error.
