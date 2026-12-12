@@ -7,11 +7,8 @@ import {
 } from '@seego/database';
 import { TRPCError } from '@trpc/server';
 import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
-import {
-  creatorGrantRefusal,
-  roleAfterCreatorGrant,
-  roleAfterCreatorRevoke,
-} from '../../../lib/creatorRoles.js';
+import { withoutRole, withRole } from '../../../lib/adminRoles.js';
+import { creatorGrantRefusal } from '../../../lib/creatorRoles.js';
 import { sendCreatorNotice } from '../../../lib/email.js';
 import type { Context } from '../../context.js';
 import { adminProcedure, createTRPCRouter } from '../../init.js';
@@ -87,7 +84,7 @@ async function activateCreator(
   }
   await tx
     .update(user)
-    .set({ role: roleAfterCreatorGrant(target.role), updatedAt: now })
+    .set({ role: withRole(target.role, 'creator'), updatedAt: now })
     .where(eq(user.id, target.id));
   await tx.insert(adminRoleEvents).values({
     action: 'grant',
@@ -158,7 +155,10 @@ export const creatorsAdminRouter = createTRPCRouter({
       .orderBy(asc(creatorApplication.createdAt)),
   ),
 
-  /** Approves an application; the admin may adjust the handle (e.g. taken meanwhile). */
+  /**
+   * "Valider" on a pending application (the person applied from the app): keeps its links;
+   * the admin may adjust the handle (e.g. taken meanwhile).
+   */
   approve: adminProcedure.input(approveCreatorSchema).mutation(async ({ ctx, input }) => {
     const actor = ctx.user;
     const target = await ctx.db.transaction(async (tx) => {
@@ -208,7 +208,11 @@ export const creatorsAdminRouter = createTRPCRouter({
     return { id: application.id };
   }),
 
-  /** Grants the role without an application; a pending one is marked approved. */
+  /**
+   * "Ajouter un créateur": grants the role to an account found by e-mail, with no application
+   * (creator onboarded by the team, or re-granted after a revoke: former links are kept).
+   * A pending application of that person is marked approved.
+   */
   grant: adminProcedure.input(grantCreatorSchema).mutation(async ({ ctx, input }) => {
     const actor = ctx.user;
     const target = await ctx.db.transaction(async (tx) => {
@@ -263,7 +267,7 @@ export const creatorsAdminRouter = createTRPCRouter({
         .where(eq(creatorProfile.userId, target.id));
       await tx
         .update(user)
-        .set({ role: roleAfterCreatorRevoke(target.role), updatedAt: now })
+        .set({ role: withoutRole(target.role, 'creator'), updatedAt: now })
         .where(eq(user.id, target.id));
       await tx.insert(adminRoleEvents).values({
         action: 'revoke',

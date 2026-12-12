@@ -1,16 +1,13 @@
 /**
  * Pure rules for the 'creator' role, kept apart from the tRPC procedures so they can be
- * unit-tested (same approach as `adminRoles.ts`). A creator stays a traveler; an admin also
- * has the creator rights. Refusals return the French message to show, or null.
+ * unit-tested (same approach as `adminRoles.ts`). A creator stays a traveler; an admin has
+ * the creator rights only with the 'creator' role too. Refusals return the French message to show, or null.
  */
 import { normalizeEmail, type RoleCandidate } from './adminRoles.js';
 
 export const HANDLE_PATTERN = /^[a-z0-9._]{3,30}$/;
 
 export const normalizeHandle = (raw: string) => raw.trim().replace(/^@/, '').toLowerCase();
-
-export const isCreatorRole = (role: string | null | undefined) =>
-  role === 'creator' || role === 'admin';
 
 export function applyRefusal(opts: {
   isActiveCreator: boolean;
@@ -41,13 +38,3 @@ export function creatorGrantRefusal(
   if (opts.handleTaken) return 'Ce handle est déjà pris.';
   return null;
 }
-
-export const roleAfterCreatorGrant = (role: string | null): 'admin' | 'creator' =>
-  role === 'admin' ? 'admin' : 'creator';
-
-export const roleAfterCreatorRevoke = (role: string | null): 'admin' | 'traveler' =>
-  role === 'admin' ? 'admin' : 'traveler';
-
-/** An admin who also has an active creator profile stays a creator. */
-export const roleAfterAdminRevoke = (hasActiveProfile: boolean): 'creator' | 'traveler' =>
-  hasActiveProfile ? 'creator' : 'traveler';

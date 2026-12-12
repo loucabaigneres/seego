@@ -1,9 +1,8 @@
-import { account, adminRoleEvents, creatorProfile, user } from '@seego/database';
+import { account, adminRoleEvents, user } from '@seego/database';
 import { TRPCError } from '@trpc/server';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { fromNodeHeaders } from 'better-auth/node';
-import { grantRefusal, revokeRefusal } from '../../../lib/adminRoles.js';
-import { roleAfterAdminRevoke } from '../../../lib/creatorRoles.js';
+import { grantRefusal, revokeRefusal, withoutRole, withRole } from '../../../lib/adminRoles.js';
 import { auth } from '../../../lib/auth.js';
 import { sendAdminRoleNotice } from '../../../lib/email.js';
 import type { Context } from '../../context.js';
@@ -36,9 +35,12 @@ export const candidateColumns = {
   createdAt: user.createdAt,
 };
 
+/** Rows whose comma-separated Better Auth roles include 'admin'. */
+const isAdminRow = sql`'admin' = any(string_to_array(${user.role}, ','))`;
+
 /** E-mails of every admin, to notify them of a role change. */
 async function adminEmails(ctx: Context) {
-  const rows = await ctx.db.select({ email: user.email }).from(user).where(eq(user.role, 'admin'));
+  const rows = await ctx.db.select({ email: user.email }).from(user).where(isAdminRow);
   return rows.map((row) => row.email);
 }
 
@@ -50,7 +52,7 @@ export const adminsRouter = createTRPCRouter({
       ctx.db
         .select({ id: user.id, name: user.name, email: user.email, createdAt: user.createdAt })
         .from(user)
-        .where(eq(user.role, 'admin'))
+        .where(isAdminRow)
         .orderBy(asc(user.email)),
       ctx.db
         .select()
@@ -100,7 +102,7 @@ export const adminsRouter = createTRPCRouter({
 
       await tx
         .update(user)
-        .set({ role: 'admin', updatedAt: new Date() })
+        .set({ role: withRole(candidate.role, 'admin'), updatedAt: new Date() })
         .where(eq(user.id, candidate.id));
       await tx.insert(adminRoleEvents).values({
         action: 'grant',
@@ -131,11 +133,7 @@ export const adminsRouter = createTRPCRouter({
 
     const target = await ctx.db.transaction(async (tx) => {
       // Locks every admin row so two concurrent revocations cannot remove the last admins.
-      const admins = await tx
-        .select({ id: user.id })
-        .from(user)
-        .where(eq(user.role, 'admin'))
-        .for('update');
+      const admins = await tx.select({ id: user.id }).from(user).where(isAdminRow).for('update');
       const adminIds = admins.map((row) => row.id);
       if (!adminIds.includes(actor.id)) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Accès réservé aux administrateurs.' });
@@ -149,13 +147,9 @@ export const adminsRouter = createTRPCRouter({
       if (refusal) throw new TRPCError({ code: 'BAD_REQUEST', message: refusal });
 
       // An admin who is also a creator keeps the creator role.
-      const [profile] = await tx
-        .select({ userId: creatorProfile.userId })
-        .from(creatorProfile)
-        .where(and(eq(creatorProfile.userId, candidate.id), isNull(creatorProfile.revokedAt)));
       await tx
         .update(user)
-        .set({ role: roleAfterAdminRevoke(profile !== undefined), updatedAt: new Date() })
+        .set({ role: withoutRole(candidate.role, 'admin'), updatedAt: new Date() })
         .where(eq(user.id, candidate.id));
       await tx.insert(adminRoleEvents).values({
         action: 'revoke',

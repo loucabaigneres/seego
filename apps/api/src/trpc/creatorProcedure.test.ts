@@ -18,7 +18,11 @@ describe('creatorProcedure', () => {
     await expect(callerAs('traveler').ping()).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
-  it.each(['creator', 'admin'])('lets a %s through', async (role) => {
+  it('rejects admins without the creator role', async () => {
+    await expect(callerAs('admin').ping()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it.each(['creator', 'admin,creator'])('lets a %s through', async (role) => {
     await expect(callerAs(role).ping()).resolves.toBe('ok');
   });
 });

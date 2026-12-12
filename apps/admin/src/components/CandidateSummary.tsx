@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import type { Candidate } from '@/lib/candidate';
 import { providerLabel } from '@/lib/providers';
+import { hasRole } from '@/lib/auth-client';
 import { formatDateTime } from '@/lib/format';
 
 /** What the admin needs to recognise the account before changing its role. */
@@ -22,8 +23,8 @@ export function CandidateSummary({ candidate }: { candidate: Candidate }) {
         ) : (
           <Badge variant="secondary">E-mail non vérifié</Badge>
         )}
-        {candidate.role === 'admin' && <Badge>Administrateur</Badge>}
-        {candidate.role === 'creator' && <Badge>Créateur</Badge>}
+        {hasRole(candidate.role, 'admin') && <Badge>Administrateur</Badge>}
+        {hasRole(candidate.role, 'creator') && <Badge>Créateur</Badge>}
         {candidate.banned && <Badge variant="destructive">Banni</Badge>}
       </dd>
     </dl>

@@ -1,3 +1,4 @@
+import { hasRole } from '@/lib/auth-client';
 import type { Candidate } from '@/lib/candidate';
 import type { RouterOutputs } from '@/lib/trpc';
 
@@ -6,7 +7,7 @@ export type Creator = RouterOutputs['admin']['creators']['list']['creators'][num
 
 /** Same rules as the API (`creatorGrantRefusal`); the API re-checks the creator profile. */
 export function creatorGrantBlockingReason(candidate: Candidate) {
-  if (candidate.role === 'creator') return 'Ce compte est déjà créateur.';
+  if (hasRole(candidate.role, 'creator')) return 'Ce compte est déjà créateur.';
   if (!candidate.emailVerified) {
     return 'Ce compte n’a pas encore vérifié son e-mail : demande à la personne de le faire depuis l’app.';
   }

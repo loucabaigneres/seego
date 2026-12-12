@@ -10,3 +10,5 @@ TODO.md
 
 .claude/settings.local.json
 graphify-out/
+# Claude superpowers working docs (specs/plans), kept local
+docs/superpowers/

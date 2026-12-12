@@ -4,11 +4,7 @@ import {
   applyRefusal,
   creatorGrantRefusal,
   HANDLE_PATTERN,
-  isCreatorRole,
   normalizeHandle,
-  roleAfterAdminRevoke,
-  roleAfterCreatorGrant,
-  roleAfterCreatorRevoke,
 } from './creatorRoles.js';
 
 const target: RoleCandidate = {
@@ -32,15 +28,6 @@ describe('HANDLE_PATTERN', () => {
   });
   it.each(['ab', 'a b', 'a'.repeat(31)])('rejects %s', (handle) => {
     expect(HANDLE_PATTERN.test(handle)).toBe(false);
-  });
-});
-
-describe('isCreatorRole', () => {
-  it('is true for creators and admins only', () => {
-    expect(isCreatorRole('creator')).toBe(true);
-    expect(isCreatorRole('admin')).toBe(true);
-    expect(isCreatorRole('traveler')).toBe(false);
-    expect(isCreatorRole(null)).toBe(false);
   });
 });
 
@@ -76,18 +63,5 @@ describe('creatorGrantRefusal', () => {
     expect(creatorGrantRefusal(target, { ...free, handleTaken: true })).toBe(
       'Ce handle est déjà pris.',
     );
-  });
-});
-
-describe('role transitions', () => {
-  it('keeps admins admin when granting or revoking the creator role', () => {
-    expect(roleAfterCreatorGrant('admin')).toBe('admin');
-    expect(roleAfterCreatorGrant('traveler')).toBe('creator');
-    expect(roleAfterCreatorRevoke('admin')).toBe('admin');
-    expect(roleAfterCreatorRevoke('creator')).toBe('traveler');
-  });
-  it('leaves an admin who is also a creator a creator when the admin role goes', () => {
-    expect(roleAfterAdminRevoke(true)).toBe('creator');
-    expect(roleAfterAdminRevoke(false)).toBe('traveler');
   });
 });

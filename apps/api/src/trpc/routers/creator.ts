@@ -1,7 +1,8 @@
 import { creatorApplication, creatorProfile } from '@seego/database';
 import { TRPCError } from '@trpc/server';
 import { and, desc, eq, isNull, ne } from 'drizzle-orm';
-import { applyRefusal, isCreatorRole } from '../../lib/creatorRoles.js';
+import { hasRole } from '../../lib/adminRoles.js';
+import { applyRefusal } from '../../lib/creatorRoles.js';
 import { createTRPCRouter, protectedProcedure, rateLimited } from '../init.js';
 import { applyCreatorSchema } from '../schemas/creator.js';
 
@@ -91,7 +92,7 @@ export const creatorRouter = createTRPCRouter({
         .limit(1),
     ]);
     return {
-      isCreator: isCreatorRole(ctx.user.role) && profile !== undefined,
+      isCreator: hasRole(ctx.user.role, 'creator') && profile !== undefined,
       profile: profile ?? null,
       application: application ?? null,
     };

@@ -1,5 +1,5 @@
 import { initTRPC, TRPCError } from '@trpc/server';
-import { isCreatorRole } from '../lib/creatorRoles.js';
+import { hasRole } from '../lib/adminRoles.js';
 import { FixedWindowLimiter, RATE_LIMIT_MESSAGE } from '../lib/rateLimit.js';
 import type { Context } from './context.js';
 
@@ -58,7 +58,7 @@ export function rateLimited(name: string, maxPerMinute: number) {
 
 // Middleware to check that the authenticated user is an administrator (Better Auth admin plugin)
 const isAdmin = t.middleware(({ ctx, next }) => {
-  if (ctx.user?.role !== 'admin') {
+  if (!hasRole(ctx.user?.role, 'admin')) {
     throw new TRPCError({
       code: 'FORBIDDEN',
       message: 'Accès réservé aux administrateurs.',
@@ -71,9 +71,9 @@ const isAdmin = t.middleware(({ ctx, next }) => {
 // Admin route (requires an authenticated user with the 'admin' role)
 export const adminProcedure = protectedProcedure.use(isAdmin);
 
-// Middleware to check that the authenticated user is a creator (an admin also has the rights)
+// Middleware to check that the authenticated user is a creator (being an admin is not enough)
 const isCreator = t.middleware(({ ctx, next }) => {
-  if (!isCreatorRole(ctx.user?.role)) {
+  if (!hasRole(ctx.user?.role, 'creator')) {
     throw new TRPCError({
       code: 'FORBIDDEN',
       message: 'Accès réservé aux créateurs.',
@@ -83,5 +83,5 @@ const isCreator = t.middleware(({ ctx, next }) => {
   return next();
 });
 
-// Creator route (requires an authenticated user with the 'creator' or 'admin' role)
+// Creator route (requires an authenticated user with the 'creator' role)
 export const creatorProcedure = protectedProcedure.use(isCreator);
