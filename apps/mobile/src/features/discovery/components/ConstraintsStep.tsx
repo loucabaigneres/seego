@@ -8,6 +8,7 @@ import {
   TRAVELERS_RANGE,
   type ConstraintList,
 } from '@/domain/traveler';
+import { MAX_TRIP_DAYS } from '@/domain/trip';
 import {
   Button,
   Chip,
@@ -29,7 +30,6 @@ import { ArrowRightIcon, CheckIcon, PlusIcon, UsersThreeIcon } from '@/ui/icons'
 import {
   budgetAdvice,
   budgetAdviceMessage,
-  MAX_STAY_DAYS,
   withAge,
   withCountry,
   withStartDate,
@@ -143,6 +143,13 @@ export function ConstraintsStep({
         {step.key === 'travelers' && (
           <TravelersFields form={form} onChange={onChange} errors={errors} />
         )}
+        {/* Guests are not asked about health (no account, no consent): the swipe cannot rule out what does not suit them. */}
+        {step.key === 'travelers' && step.index === step.count - 1 && (
+          <Text variant="caption" tone="muted" className="mt-6">
+            Connecte-toi pour exclure les activités qui ne te sont pas adaptées (grossesse, mobilité
+            réduite, vertige…).
+          </Text>
+        )}
         {step.key === 'details' && <DetailsFields form={form} onChange={onChange} />}
       </Reveal>
     </Screen>
@@ -226,7 +233,7 @@ function TripFields({
           placeholder={form.startDate ? 'Choisir une date' : 'Choisis d’abord le départ'}
           minimumDate={form.startDate ? parseIsoDate(form.startDate) : new Date()}
           maximumDate={
-            form.startDate ? parseIsoDate(addDays(form.startDate, MAX_STAY_DAYS - 1)) : undefined
+            form.startDate ? parseIsoDate(addDays(form.startDate, MAX_TRIP_DAYS - 1)) : undefined
           }
           error={errors.endDate}
           onChange={(iso) => set('endDate', iso)}

@@ -1,9 +1,29 @@
-import { type createClient, schema } from '@seego/database';
+import { type createClient, type DiscoveryTags, schema } from '@seego/database';
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { isComfortAmenity } from './features.js';
 import { buildCatalogue, type Catalogue, type ModelCategory, type ModelCity } from './model.js';
 
-const { cities, cityProfiles, places, vocabulary } = schema;
+const { cities, cityProfiles, discoveryContent, places, vocabulary } = schema;
+
+/** A place as the apps render it (a card of the deck, a place of the itinerary). */
+export interface DiscoveryItem {
+  id: string;
+  locationName: string | null;
+  url: string;
+  mainMediaUrl: string;
+  carousselUrls: string[] | null;
+  description: string | null;
+  country: string | null;
+  city: string | null;
+  coordinates: string | null;
+  tags: DiscoveryTags | null;
+}
+
+/** The model's catalogue and the cards of the same load: a place picked always has its card. */
+export interface ModelCatalogue extends Catalogue {
+  /** Every active place by id, the users' imported ones and other categories included. */
+  cards: Map<string, DiscoveryItem>;
+}
 
 type Database = ReturnType<typeof createClient>;
 
@@ -138,9 +158,9 @@ export function placeFeatures(
   ];
 }
 
-/** Reads the active catalogue (global places only) into the model's shape. */
-export async function readModelCatalogue(db: Database): Promise<Catalogue> {
-  const [cityRows, profileRows, vocabularyRows, placeRows] = await Promise.all([
+/** Reads the active catalogue (global places only) into the model's shape, with its cards. */
+export async function readModelCatalogue(db: Database): Promise<ModelCatalogue> {
+  const [cityRows, profileRows, vocabularyRows, placeRows, cardRows] = await Promise.all([
     db.select().from(cities),
     db.select().from(cityProfiles),
     db
@@ -181,7 +201,23 @@ export async function readModelCatalogue(db: Database): Promise<Catalogue> {
           inArray(places.category, MODEL_CATEGORIES),
         ),
       ),
+    db
+      .select({
+        id: discoveryContent.id,
+        locationName: discoveryContent.locationName,
+        url: discoveryContent.url,
+        mainMediaUrl: discoveryContent.mainMediaUrl,
+        carousselUrls: discoveryContent.carousselUrls,
+        description: discoveryContent.description,
+        country: discoveryContent.country,
+        city: discoveryContent.city,
+        coordinates: discoveryContent.coordinates,
+        tags: discoveryContent.tags,
+      })
+      .from(discoveryContent)
+      .where(eq(discoveryContent.isActive, true)),
   ]);
+  const cards = new Map<string, DiscoveryItem>(cardRows.map((row) => [row.id, row]));
 
   const profileOf = new Map(profileRows.map((row) => [row.cityId, row]));
   const byCity = new Map<number, ModelCity>();
@@ -206,7 +242,8 @@ export async function readModelCatalogue(db: Database): Promise<Catalogue> {
   }
   for (const row of placeRows) {
     const city = byCity.get(row.cityId!);
-    if (!city) continue;
+    // Read by another query: a place changed in between is left out rather than shown blank.
+    if (!city || !cards.has(row.id)) continue;
     city.places.push({
       id: row.id,
       cityId: city.id,
@@ -219,7 +256,15 @@ export async function readModelCatalogue(db: Database): Promise<Catalogue> {
       wheelchairAccessible: row.wheelchairAccessible,
     });
   }
-  const catalogue = buildCatalogue([...byCity.values()]);
+  const unprofiled = [...byCity.values()].filter((c) => !c.profile && c.places.length > 0);
+  if (unprofiled.length > 0) {
+    console.warn(
+      `[catalogue] cities without a profile, never swiped: ${unprofiled
+        .map((c) => `${c.name} (${c.country})`)
+        .join(', ')}`,
+    );
+  }
+  const catalogue: ModelCatalogue = { ...buildCatalogue([...byCity.values()]), cards };
   const labelOf = new Map(vocabularyRows.map((row) => [`${row.kind}:${row.slug}`, row.label]));
   for (const feature of catalogue.rarity.keys()) {
     const [prefix, slug] = feature.split(':');
@@ -232,14 +277,21 @@ export async function readModelCatalogue(db: Database): Promise<Catalogue> {
 
 /** How long the catalogue stays in memory: it changes a few times a day at most. */
 const TTL_MS = 5 * 60_000;
-const cache = new WeakMap<Database, { loadedAt: number; catalogue: Promise<Catalogue> }>();
+const cache = new WeakMap<Database, { loadedAt: number; catalogue: Promise<ModelCatalogue> }>();
 
-/** The model catalogue, kept in memory a few minutes per database client. */
-export function getModelCatalogue(db: Database): Promise<Catalogue> {
+/**
+ * The model catalogue and its cards, kept in memory a few minutes per database client (tests
+ * with their own client never share it). The only cache of the catalogue: the swipe, the result
+ * and the itinerary all read this one load.
+ */
+export function getModelCatalogue(db: Database): Promise<ModelCatalogue> {
   const cached = cache.get(db);
   if (cached && Date.now() - cached.loadedAt < TTL_MS) return cached.catalogue;
   const catalogue = readModelCatalogue(db);
   cache.set(db, { loadedAt: Date.now(), catalogue });
-  catalogue.catch(() => cache.delete(db));
+  // A failed load must not stay cached, but a newer one that replaced it must.
+  catalogue.catch(() => {
+    if (cache.get(db)?.catalogue === catalogue) cache.delete(db);
+  });
   return catalogue;
 }

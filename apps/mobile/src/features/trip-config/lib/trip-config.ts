@@ -1,6 +1,8 @@
 import * as z from 'zod';
 
 import { addDays, tripDurationDays } from '@/domain/date';
+import { AGE_TOO_HIGH, MAX_TRAVELER_AGE } from '@/domain/traveler';
+import { MAX_TRIP_DAYS } from '@/domain/trip';
 import { validate, type FieldErrors } from '@/lib/validate';
 import type { RouterInputs } from '@/lib/trpc';
 
@@ -14,8 +16,6 @@ export type TripConfigStep = (typeof TRIP_CONFIG_STEPS)[number];
 /** Guests skip the constraints (health and dietary answers): no account, no consent to collect them. */
 export const GUEST_TRIP_CONFIG_STEPS: readonly TripConfigStep[] = ['travelers', 'style'];
 
-/** Longest trip the planner builds (it clamps to 30 days). */
-export const MAX_TRIP_DAYS = 30;
 export const TRAVELERS_RANGE = { min: 1, max: 20 };
 const DEFAULT_AGE = '25';
 
@@ -40,7 +40,8 @@ const age = z
   .string()
   .trim()
   .regex(/^\d{1,3}$/, AGE_ERROR)
-  .transform(Number);
+  .transform(Number)
+  .pipe(z.number().max(MAX_TRAVELER_AGE, AGE_TOO_HIGH));
 
 /** Last return date allowed after `startDate`. */
 export function latestEndDate(startDate: string): string {

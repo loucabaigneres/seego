@@ -1,11 +1,10 @@
 /**
  * Persona simulator: plays whole swipe sessions against a catalogue and measures how often the
- * destination found is the persona's true favourite. Every version of the algorithm must do at
- * least as well as the previous one (thresholds in simulator.test.ts); the script
- * `src/scripts/simulate-destination.ts` runs it on a real catalogue.
+ * destination found is the persona's true favourite. The tests hold minimum scores on a
+ * synthetic catalogue; the script `src/scripts/simulate-destination.ts` runs it on a real one
+ * (see README.md for when and how).
  */
 
-import { type DiscoveryItem, recommend, type SwipeRecord } from './algorithm.js';
 import {
   buildCatalogue,
   type Catalogue,
@@ -87,7 +86,7 @@ export interface SessionOutcome {
   swipes: number;
 }
 
-/** One session with the Bayesian model, until it is sure (or 40 swipes). */
+/** One session with the Bayesian model, until it is sure (or `maxSwipes`). */
 export function playModelSession(
   catalogue: Catalogue,
   persona: Persona,
@@ -128,62 +127,6 @@ export function playModelSession(
   return {
     proposed: proposals(catalogue, session, state).map((p) => p.cityId),
     swipes: session.swipes.length,
-  };
-}
-
-/**
- * One session with the first algorithm, as the older clients play it: cities in turn, the
- * result at the 10th like.
- */
-export function playLegacySession(
-  catalogue: Catalogue,
-  persona: Persona,
-  seed: string,
-): SessionOutcome {
-  const random = createRandom(`persona:${seed}`);
-  const items = new Map<string, DiscoveryItem>();
-  const buckets = catalogue.cities.map((city) =>
-    [...city.places]
-      .sort(() => random() - 0.5)
-      .map((place) => {
-        const item: DiscoveryItem = {
-          id: place.id,
-          locationName: null,
-          url: place.id,
-          mainMediaUrl: '',
-          carousselUrls: null,
-          description: null,
-          country: city.country,
-          city: city.name,
-          coordinates: null,
-          tags: {
-            category: place.category,
-            subcategory: place.features.map((f) => f.split(':')[1]),
-          },
-        };
-        items.set(place.id, item);
-        return place;
-      }),
-  );
-  buckets.sort(() => random() - 0.5);
-  const order: ModelPlace[] = [];
-  for (let i = 0; order.length < catalogue.placeById.size; i++) {
-    for (const bucket of buckets) if (bucket[i]) order.push(bucket[i]);
-  }
-  const history: SwipeRecord[] = [];
-  let likes = 0;
-  for (const place of order) {
-    if (likes >= 10 || history.length >= 60) break;
-    const city = catalogue.cityById.get(place.cityId)!;
-    const liked = random() < persona.likes(place, city);
-    if (liked) likes++;
-    history.push({ item: items.get(place.id)!, liked, viewDurationMs: null });
-  }
-  const result = recommend(history, [...items.values()], 3);
-  const idOf = new Map(catalogue.cities.map((city) => [`${city.name}|${city.country}`, city.id]));
-  return {
-    proposed: result.destinations.map((d) => idOf.get(`${d.city}|${d.country}`)!),
-    swipes: history.length,
   };
 }
 

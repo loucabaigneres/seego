@@ -1,8 +1,12 @@
 import { z } from 'zod';
-import { DIETARY_OPTIONS, MAX_TRAVELERS, MEDICAL_OPTIONS } from '@/config/travelers';
-
-/** Longest trip the planner can build (it clamps to 30 days). */
-export const MAX_TRIP_DAYS = 30;
+import {
+  AGE_TOO_HIGH,
+  DIETARY_OPTIONS,
+  MAX_TRAVELER_AGE,
+  MAX_TRAVELERS,
+  MAX_TRIP_DAYS,
+  MEDICAL_OPTIONS,
+} from '@/config/travelers';
 
 const AGE_ERROR = 'Indique l’âge de chaque voyageur';
 
@@ -32,7 +36,11 @@ export const tripFormSchema = z
       .max(MAX_TRAVELERS, `${MAX_TRAVELERS} voyageurs maximum`),
     ages: z.array(
       z.object({
-        value: z.number({ error: AGE_ERROR }).int(AGE_ERROR).min(0, AGE_ERROR),
+        value: z
+          .number({ error: AGE_ERROR })
+          .int(AGE_ERROR)
+          .min(0, AGE_ERROR)
+          .max(MAX_TRAVELER_AGE, AGE_TOO_HIGH),
       }),
     ),
     intensity: z.enum(['chill', 'balanced', 'intense']),

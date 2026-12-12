@@ -31,8 +31,9 @@ export type CityProfileData = {
  * - photo : choisie à la main sur Unsplash (licence libre, crédit non requis) ; Valence (France)
  *   n'en a pas, son activité la plus connue la remplace.
  *
- * Insérés pour les villes existantes par les migrations 0012 et 0013, et par le seed
- * (`upsertCityProfiles`).
+ * Valeurs de départ : insérées pour les villes existantes par la migration 0013 et par le seed
+ * (`upsertCityProfiles`). L'API lit ensuite la table `city_profiles`, pas ce fichier : un profil
+ * s'ajoute ou se corrige en base, sans redéploiement.
  */
 const unsplash = (id: string) => `https://images.unsplash.com/photo-${id}`;
 

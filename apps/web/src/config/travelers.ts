@@ -28,8 +28,16 @@ export const MEDICAL_OPTIONS = [
 
 /** Most travelers a trip can have (same cap as the API and the mobile app). */
 export const MAX_TRAVELERS = 20;
+
+/** Longest trip, so longest stay asked before the swipe (same cap as the API and the mobile app). */
+export const MAX_TRIP_DAYS = 30;
 /** Age given to a traveler added to the count, until it is changed. */
 export const DEFAULT_AGE = 25;
+
+/** Highest age accepted, as the API (`MAX_TRAVELER_AGE`) and the mobile app. */
+export const MAX_TRAVELER_AGE = 130;
+export const AGE_TOO_HIGH =
+  'Même Jeanne Calment, la doyenne de l’humanité, s’est arrêtée à 122 ans.';
 
 /** "id, id, free text": how the trip stores the options picked and what was typed. */
 export function joinOptions(options: readonly string[], custom: string | undefined): string {

@@ -61,6 +61,11 @@ export const TRAVELERS_RANGE = { min: 1, max: 20 };
 /** Age given to a traveler added to the count, until it is changed. */
 export const DEFAULT_AGE = 25;
 
+/** Highest age accepted, as the API (`MAX_TRAVELER_AGE`) and the web. */
+export const MAX_TRAVELER_AGE = 130;
+export const AGE_TOO_HIGH =
+  'Même Jeanne Calment, la doyenne de l’humanité, s’est arrêtée à 122 ans.';
+
 /** "id, id, free text": how the trip stores the options picked and what was typed. */
 export function joinOptions(options: readonly string[], custom: string | undefined): string {
   return [...options, custom?.trim()].filter(Boolean).join(', ');

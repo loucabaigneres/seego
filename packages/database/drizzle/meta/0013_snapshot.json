@@ -1,5 +1,5 @@
 {
-  "id": "5ca2f992-10d4-48b4-9179-616da47dd547",
+  "id": "4d8547a1-8bc5-4661-9418-f9d0d2b96157",
   "prevId": "c8184966-dbb7-40c0-a047-1ec9a5c59f9f",
   "version": "7",
   "dialect": "postgresql",
@@ -1426,6 +1426,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "photo_url": {
+          "name": "photo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -1504,6 +1510,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "summaries": {
+          "name": "summaries",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
         "algo_version": {
           "name": "algo_version",
           "type": "text",
@@ -1580,7 +1593,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -1623,6 +1636,13 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "super_liked": {
+          "name": "super_liked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "view_duration_ms": {
           "name": "view_duration_ms",
@@ -1682,7 +1702,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "discovery_swipes_city_id_cities_id_fk": {
@@ -1695,7 +1715,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -1708,10 +1728,23 @@
             "session_id",
             "place_id"
           ]
+        },
+        "discovery_swipes_session_position": {
+          "name": "discovery_swipes_session_position",
+          "nullsNotDistinct": false,
+          "columns": [
+            "session_id",
+            "position"
+          ]
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "discovery_swipes_super_like_is_like": {
+          "name": "discovery_swipes_super_like_is_like",
+          "value": "NOT \"discovery_swipes\".\"super_liked\" OR \"discovery_swipes\".\"liked\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.generated_document": {
@@ -2244,6 +2277,32 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "privacy.account_erasure": {
+      "name": "account_erasure",
+      "schema": "privacy",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2842,32 +2901,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "privacy.account_erasure": {
-      "name": "account_erasure",
-      "schema": "privacy",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "erased_at": {
-          "name": "erased_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

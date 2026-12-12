@@ -16,7 +16,7 @@ import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip } from '../../lib/tripAccess.js';
 import { publicProcedure, rateLimited } from '../init.js';
 import { exclusionsOf, ruledOutPlaceIds } from '../../lib/recommendation/session.js';
-import { getCatalog } from './discovery.js';
+import { getModelCatalogue } from '../../lib/recommendation/catalogue.js';
 
 /** `trip_day` rows outside the planning itself. */
 const LIKED_DAY_INDEX = 0;
@@ -227,6 +227,16 @@ function buildPool(
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 
+/** A shuffled copy (Fisher-Yates). */
+function shuffled<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export const itineraryRouter = {
   getTrip: publicProcedure
     .input(z.object({ tripId: z.string().uuid() }))
@@ -344,7 +354,9 @@ export const itineraryRouter = {
         : [];
 
       const [catalog, ruledOut] = await Promise.all([
-        getCatalog(ctx.db),
+        // Shuffled: places that score the same are not always picked in the same order, so a
+        // regenerated itinerary can change.
+        getModelCatalogue(ctx.db).then(({ cards }) => shuffled([...cards.values()])),
         // Health answers and ages: places that do not suit a traveler are never planned.
         ruledOutPlaceIds(ctx.db, exclusionsOf(tripRow)),
       ]);

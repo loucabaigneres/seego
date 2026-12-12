@@ -59,7 +59,7 @@ describe('toConstraints', () => {
       toConstraints(form({ startDate: '2027-05-14', endDate: '2027-05-10' })).errors.endDate,
     ).toBeDefined();
     expect(
-      toConstraints(form({ startDate: '2027-05-01', endDate: '2027-05-20' })).errors.endDate,
+      toConstraints(form({ startDate: '2027-05-01', endDate: '2027-06-05' })).errors.endDate,
     ).toBeDefined();
   });
 });

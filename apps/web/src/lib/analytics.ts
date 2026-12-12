@@ -46,7 +46,7 @@ export interface AnalyticsEvents {
     trigger: 'goal' | 'manual';
     confidence: number;
   };
-  discovery_restarted: { swipes: number };
+  discovery_restarted: { swipes: number; edit_criteria?: boolean };
   /** `rank`: 1 when the user kept the first city proposed, 2 or 3 for an alternative. */
   discovery_trip_saved: { likes: number; skips: number; rank: number };
   // Trip configuration form and itinerary

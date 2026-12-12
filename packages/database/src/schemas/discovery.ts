@@ -90,7 +90,8 @@ export type DiscoveryQuiz = {
   climates: string[];
 };
 
-export type DestinationSummary = { swipeCount: number; text: string };
+/** `facts` : empreinte des éléments donnés au modèle d'IA (goûts, lieux aimés, météo). */
+export type DestinationSummary = { facts: string; text: string };
 
 export const discoverySessions = pgTable(
   'discovery_sessions',
@@ -108,9 +109,10 @@ export const discoverySessions = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::integer[]`),
-    chosenCityId: integer('chosen_city_id').references(() => cities.id),
-    // Descriptions « Pourquoi {ville} » déjà rédigées, par ville, avec le nombre de swipes au moment
-    // de la rédaction : elles sont réécrites si l'utilisateur a swipé depuis
+    // Une ville supprimée du catalogue laisse la session, sans ville choisie
+    chosenCityId: integer('chosen_city_id').references(() => cities.id, { onDelete: 'set null' }),
+    // Descriptions « Pourquoi {ville} » déjà rédigées, par ville, avec l'empreinte de ce qui a servi
+    // à les écrire : elles ne sont réécrites que si ces éléments changent
     summaries: jsonb('summaries')
       .$type<Record<string, DestinationSummary>>()
       .notNull()
@@ -136,12 +138,14 @@ export const discoverySwipes = pgTable(
     sessionId: uuid('session_id')
       .notNull()
       .references(() => discoverySessions.id, { onDelete: 'cascade' }),
+    // Un lieu ou une ville supprimés du catalogue emportent leurs swipes : le modèle ne lit que
+    // les lieux du catalogue (une simple désactivation, `is_active`, les garde)
     placeId: uuid('place_id')
       .notNull()
-      .references(() => places.id),
+      .references(() => places.id, { onDelete: 'cascade' }),
     cityId: integer('city_id')
       .notNull()
-      .references(() => cities.id),
+      .references(() => cities.id, { onDelete: 'cascade' }),
     liked: boolean('liked').notNull(),
     // Super like : un like appuyé, qui pèse plus dans le modèle (toujours un like)
     superLiked: boolean('super_liked').notNull().default(false),
@@ -154,6 +158,8 @@ export const discoverySwipes = pgTable(
   },
   (t) => [
     unique('discovery_swipes_session_place').on(t.sessionId, t.placeId),
+    // L'ordre des swipes : la session est verrouillée pendant l'écriture (`recordSwipe`)
+    unique('discovery_swipes_session_position').on(t.sessionId, t.position),
     check('discovery_swipes_super_like_is_like', sql`NOT ${t.superLiked} OR ${t.liked}`),
   ],
 );

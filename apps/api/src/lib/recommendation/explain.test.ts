@@ -38,7 +38,7 @@ describe('explainDestination', () => {
       likedNames: ['A', 'B', 'C'],
     });
     expect(text).toBe(
-      'Tes coups de cœur vont surtout vers les villes et chic. Séville coche ces cases : ' +
+      'Tes coups de cœur vont surtout vers les villes et une ambiance chic. Séville coche ces cases : ' +
         'c’est une vraie ville. Elle a aussi d’autres choses que tu as aimées, côté ' +
         'espagnole & tapas. Tu y as déjà aimé 3 lieux, dont A et B.',
     );

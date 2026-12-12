@@ -95,7 +95,12 @@ function DiscoveryPage() {
           {deck.isWaitingForCards && <SkeletonCard />}
           {deck.cardsFailed && <DeckError onRetry={deck.retryCards} />}
           {deck.noMoreCards && (
-            <DeckEnd canShowResult={deck.likes > 0} onShowResult={deck.triggerResult} onRestart={deck.restart} />
+            <DeckEnd
+              canShowResult={deck.likes > 0}
+              onShowResult={deck.triggerResult}
+              onRestart={deck.restart}
+              onEditCriteria={deck.editCriteria}
+            />
           )}
 
           {deck.stack

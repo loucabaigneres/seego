@@ -10,10 +10,11 @@ import {
   DIETARY_OPTIONS,
   INTENSITY_OPTIONS,
   MAX_TRAVELERS,
+  MAX_TRIP_DAYS,
   MEDICAL_OPTIONS,
 } from '@/config/travelers';
 import type { TripFormValues } from '../lib/tripForm';
-import { addDays, MAX_TRIP_DAYS, tripFormSchema } from '../lib/tripForm';
+import { addDays, tripFormSchema } from '../lib/tripForm';
 
 const BUDGET_OPTIONS = [
   { id: 'budget', title: 'Petit budget', description: 'Malin et économe' },

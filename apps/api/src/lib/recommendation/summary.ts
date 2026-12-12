@@ -84,14 +84,15 @@ export function summaryPrompt(input: SummaryInput): string {
 
 /** The model's answer as one plain paragraph, or null when it is out of format. */
 export function cleanSummary(text: string): string | null {
-  const paragraph = text
-    .trim()
+  const raw = text.trim();
+  // On the raw answer: a title, a list or several paragraphs would be flattened below.
+  if (/\n|^#|^[-*•]\s/.test(raw)) return null;
+  const paragraph = raw
     .replace(/^["«“]\s*|\s*["»”]$/g, '')
     .replace(/\s*[—–]\s*/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();
   if (paragraph.length < 80 || paragraph.length > 900) return null;
-  if (/^#|^\s*[-*]\s|\n/.test(paragraph)) return null;
   return paragraph;
 }
 

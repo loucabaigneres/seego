@@ -12,10 +12,21 @@ export const tripTitleSchema = z
     `Le titre doit comporter au plus ${TRIP_TITLE_MAX_LENGTH} caractères.`,
   );
 
-/** Same bounds as the web and mobile forms. */
-const MAX_TRIP_DAYS = 30;
-const MAX_TRAVELERS = 20;
-const age = z.number().int().min(0);
+/**
+ * Same bounds as the web and mobile forms (`MAX_TRIP_DAYS` there too, which can only import API
+ * types). Also the bounds of the answers before the swipe (`schemas/discovery.ts`).
+ */
+export const MAX_TRIP_DAYS = 30;
+export const MAX_TRAVELERS = 20;
+/** Above the oldest human ever (122): keeps absurd ages out of the data, the forms say why. */
+export const MAX_TRAVELER_AGE = 130;
+/** Neutral message: only a client that goes around the forms gets it. */
+export const travelerAge = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_TRAVELER_AGE, `Un âge va de 0 à ${MAX_TRAVELER_AGE} ans.`);
+const age = travelerAge;
 
 export const tripFormSchema = z.object({
   destination: z.string().min(1),

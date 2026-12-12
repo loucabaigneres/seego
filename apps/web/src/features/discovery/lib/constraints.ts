@@ -1,4 +1,12 @@
-import { DEFAULT_AGE, type Intensity, joinOptions, MAX_TRAVELERS } from '@/config/travelers';
+import {
+  AGE_TOO_HIGH,
+  DEFAULT_AGE,
+  type Intensity,
+  joinOptions,
+  MAX_TRAVELER_AGE,
+  MAX_TRAVELERS,
+  MAX_TRIP_DAYS,
+} from '@/config/travelers';
 import type { RouterInputs, RouterOutputs } from '@/lib/trpc';
 
 /** The constraints asked before the swipe, as `discovery.start` expects them. */
@@ -6,8 +14,6 @@ export type Constraints = RouterInputs['discovery']['start']['constraints'];
 /** Who travels and how, saved on the trip the itinerary is built from. */
 export type Travelers = NonNullable<RouterInputs['discovery']['start']['travelers']>;
 
-/** Longest stay, as in the trip form. */
-export const MAX_STAY_DAYS = 14;
 export const MIN_BUDGET_EUR = 50;
 export const MAX_BUDGET_EUR = 50_000;
 
@@ -97,7 +103,7 @@ export function stayDays(startDate: string, endDate: string): number {
 /** A new departure date; the return date is cleared when it no longer fits after it. */
 export function withStartDate(form: ConstraintsForm, startDate: string): ConstraintsForm {
   const { endDate } = form;
-  const fits = !endDate || (endDate >= startDate && stayDays(startDate, endDate) <= MAX_STAY_DAYS);
+  const fits = !endDate || (endDate >= startDate && stayDays(startDate, endDate) <= MAX_TRIP_DAYS);
   return { ...form, startDate, endDate: fits ? endDate : '' };
 }
 
@@ -122,8 +128,8 @@ export function toConstraints(form: ConstraintsForm): {
   if (!endDate) errors.endDate = 'Choisis ta date de retour.';
   else if (startDate && endDate < startDate) {
     errors.endDate = 'Le retour doit être après le départ.';
-  } else if (startDate && stayDays(startDate, endDate) > MAX_STAY_DAYS) {
-    errors.endDate = `Un séjour dure ${MAX_STAY_DAYS} jours au plus.`;
+  } else if (startDate && stayDays(startDate, endDate) > MAX_TRIP_DAYS) {
+    errors.endDate = `Un séjour dure ${MAX_TRIP_DAYS} jours au plus.`;
   }
 
   const durationDays =
@@ -164,7 +170,11 @@ export function toTravelers(
   isSignedIn: boolean,
 ): { travelers: Travelers; errors: ConstraintsErrors } {
   const ages = form.ages.map(parseWholeNumber);
-  const errors: ConstraintsErrors = ages.every((age) => age !== null) ? {} : { ages: AGE_ERROR };
+  const errors: ConstraintsErrors = ages.some((age) => age === null)
+    ? { ages: AGE_ERROR }
+    : ages.some((age) => age! > MAX_TRAVELER_AGE)
+      ? { ages: AGE_TOO_HIGH }
+      : {};
   return {
     travelers: {
       numberOfPeople: form.numberOfPeople,

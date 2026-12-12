@@ -72,6 +72,7 @@ describe('cleanSummary', () => {
   it('refuses a list or a text too short', () => {
     expect(cleanSummary('Trop court.')).toBeNull();
     expect(cleanSummary(`- ${PARAGRAPH}`)).toBeNull();
+    expect(cleanSummary(`${PARAGRAPH}\n\n${PARAGRAPH}`)).toBeNull();
   });
 });
 

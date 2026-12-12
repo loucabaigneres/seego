@@ -2,7 +2,7 @@
  * Destination model: finds THE city a traveller prefers, from swipes on places.
  *
  * Pure logic, no database. Each call rebuilds the whole state from the session's swipes
- * (40 at most), so the server keeps nothing in memory between two cards.
+ * (`maxSwipes` at most), so the server keeps nothing in memory between two cards.
  *
  * 1. Filter. Cities outside the season, the budget or the travel time allowed by the trip
  *    length are never shown. When fewer than 3 cities remain, the filters are relaxed (travel
@@ -171,6 +171,11 @@ export interface ModelState {
   /** Progress towards the stop, from 0 to 1, for the progress bar. */
   progress: number;
   ready: boolean;
+  /**
+   * All the swipes allowed and not one like: no result to give. No more cards are dealt, the apps
+   * suggest changing the criteria.
+   */
+  nothingLiked: boolean;
 }
 
 // ─── Parameters ───────────────────────────────────────────────────────────────
@@ -178,17 +183,12 @@ export interface ModelState {
 export const MODEL_VERSION = 'bayes-1';
 
 export const PARAMS = {
-  /** Weight of the taste-based starting point of a city, in swipes, until it can be estimated. */
-  cityPriorStrength: 5,
-  /** Bounds of that weight once estimated from the swipes. */
-  priorStrengthRange: [2, 40] as [number, number],
-  /** Cities with swipes needed before the weight is estimated. */
-  empiricalMinCities: 5,
   /**
-   * Use the estimated weight (false: always `cityPriorStrength`). Off: combined with the
-   * leave-one-out tastes, it stopped early on the wrong city in the persona simulations.
+   * Weight of the taste-based starting point of a city, in swipes. Estimating it from the swipes
+   * (empirical Bayes) was simulated and dropped: combined with the leave-one-out tastes, it
+   * stopped early on the wrong city.
    */
-  empiricalPrior: false,
+  cityPriorStrength: 5,
   /** Pseudo-swipes pulling each feature towards the user's like rate. */
   featurePriorStrength: 2,
   /** The tastes that set a city's starting point ignore that city's own swipes. */
@@ -405,7 +405,8 @@ export function maxTravelHours(days: number): number {
 
 function passes(city: ModelCity, constraints: Constraints, filter: RelaxedFilter): boolean {
   const profile = city.profile;
-  if (!profile) return true; // no profile yet: never filtered out
+  // Not playable without a profile (see `playableCities`): no season, budget or travel time.
+  if (!profile) return false;
   switch (filter) {
     case 'season':
       return constraints.month === null || profile.seasonMonths.includes(constraints.month);
@@ -425,9 +426,14 @@ function passes(city: ModelCity, constraints: Constraints, filter: RelaxedFilter
   }
 }
 
-/** Cities with enough places to be swiped and proposed. */
+/**
+ * Cities with enough places to be swiped and proposed, and a profile: without one, a city would
+ * pass every filter (season, budget, travel time). The catalogue loader logs those left out.
+ */
 export function playableCities(catalogue: Catalogue): ModelCity[] {
-  return catalogue.cities.filter((city) => city.places.length >= PARAMS.minPlaces);
+  return catalogue.cities.filter(
+    (city) => city.profile !== null && city.places.length >= PARAMS.minPlaces,
+  );
 }
 
 /**
@@ -573,37 +579,6 @@ function climateShift(city: ModelCity, constraints: Constraints, quiz: Quiz | nu
   return quiz.climates.includes(climateOf(temp)) ? PARAMS.climateBonus : -PARAMS.climateBonus;
 }
 
-/**
- * Weight of a city's starting point, estimated from how much the user's like rate varies from one
- * city to another (beta-binomial method of moments). A user who likes about as much everywhere
- * gets tight starting points, so one city that stands out is soon "sure"; a user whose likes vary
- * a lot keeps wide ones. `cityPriorStrength` until there is enough data.
- */
-export function empiricalPriorStrength(swipesByCity: WeightedSwipe[][]): number {
-  const rows = swipesByCity
-    .map((swipes) => {
-      let likes = 0;
-      let n = 0;
-      for (const swipe of swipes) {
-        n += swipe.weight;
-        if (swipe.liked) likes += swipe.weight;
-      }
-      return { likes, n };
-    })
-    .filter((row) => row.n > 0);
-  const total = rows.reduce((sum, row) => sum + row.n, 0);
-  if (rows.length < PARAMS.empiricalMinCities || total < PARAMS.minSwipes) {
-    return PARAMS.cityPriorStrength;
-  }
-  const mean = rows.reduce((sum, row) => sum + row.likes, 0) / total;
-  const spread = rows.reduce((sum, row) => sum + row.n * (row.likes / row.n - mean) ** 2, 0);
-  const squares = rows.reduce((sum, row) => sum + row.n * row.n, 0);
-  const between = (spread - mean * (1 - mean) * (rows.length - 1)) / (total - squares / total);
-  const [lo, hi] = PARAMS.priorStrengthRange;
-  if (between <= 0) return hi;
-  return clamp((mean * (1 - mean)) / between - 1, [lo, hi]);
-}
-
 // ─── State ────────────────────────────────────────────────────────────────────
 
 /** Rebuilds the model state from a session's swipes. */
@@ -623,9 +598,6 @@ export function computeState(catalogue: Catalogue, session: SessionInput): Model
     byCity.set(swipe.place.cityId, list);
   }
 
-  const priorStrength = PARAMS.empiricalPrior
-    ? empiricalPriorStrength([...byCity.values()])
-    : PARAMS.cityPriorStrength;
   const estimates: CityEstimate[] = cities.map((city) => {
     const own = byCity.get(city.id) ?? [];
     // Tastes learnt on the other cities only: a city's own swipes count once, below.
@@ -643,7 +615,7 @@ export function computeState(catalogue: Catalogue, session: SessionInput): Model
       if (swipe.liked) likes += swipe.weight;
       else skips += swipe.weight;
     }
-    const k = priorStrength;
+    const k = PARAMS.cityPriorStrength;
     const alpha = priorMean * k + likes;
     const beta = (1 - priorMean) * k + skips;
     const mean = alpha / (alpha + beta);
@@ -721,7 +693,7 @@ export function computeState(catalogue: Catalogue, session: SessionInput): Model
   };
 }
 
-type Stop = Pick<ModelState, 'confirmedCityId' | 'closest' | 'progress' | 'ready'>;
+type Stop = Pick<ModelState, 'confirmedCityId' | 'closest' | 'progress' | 'ready' | 'nothingLiked'>;
 
 /** Likes still needed in a city to hold `share` of the likes and `min` of them. */
 export function missingLikes(cityLikes: number, totalLikes: number, share: number, min: number) {
@@ -778,7 +750,8 @@ function destinationStop(
           Math.min(swipeCount / PARAMS.minSwipes, 1) * toward,
         ),
       );
-  return { confirmedCityId, closest, progress, ready };
+  const nothingLiked = likeCount === 0 && swipeCount >= PARAMS.maxSwipes;
+  return { confirmedCityId, closest, progress, ready, nothingLiked };
 }
 
 /** City picked: stops once the tastes are known. */
@@ -791,7 +764,7 @@ function tasteStop(
 ): Stop {
   const cityId = estimates[0]?.cityId;
   if (cityId === undefined)
-    return { confirmedCityId: null, closest: null, progress: 0, ready: false };
+    return { confirmedCityId: null, closest: null, progress: 0, ready: false, nothingLiked: false };
   const swipeCount = session.swipes.length;
   const city = catalogue.cityById.get(cityId)!;
 
@@ -856,6 +829,7 @@ function tasteStop(
     closest: { cityId, missingLikes: Math.max(0, PARAMS.tasteMinLikes - likeCount) },
     progress,
     ready,
+    nothingLiked: likeCount === 0 && swipeCount >= maxSwipes,
   };
 }
 
@@ -870,11 +844,6 @@ export function sessionPreferences(
   const counts = new Map<string, Counts>();
   for (const swipe of weighted) addCounts(counts, swipe, 1);
   return preferencesFrom(counts, quizPseudoLikes(quiz), (likes + 1) / (weighted.length + 2));
-}
-
-/** Progress towards the stop, from 0 to 1, for the progress bar. */
-export function progressValue(state: ModelState): number {
-  return state.progress;
 }
 
 // ─── Next card ────────────────────────────────────────────────────────────────
@@ -992,6 +961,7 @@ export function nextCards(
   excludeIds: string[],
   count: number,
 ): NextCard[] {
+  if (state.nothingLiked) return [];
   const random = createRandom(`${session.seed}:next:${session.swipes.length}:${excludeIds.length}`);
   const excluded = new Set([...excludeIds, ...session.swipes.map((s) => s.placeId)]);
   // Kept apart from `excluded`: they were never shown, so they count in no share below.

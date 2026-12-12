@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { trpc } from '@/lib/trpc';
+import { trpc, trpcClient } from '@/lib/trpc';
 
 import { proposedDestinations } from '../lib/recommendation';
+
+/** Cache key of the "Pourquoi {ville}" texts of the result being shown. */
+const SUMMARY_KEY = 'discovery-summary';
 
 /** The 3 destinations proposed by the session, the one picked, and the trip created from it. */
 export function useDestinationResult(sessionId: string) {
@@ -23,10 +26,16 @@ export function useDestinationResult(sessionId: string) {
     destinations.at(0) ??
     null;
   // "Pourquoi {ville}" is written by the AI on first opening (1 to 3 s), then kept by the API.
+  // A mutation (it calls the AI and writes), cached here once per opening, never refetched.
   const summaryQuery = useQuery({
-    ...trpc.discovery.summary.queryOptions({ sessionId, cityId: selected?.cityId ?? 0 }),
+    queryKey: [SUMMARY_KEY, sessionId, selected?.cityId],
+    queryFn: () =>
+      trpcClient.discovery.summary.mutate({ sessionId, cityId: selected?.cityId ?? 0 }),
     enabled: isOpen && !!selected && selected.summary === null,
     staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   // Everything the itinerary needs was asked before the swipe: it is built right away.
@@ -52,7 +61,7 @@ export function useDestinationResult(sessionId: string) {
     open: () => {
       // Fresh result and texts for the swipes made since the last opening.
       queryClient.invalidateQueries({ queryKey: trpc.discovery.result.queryKey({ sessionId }) });
-      queryClient.removeQueries({ queryKey: trpc.discovery.summary.queryKey() });
+      queryClient.removeQueries({ queryKey: [SUMMARY_KEY] });
       setSelectedCityId(null);
       setIsOpen(true);
     },

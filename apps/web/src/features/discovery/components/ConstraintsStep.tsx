@@ -7,6 +7,7 @@ import {
   DIETARY_OPTIONS,
   INTENSITY_OPTIONS,
   MAX_TRAVELERS,
+  MAX_TRIP_DAYS,
   MEDICAL_OPTIONS,
 } from '@/config/travelers'
 import {
@@ -16,7 +17,6 @@ import {
   type ConstraintsErrors,
   type ConstraintsForm,
   type FormStep,
-  MAX_STAY_DAYS,
   type PickableDestinations,
   stayDays,
   withAge,
@@ -146,6 +146,12 @@ export function ConstraintsStep({
           {step.key === 'travelers' && (
             <TravelersFields value={value} onChange={onChange} errors={errors} />
           )}
+          {/* Guests are not asked about health (no account, no consent): the swipe cannot rule out what does not suit them. */}
+          {step.key === 'travelers' && step.index === step.count - 1 && (
+            <p className="mt-6 text-xs text-ink-muted">
+              Connecte-toi pour exclure les activités qui ne te sont pas adaptées (grossesse, mobilité réduite, vertige…).
+            </p>
+          )}
           {step.key === 'details' && <DetailsFields value={value} onChange={onChange} />}
         </div>
 
@@ -257,7 +263,7 @@ function TripFields({
             value={value.endDate}
             onChange={(iso) => set('endDate', iso)}
             min={value.startDate || undefined}
-            max={value.startDate ? addDays(value.startDate, MAX_STAY_DAYS - 1) : undefined}
+            max={value.startDate ? addDays(value.startDate, MAX_TRIP_DAYS - 1) : undefined}
             placeholder={value.startDate ? 'Choisis une date' : 'Choisis d’abord le départ'}
             invalid={!!errors.endDate}
           />

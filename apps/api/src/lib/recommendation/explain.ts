@@ -58,11 +58,54 @@ function list(items: string[]): string {
 /** A tag as plain words, never quoted as is: "Nature & paysages" becomes "nature & paysages". */
 const plain = (taste: Taste) => taste.label.toLowerCase();
 
+/** Tastes whose label does not read after "vont surtout vers" (an adjective, a time of day…). */
+const TASTE_WORDS: Record<string, string> = {
+  'price:1': 'les petits prix',
+  'price:2': 'les prix doux',
+  'price:3': 'le haut de gamme',
+  'price:4': 'le luxe',
+  'effort:detente': 'la détente',
+  'effort:modere': 'un peu d’effort',
+  'effort:sportif': 'le sport',
+  'moment:matin': 'les matinées',
+  'moment:apres-midi': 'les après-midi',
+  'moment:coucher-soleil': 'les couchers de soleil',
+  'moment:soiree': 'les soirées',
+  'moment:journee': 'les sorties à la journée',
+  'guide:moniteur': 'les activités avec moniteur',
+  'guide:capitaine': 'le bateau avec capitaine',
+  'guide:chauffeur': 'les excursions avec chauffeur',
+  'guide:hote': 'les moments chez l’habitant',
+  'repas:inclus': 'les sorties repas compris',
+  'plage:a-pied': 'la plage à pied',
+  'piscine:exterieure': 'les piscines extérieures',
+};
+
+/** By kind of tag: most ambiance, cuisine and hotel labels are adjectives ("Chic", "Italienne"). */
+const KIND_WORDS: Record<string, (label: string) => string> = {
+  ambiance: (label) => `une ambiance ${label}`,
+  cuisine: (label) => `la cuisine ${label}`,
+  hotel: (label) => `les hôtels style ${label}`,
+  loc: (label) => `les lieux avec ${label}`,
+  duree: (label) => `les ${label}`,
+  guide: (label) => `les ${label}`,
+  groupe: (label) => `les ${label}`,
+  standing: (label) => `les ${label}`,
+};
+
+/** A taste as words that follow "Tes coups de cœur vont surtout vers". */
+function tasteWords(taste: Taste): string {
+  const words = SETTINGS[taste.feature]?.taste ?? TASTE_WORDS[taste.feature];
+  if (words) return words;
+  const kind = KIND_WORDS[taste.feature.split(':')[0]];
+  return kind ? kind(plain(taste)) : plain(taste);
+}
+
 export function explainDestination(input: ExplanationInput): string {
   const sentences: string[] = [];
 
   if (input.userTastes.length > 0) {
-    const tastes = input.userTastes.map((taste) => SETTINGS[taste.feature]?.taste ?? plain(taste));
+    const tastes = input.userTastes.map(tasteWords);
     sentences.push(`Tes coups de cœur vont surtout vers ${list(tastes)}.`);
   }
 

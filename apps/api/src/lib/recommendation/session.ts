@@ -5,22 +5,26 @@ import {
   type SwipeReason,
 } from '@seego/database';
 import { TRPCError } from '@trpc/server';
+import { createHash } from 'node:crypto';
 import { and, arrayOverlaps, asc, eq, gt, isNull, or, type SQL } from 'drizzle-orm';
 import type { Context } from '../../trpc/context.js';
 import { callerIdentities } from '../tripAccess.js';
-import { getModelCatalogue } from './catalogue.js';
+import { getModelCatalogue, type ModelCatalogue } from './catalogue.js';
 import {
   type Catalogue,
   computeState,
   type Exclusions,
+  featureShare,
   type ModelState,
   nextCards,
   type NextCard,
-  progressValue,
+  type Proposal,
   proposals,
   type SessionInput,
+  topTastes,
   WHEELCHAIR,
 } from './model.js';
+import type { PlaceKind, SummaryInput } from './summary.js';
 
 const { discoverySessions, discoverySwipes, places, trip } = schema;
 
@@ -34,7 +38,7 @@ const SESSION_NOT_FOUND = "Cette session de swipe n'existe pas ou n'est plus la 
 export async function loadSession(
   ctx: SessionContext,
   sessionId: string,
-): Promise<{ row: SessionRow; input: SessionInput; catalogue: Catalogue }> {
+): Promise<{ row: SessionRow; input: SessionInput; catalogue: ModelCatalogue }> {
   const [row] = await ctx.db
     .select()
     .from(discoverySessions)
@@ -78,6 +82,52 @@ export function toSessionInput(
   };
 }
 
+type Swipe = SessionInput['swipes'][number];
+
+/**
+ * Records a swipe once, after the session's last one, and returns all its swipes in order. The
+ * session row stays locked while it is read and written: the web sends a swipe without waiting
+ * for the previous answer, and two close requests must neither share a position nor miss each
+ * other's swipe (the card just swiped would come back in the deck).
+ */
+export async function recordSwipe(
+  db: SessionContext['db'],
+  row: Pick<SessionRow, 'id'>,
+  swipe: Swipe & Pick<typeof discoverySwipes.$inferInsert, 'cityId' | 'viewDurationMs' | 'reason'>,
+): Promise<Swipe[]> {
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: discoverySessions.id })
+      .from(discoverySessions)
+      .where(eq(discoverySessions.id, row.id))
+      .for('update');
+    const swipes = await tx
+      .select({
+        placeId: discoverySwipes.placeId,
+        liked: discoverySwipes.liked,
+        detailOpened: discoverySwipes.detailOpened,
+        superLiked: discoverySwipes.superLiked,
+      })
+      .from(discoverySwipes)
+      .where(eq(discoverySwipes.sessionId, row.id))
+      .orderBy(asc(discoverySwipes.position));
+    // A replayed request (network retry) finds its swipe already there and adds nothing.
+    if (swipes.some((s) => s.placeId === swipe.placeId)) return swipes;
+    await tx
+      .insert(discoverySwipes)
+      .values({ ...swipe, sessionId: row.id, position: swipes.length });
+    return [
+      ...swipes,
+      {
+        placeId: swipe.placeId,
+        liked: swipe.liked,
+        detailOpened: swipe.detailOpened,
+        superLiked: swipe.superLiked ?? false,
+      },
+    ];
+  });
+}
+
 /** The catalogue's `not_suitable_for` tags each health answer of the trip form rules out. */
 const AVOID_BY_CONDITION: Record<string, string[]> = {
   pregnancy: ['femmes-enceintes'],
@@ -86,14 +136,19 @@ const AVOID_BY_CONDITION: Record<string, string[]> = {
   vertigo: ['vertige'],
 };
 
-/** Words of the free text ("Un besoin spécifique ?") and the tags they rule out. */
+/**
+ * Words of the free text ("Un besoin spécifique ?") and the tags they rule out. Best effort: a
+ * free text cannot be read for sure, so it only adds exclusions (a place left out by mistake
+ * costs less than one that does not suit), and the options to tick stay the reliable way.
+ */
 const AVOID_BY_WORDS: [RegExp, string][] = [
   [/enceinte|grossesse/i, 'femmes-enceintes'],
   [/fauteuil/i, 'fauteuil-roulant'],
   [/mobilit|béquille|bequille/i, 'mobilite-reduite'],
   [/vertige/i, 'vertige'],
   [/\bdos\b|lombai|hernie/i, 'problemes-dos'],
-  [/c(œ|oe)ur|cardiaque/i, 'problemes-cardiaques'],
+  // Not "coup de cœur" nor "au cœur de la ville".
+  [/cardiaque|(?<!(coup de|au|en plein) )c(œ|oe)ur\b/i, 'problemes-cardiaques'],
   [/ne sai[st] pas nager|non[- ]nageur/i, 'non-nageurs'],
   [/mal de mer/i, 'mal-de-mer'],
   [/malvoyant|aveugle/i, 'malvoyants'],
@@ -149,7 +204,9 @@ export function progressOf(state: ModelState) {
     likes: state.likeCount,
     confidence: state.confidence,
     ready: state.ready,
-    value: progressValue(state),
+    /** Every swipe allowed, not one like: the deck ends, the apps suggest other criteria. */
+    nothingLiked: state.nothingLiked,
+    value: state.progress,
   };
 }
 
@@ -179,6 +236,51 @@ export function advance(
 }
 
 export { proposals };
+
+const KINDS: Record<string, PlaceKind> = {
+  activity: 'activité',
+  restaurant: 'restaurant',
+  hotel: 'hôtel',
+};
+
+/**
+ * What the AI model is given to write the "Pourquoi {ville}" of a proposed city, and its
+ * fingerprint: a text already written is kept while these facts stay the same (a skip elsewhere
+ * changes nothing), instead of being written again after every swipe.
+ */
+export function destinationFacts(
+  catalogue: ModelCatalogue,
+  session: SessionInput,
+  state: ModelState,
+  proposal: Proposal,
+): { facts: SummaryInput; fingerprint: string } {
+  const city = catalogue.cityById.get(proposal.cityId)!;
+  const labelOf = (feature: string) => catalogue.labels.get(feature) ?? feature.split(':')[1];
+  const placesOf = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const name = catalogue.cards.get(id)?.locationName;
+      const kind = KINDS[catalogue.placeById.get(id)?.category ?? ''];
+      return name && kind ? [{ name, kind }] : [];
+    });
+  const likedPlaces = placesOf(proposal.likedPlaceIds);
+  const facts: SummaryInput = {
+    city: city.name,
+    country: city.country,
+    userTastes: topTastes(catalogue, session.swipes, state.preferences).map(({ feature }) => ({
+      feature,
+      label: labelOf(feature),
+      share: featureShare(catalogue, city.id, feature),
+    })),
+    cityTastes: proposal.tastes.map((taste) => ({ ...taste, label: labelOf(taste.feature) })),
+    tempHighC: proposal.tempHighC,
+    month: session.constraints.month,
+    likedNames: likedPlaces.map((place) => place.name),
+    likedPlaces,
+    suggestedPlaces: placesOf(proposal.suggestedPlaceIds),
+  };
+  const fingerprint = createHash('sha256').update(JSON.stringify(facts)).digest('base64url');
+  return { facts, fingerprint: fingerprint.slice(0, 22) };
+}
 
 /** The constraints as typed by the user: dates (YYYY-MM-DD), stay length and budget. */
 export interface ConstraintsInput {

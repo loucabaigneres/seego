@@ -5,7 +5,6 @@ import {
   evaluate,
   favouriteCities,
   neutralSpread,
-  playLegacySession,
   syntheticCatalogue,
   tastePersona,
 } from './simulator.js';
@@ -35,16 +34,6 @@ describe('persona simulator', () => {
       expect(result.top1, persona.name).toBeGreaterThanOrEqual(0.85);
       expect(result.top3, persona.name).toBeGreaterThanOrEqual(0.9);
     }
-  });
-
-  it('does at least as well as the first algorithm', { timeout: 60_000 }, () => {
-    let model = 0;
-    let legacy = 0;
-    for (const persona of personas) {
-      model += evaluate(catalogue, persona, RUNS).top1;
-      legacy += evaluate(catalogue, persona, RUNS, playLegacySession).top1;
-    }
-    expect(model).toBeGreaterThanOrEqual(legacy);
   });
 
   it('favours no city for a persona without preference', { timeout: 60_000 }, () => {

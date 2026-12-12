@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 /**
  * Runs the persona simulator on a real catalogue and prints, for each persona, how often the
- * favourite city is found by the first algorithm and by the Bayesian model. Read-only.
+ * favourite city is found. Read-only. When and how to run it: src/lib/recommendation/README.md.
  *
  *   DATABASE_URL=postgres://... \
  *     pnpm --filter @seego/api exec tsx src/scripts/simulate-destination.ts [runs]
@@ -12,7 +12,6 @@ import {
   cityPersona,
   evaluate,
   neutralSpread,
-  playLegacySession,
   playModelSession,
   type Persona,
   tastePersona,
@@ -44,22 +43,17 @@ const pct = (x: number) => `${Math.round(x * 100)} %`.padStart(5);
 console.log(
   `${catalogue.cities.length} villes, ${catalogue.placeById.size} lieux, ${runs} sessions\n`,
 );
-console.log('Persona'.padEnd(52), 'actuel 1re / top 3 / swipes', '  modèle 1re / top 3 / swipes');
+console.log('Persona'.padEnd(52), '1re / top 3 / swipes');
 for (const persona of personas) {
-  const legacy = evaluate(catalogue, persona, runs, playLegacySession);
   const model = evaluate(catalogue, persona, runs, playModelSession);
   console.log(
     persona.name.slice(0, 52).padEnd(52),
-    `${pct(legacy.top1)} / ${pct(legacy.top3)} / ${legacy.meanSwipes.toFixed(1).padStart(4)}`.padEnd(
-      30,
-    ),
     `${pct(model.top1)} / ${pct(model.top3)} / ${model.meanSwipes.toFixed(1).padStart(4)}`,
   );
 }
-const legacyNeutral = neutralSpread(catalogue, runs * 2, playLegacySession);
-const modelNeutral = neutralSpread(catalogue, runs * 2, playModelSession);
+const neutral = neutralSpread(catalogue, runs * 2, playModelSession);
 console.log(
-  `\nSans préférence, ville la plus souvent 1re : actuel ${pct(legacyNeutral.maxShare)},` +
-    ` modèle ${pct(modelNeutral.maxShare)} (hasard ${pct(modelNeutral.uniformShare)})`,
+  `\nSans préférence, ville la plus souvent 1re : ${pct(neutral.maxShare)}` +
+    ` (hasard ${pct(neutral.uniformShare)})`,
 );
 process.exit(0);
