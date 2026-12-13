@@ -1,7 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 
-import { trpc } from '@/lib/trpc';
+import { trpc, type RouterInputs } from '@/lib/trpc';
+
+import type { PlaceTarget } from '../hooks/useTrip';
 
 const CATEGORY_META: Record<string, { emoji: string; noun: string; color: string }> = {
   hotel: { emoji: '🏨', noun: 'un autre hébergement', color: 'rgba(255,77,77,.12)' },
@@ -9,38 +11,67 @@ const CATEGORY_META: Record<string, { emoji: string; noun: string; color: string
   restaurant: { emoji: '🍽️', noun: 'un autre restaurant', color: 'rgba(255,160,60,.14)' },
 };
 
-type Place = { id: string; title: string; category: string | null };
+type AddCategory = RouterInputs['discovery']['getAddCandidates']['category'];
+
+const ADD_CATEGORIES: { value: AddCategory; label: string }[] = [
+  { value: 'activité', label: 'Activité' },
+  { value: 'restaurant', label: 'Restaurant' },
+];
 
 /**
  * Bottom sheet (dialog on desktop) listing the places that can replace one of
- * the planning. Picking one saves immediately, then calls `onReplaced`.
+ * the planning, or be added at the end of a day. Picking one saves immediately,
+ * then calls `onReplaced`.
  */
 export function ReplacePlaceModal({
   tripId,
-  place,
+  target,
   onClose,
   onReplaced,
 }: {
   tripId: string;
-  place: Place;
+  target: PlaceTarget;
   onClose: () => void;
   onReplaced: () => void;
 }) {
   const titleId = useId();
   const [shown, setShown] = useState(false);
-  const meta = CATEGORY_META[place.category ?? ''] ?? {
+  const [category, setCategory] = useState<AddCategory>('activité');
+  const isAdding = target.kind === 'add';
+  const meta = CATEGORY_META[isAdding ? category : (target.place.category ?? '')] ?? {
     emoji: '📍',
     noun: 'un autre lieu',
     color: 'rgba(0,0,0,.05)',
   };
 
-  const candidatesQuery = useQuery(
-    trpc.discovery.getReplacementCandidates.queryOptions({ tripId, activityId: place.id }),
-  );
+  const replaceCandidates = useQuery({
+    ...trpc.discovery.getReplacementCandidates.queryOptions({
+      tripId,
+      activityId: isAdding ? '' : target.place.id,
+    }),
+    enabled: !isAdding,
+  });
+  const addCandidates = useQuery({
+    ...trpc.discovery.getAddCandidates.queryOptions({
+      tripId,
+      dayId: isAdding ? target.day.id : '',
+      category,
+    }),
+    enabled: isAdding,
+  });
+  const candidatesQuery = isAdding ? addCandidates : replaceCandidates;
 
   const replaceMutation = useMutation(
     trpc.discovery.replaceActivity.mutationOptions({ onSuccess: onReplaced }),
   );
+  const addMutation = useMutation(
+    trpc.discovery.addActivity.mutationOptions({ onSuccess: onReplaced }),
+  );
+  const mutation = isAdding ? addMutation : replaceMutation;
+  const pick = (discoveryContentId: string) =>
+    isAdding
+      ? addMutation.mutate({ tripId, dayId: target.day.id, discoveryContentId })
+      : replaceMutation.mutate({ tripId, activityId: target.place.id, discoveryContentId });
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setShown(true));
@@ -75,11 +106,32 @@ export function ReplacePlaceModal({
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 pb-4 pt-5">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Choisir {meta.noun}
+              {isAdding ? `Ajouter au jour ${target.day.dayIndex}` : `Choisir ${meta.noun}`}
             </p>
             <h2 id={titleId} className="mt-1 truncate text-lg font-display font-normal text-ink">
-              Remplacer « {place.title} »
+              {isAdding ? 'Une nouvelle idée ?' : `Remplacer « ${target.place.title} »`}
             </h2>
+            {isAdding && (
+              <div role="radiogroup" aria-label="Type de lieu" className="mt-3 flex gap-2">
+                {ADD_CATEGORIES.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={category === c.value}
+                    disabled={mutation.isPending}
+                    onClick={() => setCategory(c.value)}
+                    className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
+                      category === c.value
+                        ? 'border-brand bg-brand text-accent'
+                        : 'border-line-strong text-ink-secondary hover:border-brand hover:text-brand'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -119,14 +171,15 @@ export function ReplacePlaceModal({
 
           {candidatesQuery.data?.length === 0 && (
             <p className="py-10 text-center text-sm text-ink-muted">
-              Aucune autre proposition disponible pour cette destination.
+              {isAdding
+                ? 'Plus aucun lieu de ce type à te proposer pour cette destination.'
+                : 'Aucune autre proposition disponible pour cette destination.'}
             </p>
           )}
 
           {candidatesQuery.data?.map((candidate) => {
             const isPicking =
-              replaceMutation.isPending &&
-              replaceMutation.variables?.discoveryContentId === candidate.id;
+              mutation.isPending && mutation.variables?.discoveryContentId === candidate.id;
             return (
               <div
                 key={candidate.id}
@@ -169,22 +222,25 @@ export function ReplacePlaceModal({
                       <span className="font-semibold text-ink-secondary">{candidate.price}</span>
                     )}
                     {candidate.distanceKm != null && (
-                      <span>à {formatDistance(candidate.distanceKm)}</span>
+                      <span>
+                        à {formatDistance(candidate.distanceKm)}
+                        {isAdding && ' de ta journée'}
+                      </span>
                     )}
                   </div>
                   <button
                     type="button"
-                    onClick={() =>
-                      replaceMutation.mutate({
-                        tripId,
-                        activityId: place.id,
-                        discoveryContentId: candidate.id,
-                      })
-                    }
-                    disabled={replaceMutation.isPending}
+                    onClick={() => pick(candidate.id)}
+                    disabled={mutation.isPending}
                     className="mt-2 cursor-pointer rounded-full border border-brand px-3.5 py-1.5 text-xs font-semibold text-brand transition hover:bg-ink hover:text-ink-inverse active:scale-95 disabled:opacity-50"
                   >
-                    {isPicking ? 'Remplacement…' : 'Choisir'}
+                    {isPicking
+                      ? isAdding
+                        ? 'Ajout…'
+                        : 'Remplacement…'
+                      : isAdding
+                        ? 'Ajouter'
+                        : 'Choisir'}
                   </button>
                 </div>
               </div>
@@ -192,9 +248,10 @@ export function ReplacePlaceModal({
           })}
         </div>
 
-        {replaceMutation.isError && (
+        {mutation.isError && (
           <p className="border-t border-line px-5 py-3 text-xs font-medium text-brand">
-            {replaceMutation.error.message || 'Impossible de remplacer ce lieu.'}
+            {mutation.error.message ||
+              (isAdding ? 'Impossible d’ajouter ce lieu.' : 'Impossible de remplacer ce lieu.')}
           </p>
         )}
       </div>

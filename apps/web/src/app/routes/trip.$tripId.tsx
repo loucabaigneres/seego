@@ -29,7 +29,7 @@ export const Route = createFileRoute('/trip/$tripId')({
 function TripPage() {
   const { tripId } = Route.useParams()
   const { save: pendingSave } = Route.useSearch()
-  const { query, isLoggedIn, isOwner, canEditConfiguration, save, rename, generate, replace, edit } = useTrip(
+  const { query, isLoggedIn, isOwner, canEditConfiguration, save, rename, generate, replace, quickMove, edit } = useTrip(
     tripId,
     pendingSave,
   )
@@ -132,12 +132,20 @@ function TripPage() {
                 />
               </div>
 
+              {quickMove.errorMessage && (
+                <p role="alert" className="mt-4 rounded-card border border-brand/30 bg-surface px-4 py-3 text-sm font-medium text-brand">
+                  {quickMove.errorMessage}
+                </p>
+              )}
+
               <div className="mt-4 flex flex-col gap-4">
                 {listedDays.map((day) => (
                   <DayCard
                     key={day.id}
                     day={day}
                     onReplace={isEditing ? undefined : replace.open}
+                    move={isEditing ? undefined : { days: itineraryDays, onMove: (activityId, targetDayId) => quickMove.run(day.id, activityId, targetDayId) }}
+                    onAdd={isEditing ? undefined : () => replace.openAdd(day)}
                     edit={edit.draft ? { days: edit.draft, ...edit.editDay(day.id) } : undefined}
                   />
                 ))}
@@ -163,10 +171,10 @@ function TripPage() {
         {generate.isPending && <GeneratingCard />}
       </div>
 
-      {replace.place && (
+      {replace.target && (
         <ReplacePlaceModal
           tripId={tripId}
-          place={replace.place}
+          target={replace.target}
           onClose={replace.close}
           onReplaced={replace.onReplaced}
         />

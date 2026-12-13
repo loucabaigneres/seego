@@ -5,28 +5,28 @@ import { Pressable, View } from 'react-native';
 import { categoryMeta, cleanDescription } from '@/domain/place';
 import { colors } from '@seego/ui';
 import { Text } from '@/ui';
-import { ArrowSquareOutIcon, ArrowsLeftRightIcon, MapPinIcon } from '@/ui/icons';
+import { ArrowSquareOutIcon, MapPinIcon, PencilSimpleIcon } from '@/ui/icons';
 
 import type { TripActivity } from '../hooks/useTrip';
 import { CategoryIcon } from './category-icons';
 
 export interface ActivityRowProps {
   activity: TripActivity;
-  /** "Changer", next to "Voir l'offre"; also on a long press. */
-  onReplace?: () => void;
+  /** "Modifier", next to "Voir l'offre" (replace or move the place); also on a long press. */
+  onEdit?: () => void;
 }
 
 /** A planned place: photo or category pictogram, category, name, address and its links. */
-export function ActivityRow({ activity, onReplace }: ActivityRowProps) {
+export function ActivityRow({ activity, onEdit }: ActivityRowProps) {
   const meta = categoryMeta(activity.category);
   const description = cleanDescription(activity.description);
   const { sourceUrl } = activity;
 
   return (
     <Pressable
-      onLongPress={onReplace}
-      disabled={!onReplace}
-      accessibilityHint={onReplace ? 'Appui long pour remplacer ce lieu' : undefined}
+      onLongPress={onEdit}
+      disabled={!onEdit}
+      accessibilityHint={onEdit ? 'Appui long pour modifier ce lieu' : undefined}
       className="flex-row gap-3 rounded-field bg-surface p-3"
     >
       <View
@@ -70,7 +70,7 @@ export function ActivityRow({ activity, onReplace }: ActivityRowProps) {
           </Text>
         )}
 
-        {(sourceUrl || onReplace) && (
+        {(sourceUrl || onEdit) && (
           <View className="flex-row gap-3.5">
             {sourceUrl && (
               <Pressable
@@ -85,16 +85,16 @@ export function ActivityRow({ activity, onReplace }: ActivityRowProps) {
                 <ArrowSquareOutIcon size={14} color={colors.brand} />
               </Pressable>
             )}
-            {onReplace && (
+            {onEdit && (
               <Pressable
                 role="button"
-                onPress={onReplace}
+                onPress={onEdit}
                 hitSlop={8}
                 className="flex-row items-center gap-1 py-1 active:opacity-80"
               >
-                <ArrowsLeftRightIcon size={14} color={colors.brand} />
+                <PencilSimpleIcon size={14} color={colors.brand} />
                 <Text variant="caption" tone="brand" className="font-sans-semibold">
-                  Changer
+                  Modifier
                 </Text>
               </Pressable>
             )}

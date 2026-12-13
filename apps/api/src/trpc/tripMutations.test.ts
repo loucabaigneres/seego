@@ -115,12 +115,20 @@ const mutations = {
       activityId: DAY_ID,
       discoveryContentId: DAY_ID,
     }),
+  addActivity: (c: ReturnType<typeof callerWith>) =>
+    c.discovery.addActivity({ tripId: TRIP_ID, dayId: DAY_ID, discoveryContentId: DAY_ID }),
   updatePlanning: (c: ReturnType<typeof callerWith>) =>
     c.discovery.updatePlanning({ tripId: TRIP_ID, days: [{ dayId: DAY_ID, activityIds: [] }] }),
 };
 
 /** The mutations a member of a group trip may run, like its owner. */
-const sharedWithMembers = ['saveTrip', 'generateItinerary', 'replaceActivity', 'updatePlanning'];
+const sharedWithMembers = [
+  'saveTrip',
+  'generateItinerary',
+  'replaceActivity',
+  'addActivity',
+  'updatePlanning',
+];
 
 describe.each(Object.entries(mutations))('%s', (name, run) => {
   it('refuses another user, another guest and an anonymous caller, before any write', async () => {

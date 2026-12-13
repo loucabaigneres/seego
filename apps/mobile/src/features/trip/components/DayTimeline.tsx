@@ -6,7 +6,7 @@ import { formatDate } from '@/domain/date';
 import { categoryMeta } from '@/domain/place';
 import { daySummary, inPlanningOrder } from '@/domain/trip';
 import { cn, Text } from '@/ui';
-import { PencilSimpleIcon } from '@/ui/icons';
+import { PencilSimpleIcon, PlusIcon } from '@/ui/icons';
 
 import type { DayEdit } from '../hooks/usePlanningDraft';
 import type { TripActivity, TripDay } from '../hooks/useTrip';
@@ -19,14 +19,16 @@ export interface DayTimelineProps {
   day: TripDay;
   /** Edit mode: `day` is a draft day, already in its edited order. */
   edit?: { day: DayEdit; canChangeDay: boolean; changedIds: Set<string> };
-  /** Outside edit mode: opens the replacement sheet for the place at that step. */
-  onReplace?: (activity: TripActivity, step: number) => void;
+  /** Outside edit mode: "Modifier" on the place at that step (replace or move it). */
+  onEditPlace?: (activity: TripActivity, step: number) => void;
+  /** Outside edit mode: "Ajouter un lieu" under the day's last step. */
+  onAdd?: () => void;
   /** "Modifier" next to the day's title: starts editing the whole planning. */
   onEdit?: () => void;
 }
 
 /** One itinerary day as a vertical route: numbered stops joined by a line. */
-export function DayTimeline({ day, edit, onReplace, onEdit }: DayTimelineProps) {
+export function DayTimeline({ day, edit, onEditPlace, onAdd, onEdit }: DayTimelineProps) {
   const activities = edit ? day.activities : inPlanningOrder(day.activities);
   const date = formatDate(day.targetDate, 'long');
   const summary = daySummary(day.activities);
@@ -80,7 +82,7 @@ export function DayTimeline({ day, edit, onReplace, onEdit }: DayTimelineProps) 
                 <View className={cn('flex-1', !isLast && 'pb-3.5')}>
                   <ActivityRow
                     activity={activity}
-                    onReplace={onReplace && (() => onReplace(activity, index + 1))}
+                    onEdit={onEditPlace && (() => onEditPlace(activity, index + 1))}
                   />
                 </View>
               </View>
@@ -88,6 +90,8 @@ export function DayTimeline({ day, edit, onReplace, onEdit }: DayTimelineProps) 
           })}
         </View>
       )}
+
+      {onAdd && <PillButton label="Ajouter un lieu" icon={PlusIcon} onPress={onAdd} />}
     </View>
   );
 }
