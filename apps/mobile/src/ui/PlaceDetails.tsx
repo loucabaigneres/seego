@@ -30,7 +30,7 @@ export type PlaceInfo = Tagged & {
 const LONG_DESCRIPTION = 260;
 const FOLDED_LINES = 5;
 
-/** Everything about a place under its photo: the expanded swipe card, the planning's detail sheet. */
+/** Everything about a place under its photo: the expanded swipe card, the detail sheet of the planning. */
 export function PlaceDetails({ place }: { place: PlaceInfo }) {
   const [isDescriptionOpen, setIsDescriptionOpen] = useState(false);
   const category = placeCategory(place);

@@ -1,4 +1,4 @@
-/** "Fermer" / "Changer" under a planned place's detail sheet. */
+/** "Fermer" / "Changer" under the detail sheet of a planned place. */
 export function PlaceDetailActions({ onClose, onReplace }: { onClose: () => void; onReplace: () => void }) {
   return (
     <>

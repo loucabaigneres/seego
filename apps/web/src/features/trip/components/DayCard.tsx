@@ -14,7 +14,7 @@ export function DayCard({
   edit,
 }: {
   day: Day
-  /** Opens a place's detail sheet; omitted while editing. */
+  /** Opens the detail sheet of a place; omitted while editing. */
   onOpen?: (activity: Activity) => void
   /** Opens the replacement pop-up; omitted while editing. */
   onReplace?: (activity: Activity) => void

@@ -22,7 +22,7 @@ export function usePlaceDetails(onEdit: (ref: PlaceRef) => void) {
       if (WAITS_FOR_DISMISS) setEditing(place);
       else onEdit(place);
     },
-    /** The sheet's modal is gone (iOS): "Modifier" can open its own sheet. */
+    /** The modal of the sheet is gone (iOS): "Modifier" can open its own sheet. */
     dismissed: () => {
       if (!editing) return;
       setEditing(null);

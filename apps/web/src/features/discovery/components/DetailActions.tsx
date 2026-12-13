@@ -1,4 +1,4 @@
-/** "Passer" / "J'adore" under a place's detail sheet. */
+/** The "Passer" and "J’adore" buttons under the detail sheet of a swipe deck place. */
 export function DetailActions({ onSkip, onLike }: { onSkip: () => void; onLike: () => void }) {
   return (
     <>

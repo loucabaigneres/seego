@@ -11,7 +11,7 @@ import type { PlaceDetailsState } from '../hooks/usePlaceDetails';
 import type { TripActivity } from '../hooks/useTrip';
 import { CategoryIcon } from './category-icons';
 
-/** The sheet's side padding (px-6), on both sides. */
+/** Side padding of the sheet (px-6), on both sides. */
 const SHEET_PADDING = 48;
 const PHOTO_GAP = 8;
 

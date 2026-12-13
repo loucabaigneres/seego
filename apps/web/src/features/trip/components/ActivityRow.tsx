@@ -13,7 +13,7 @@ export function ActivityRow({
   index: number
   /** Optional control rendered under the description (e.g. "choose this hotel"). */
   action?: React.ReactNode
-  /** The photo and the name open the place's detail sheet. */
+  /** The photo and the name open the detail sheet of the place. */
   onOpen?: () => void
 }) {
   const meta = categoryMeta(activity.category)
