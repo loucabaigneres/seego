@@ -76,7 +76,15 @@ export function Button({
     >
       {loading && <Spinner tone={styles.spinner} />}
       {!loading && leading}
-      <Text variant="label" className={styles.text}>
+      <Text
+        variant="label"
+        // Small buttons often sit side by side: at large system text sizes, shrink the label to its
+        // width rather than overflow onto the padding.
+        numberOfLines={size === 'sm' ? 1 : undefined}
+        adjustsFontSizeToFit={size === 'sm'}
+        minimumFontScale={0.75}
+        className={cn('shrink', styles.text)}
+      >
         {label}
       </Text>
       {!loading && Icon && <Icon size={20} color={styles.icon} />}

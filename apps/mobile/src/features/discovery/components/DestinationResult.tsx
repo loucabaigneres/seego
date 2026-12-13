@@ -64,8 +64,8 @@ export function DestinationResult({
           className="self-end"
         />
 
-        {/* Polaroid of the city, over a tilted pesca print. */}
-        <View className="-mt-6 h-64 w-56 self-center">
+        {/* Polaroid of the city, over a tilted pesca print. Fixed size: its text ignores the system text size. */}
+        <View className="-mt-6 h-48 w-44 self-center">
           <View className="absolute inset-x-2 inset-y-1.5 rotate-6 rounded-md bg-accent" />
           <View className="flex-1 -rotate-[4deg] gap-2.5 rounded-md bg-background p-2.5">
             <View className="flex-1 items-center justify-center overflow-hidden bg-ink">
@@ -76,19 +76,25 @@ export function DestinationResult({
                   contentFit="cover"
                 />
               ) : (
-                <ImageIcon size={48} color={colors.ink.muted} />
+                <ImageIcon size={40} color={colors.ink.muted} />
               )}
             </View>
             <View className="flex-row items-baseline justify-between gap-2 px-1">
               <Text
                 tone="brand"
                 numberOfLines={1}
-                className="flex-1 font-display text-[26px] leading-7 android:pb-1.5"
+                allowFontScaling={false}
+                className="flex-1 font-display text-[22px] leading-6 android:pb-1.5"
               >
                 {destination.city}
               </Text>
               {country ? (
-                <Text variant="caption" numberOfLines={1} className="text-[10px] tracking-[1.4px]">
+                <Text
+                  variant="caption"
+                  numberOfLines={1}
+                  allowFontScaling={false}
+                  className="text-[10px] tracking-[1.4px]"
+                >
                   {country}
                 </Text>
               ) : null}

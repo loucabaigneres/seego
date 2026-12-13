@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { formatDate } from '@/domain/date';
 import { firstName } from '@/domain/group';
@@ -221,10 +221,7 @@ export function Participants({
   );
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1"
-      behavior="padding"
-    >
+    <>
       <Screen scroll contentClassName="gap-[18px]">
         <IconButton
           label="Retour"
@@ -316,6 +313,6 @@ export function Participants({
         </View>
       </Screen>
       <RemoveMemberSheet removal={members.removal} tripTitle={tripDisplayTitle(trip)} />
-    </KeyboardAvoidingView>
+    </>
   );
 }

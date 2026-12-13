@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { colors } from '@seego/ui';
-import { EmptyState, ErrorState, Notice, Skeleton, Text } from '@/ui';
-import { LinkSimpleIcon, MagnifyingGlassIcon } from '@/ui/icons';
+import { Button, cn, EmptyState, ErrorState, Notice, Skeleton, Text } from '@/ui';
+import { MagnifyingGlassIcon, MapPinIcon, PlayIcon, PlusIcon } from '@/ui/icons';
 
 import { useDeleteInspiration } from '../hooks/useDeleteInspiration';
 import { useMyInspirations } from '../hooks/useMyInspirations';
@@ -14,26 +14,51 @@ import { InspirationCard } from './InspirationCard';
 import { InspirationFilterBar } from './InspirationFilterBar';
 import { InspirationFilterSheet } from './InspirationFilterSheet';
 
-/** No inspiration yet: what importing does; the whole card opens the import. */
+/** Place tags popping out of the video, the front one last. */
+const PLACE_TAGS = [
+  { card: 'bg-surface', style: { left: '47%', top: 76, transform: [{ rotate: '-3deg' }] } },
+  { card: 'bg-accent', style: { left: '52%', top: 22, transform: [{ rotate: '5deg' }] } },
+] as const;
+
+/** A video with the places it holds popping out: what importing a link does. */
+function VideoToPlaces() {
+  return (
+    <View aria-hidden className="h-32">
+      <View
+        className="absolute h-32 w-[78px] items-center justify-center rounded-xl bg-brand"
+        style={{ left: '30%', transform: [{ rotate: '-6deg' }] }}
+      >
+        <PlayIcon size={28} weight="fill" color={colors.accent} />
+      </View>
+      {PLACE_TAGS.map(({ card, style }) => (
+        <View
+          key={card}
+          className={cn('absolute h-9 flex-row items-center gap-2 rounded-full px-3', card)}
+          style={style}
+        >
+          <MapPinIcon size={16} weight="fill" color={colors.brand} />
+          <View className="h-2 w-14 rounded-full bg-line-strong" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** No inspiration yet: what importing does, and the button to import a first one. */
 function NoInspirations() {
   return (
-    <Pressable
-      role="button"
-      onPress={() => router.push('/inspiration/import')}
-      className="flex-row items-center gap-3.5 rounded-card bg-surface p-4 active:opacity-80"
-    >
-      <View className="size-10 items-center justify-center rounded-xl bg-background">
-        <LinkSimpleIcon size={20} color={colors.brand} />
-      </View>
-      <View className="flex-1 gap-0.5">
+    <View className="gap-5 pt-2">
+      <VideoToPlaces />
+      <View className="items-center gap-1">
         <Text variant="label" className="text-[15px] leading-5">
           Pas encore d’inspiration
         </Text>
-        <Text variant="caption">
+        <Text variant="caption" className="max-w-[300px] text-center">
           Colle le lien d’un TikTok ou d’un Reel, on repère les lieux pour toi.
         </Text>
       </View>
-    </Pressable>
+      <Button label="Importer" icon={PlusIcon} onPress={() => router.push('/inspiration/import')} />
+    </View>
   );
 }
 

@@ -42,26 +42,26 @@ export interface TripListProps {
   groupLinks?: ReactNode;
 }
 
-/** Decorative blank ticket: where the first trip will go. */
+/** Decorative blank ticket: where the first trip will go. Fixed size, so its text ignores the system text size. */
 function BlankTicket() {
   return (
     <View
       aria-hidden
-      className="h-[200px] w-[250px] -rotate-3 justify-between self-center rounded-card bg-surface p-[18px]"
+      className="h-[160px] w-[210px] -rotate-3 justify-between self-center rounded-card bg-surface p-4"
     >
       <View className="flex-row items-start justify-between">
-        <Text variant="overline" className="text-[10px]">
+        <Text variant="overline" className="text-[10px]" allowFontScaling={false}>
           Destination à définir
         </Text>
-        <View className="h-[54px] w-11 items-center justify-center rounded border-[1.5px] border-line-strong">
-          <AirplaneIcon size={20} color={colors.line.strong} />
+        <View className="h-[46px] w-[38px] items-center justify-center rounded border-[1.5px] border-line-strong">
+          <AirplaneIcon size={18} color={colors.line.strong} />
         </View>
       </View>
-      <View className="gap-2">
-        <Text variant="title" className="text-[26px] leading-7 text-line-strong">
+      <View className="gap-1.5">
+        <Text variant="title" className="text-[22px] leading-6 text-line-strong" allowFontScaling={false}>
           Ta prochaine escapade
         </Text>
-        <Text variant="caption" className="text-[10px] tracking-[1.4px] text-line-strong">
+        <Text variant="caption" className="text-[10px] tracking-[1.4px] text-line-strong" allowFontScaling={false}>
           00.00° N
         </Text>
       </View>
@@ -116,7 +116,7 @@ export function TripList({ groupJoin, groupCreate, groupLinks }: TripListProps) 
     <View className="gap-6">
       <View className="gap-1">
         {!isLoading && !hasFailed && <Text variant="overline">{tripsOverline(trips)}</Text>}
-        <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
+        <Text variant="title" role="heading" className="text-[28px] leading-[32px]">
           Voyages
         </Text>
       </View>

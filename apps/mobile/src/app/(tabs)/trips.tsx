@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, RefreshControl } from 'react-native';
+import { RefreshControl } from 'react-native';
 
 import { CreateGroupTripButton } from '@/features/group-trip/components/CreateGroupTripButton';
 import { GroupTripLinks } from '@/features/group-trip/components/GroupTripLinks';
@@ -32,27 +32,24 @@ export default function TripsScreen() {
   }
 
   return (
-    // Lifts the group join code field above the keyboard.
-    <KeyboardAvoidingView className="flex-1" behavior="padding">
-      <Screen
-        scroll
-        edges={['top']}
-        contentClassName="gap-6"
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={refresh}
-            tintColor={colors.brand}
-            colors={[colors.brand]}
-          />
-        }
-      >
-        <TripList
-          groupJoin={<JoinCodeForm />}
-          groupCreate={<CreateGroupTripButton />}
-          groupLinks={<GroupTripLinks />}
+    <Screen
+      scroll
+      edges={['top']}
+      contentClassName="gap-6"
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={refresh}
+          tintColor={colors.brand}
+          colors={[colors.brand]}
         />
-      </Screen>
-    </KeyboardAvoidingView>
+      }
+    >
+      <TripList
+        groupJoin={<JoinCodeForm />}
+        groupCreate={<CreateGroupTripButton />}
+        groupLinks={<GroupTripLinks />}
+      />
+    </Screen>
   );
 }
