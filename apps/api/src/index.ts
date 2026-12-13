@@ -46,7 +46,7 @@ await server.register(cors, {
     if (
       origin === 'https://app.seego.fr' ||
       origin === 'https://app-staging.seego.fr' ||
-      origin === 'https://seego-app.vercel.app'
+      origin === 'https://seego-app-iota.vercel.app'
     ) {
       return callback(null, true);
     }

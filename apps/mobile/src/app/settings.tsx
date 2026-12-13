@@ -1,15 +1,23 @@
 import { Redirect, router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
-import { openLegalPage } from '@/features/auth/lib/legal-links';
+import { openLegalPage, type LEGAL_PATHS } from '@/features/auth/lib/legal-links';
 import { AccountEmail } from '@/features/profile/components/AccountEmail';
 import { EditNameForm } from '@/features/profile/components/EditNameForm';
-import { PrivacyPolicyLink } from '@/features/profile/components/PrivacyPolicyLink';
 import { SettingsHeader } from '@/features/profile/components/SettingsHeader';
 import { useProfile } from '@/features/profile/hooks/useProfile';
-import { Button, LoadingState, Screen } from '@/ui';
+import { Button, LoadingState, Screen, Text } from '@/ui';
 import { SignOutIcon } from '@/ui/icons';
+
+/** Small grey footer link to a legal page on the web app. */
+function LegalLink({ label, page }: { label: string; page: keyof typeof LEGAL_PATHS }) {
+  return (
+    <Pressable role="link" onPress={() => openLegalPage(page)} className="py-2 active:opacity-60">
+      <Text variant="caption">{label}</Text>
+    </Pressable>
+  );
+}
 
 export default function SettingsScreen() {
   const { isSessionPending, isSignedIn, profile } = useProfile();
@@ -31,29 +39,25 @@ export default function SettingsScreen() {
       <SettingsHeader />
       <EditNameForm currentName={profile?.user?.name} />
       <AccountEmail email={profile?.user?.email} />
-      <PrivacyPolicyLink />
-      <Button
-        label="Se déconnecter"
-        variant="outline"
-        icon={SignOutIcon}
-        loading={isSigningOut}
-        onPress={signOut}
-        className="mt-auto"
-      />
-      <Button
-        label="Supprimer mon compte"
-        variant="text"
-        size="sm"
-        onPress={() => router.push('/delete-account')}
-      />
-      <View className="flex-row justify-center gap-2">
-        <Button label="CGU" variant="text" size="sm" onPress={() => openLegalPage('terms')} />
+      <View className="mt-auto gap-2.5">
         <Button
-          label="Confidentialité"
-          variant="text"
-          size="sm"
-          onPress={() => openLegalPage('privacy')}
+          label="Se déconnecter"
+          icon={SignOutIcon}
+          loading={isSigningOut}
+          onPress={signOut}
         />
+        <Button
+          label="Supprimer mon compte"
+          variant="outline"
+          onPress={() => router.push('/delete-account')}
+        />
+      </View>
+      <View className="flex-row items-center justify-center gap-2">
+        <LegalLink label="CGU" page="terms" />
+        <Text variant="caption" aria-hidden>
+          ·
+        </Text>
+        <LegalLink label="Politique de confidentialité" page="privacy" />
       </View>
     </Screen>
   );

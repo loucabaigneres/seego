@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { colors } from '@seego/ui';
-import { Button, EmptyState, ErrorState, Notice, Skeleton, Tag, Text } from '@/ui';
-import { ArrowRightIcon, MagnifyingGlassIcon, PlusIcon } from '@/ui/icons';
+import { EmptyState, ErrorState, Notice, Skeleton, Text } from '@/ui';
+import { LinkSimpleIcon, MagnifyingGlassIcon } from '@/ui/icons';
 
 import { useDeleteInspiration } from '../hooks/useDeleteInspiration';
 import { useMyInspirations } from '../hooks/useMyInspirations';
@@ -14,31 +14,26 @@ import { InspirationCard } from './InspirationCard';
 import { InspirationFilterBar } from './InspirationFilterBar';
 import { InspirationFilterSheet } from './InspirationFilterSheet';
 
-/** No inspiration yet: a video in, places out, and the way to import the first one. */
+/** No inspiration yet: what importing does; the whole card opens the import. */
 function NoInspirations() {
   return (
-    <View className="gap-4 rounded-card border border-line px-5 py-[22px]">
-      <View aria-hidden className="flex-row items-center gap-2">
-        <Tag label="TikTok" capitalize={false} className="bg-brand" textClassName="text-accent" />
-        <Tag label="Instagram" capitalize={false} />
-        <ArrowRightIcon size={20} color={colors.line.strong} />
-        <Tag label="3 lieux" capitalize={false} className="bg-accent" textClassName="text-brand" />
+    <Pressable
+      role="button"
+      onPress={() => router.push('/inspiration/import')}
+      className="flex-row items-center gap-3.5 rounded-card bg-surface p-4 active:opacity-80"
+    >
+      <View className="size-10 items-center justify-center rounded-xl bg-background">
+        <LinkSimpleIcon size={20} color={colors.brand} />
       </View>
-      <View className="gap-1.5">
-        <Text variant="title" role="heading" className="text-[26px] leading-[30px]">
+      <View className="flex-1 gap-0.5">
+        <Text variant="label" className="text-[15px] leading-5">
           Pas encore d’inspiration
         </Text>
-        <Text tone="muted" className="text-[15px] leading-[22px]">
-          Importe un TikTok ou un Reel : on repère les lieux pour tes prochains voyages. Tu peux
-          aussi le partager à Seego depuis l’app.
+        <Text variant="caption">
+          Colle le lien d’un TikTok ou d’un Reel, on repère les lieux pour toi.
         </Text>
       </View>
-      <Button
-        label="Importer une inspiration"
-        icon={PlusIcon}
-        onPress={() => router.push('/inspiration/import')}
-      />
-    </View>
+    </Pressable>
   );
 }
 

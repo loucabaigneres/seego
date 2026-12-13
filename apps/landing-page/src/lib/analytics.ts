@@ -18,6 +18,9 @@ export interface AnalyticsEvents {
   waitlist_form_started: { position: string };
   waitlist_submit_failed: { position: string; reason: 'invalid_email' | 'server_error' };
   waitlist_joined: { position: string };
+  contact_form_started: Record<string, never>;
+  contact_submit_failed: { reason: 'invalid_input' | 'server_error' };
+  contact_sent: Record<string, never>;
   survey_clicked: Record<string, never>;
   faq_opened: { question: string; index: number };
   language_changed: { locale: string };

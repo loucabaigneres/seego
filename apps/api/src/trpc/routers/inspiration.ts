@@ -71,7 +71,7 @@ export const inspirationRouter = createTRPCRouter({
     }),
 
   /**
-   * Analyse par IA (Google Gemini) : on récupère la légende + l'image d'aperçu de la
+   * Analyse par IA (Mistral) : on récupère la légende + l'image d'aperçu de la
    * publication, on les soumet au modèle, et on stocke le compte rendu produit ainsi
    * que les lieux détectés (avec leur adresse quand elle est connue).
    */

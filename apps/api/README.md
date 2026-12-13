@@ -34,18 +34,18 @@ Run one test file: `pnpm --filter "@seego/api" exec vitest run src/lib/itinerary
 
 Validated with Zod in `src/env.ts`: the process exits if a variable is missing or invalid. The full list with example values is in the [root README](../../README.md#3-environment-variables).
 
-| Variable                                   | Notes                                                                  |
-| ------------------------------------------ | ---------------------------------------------------------------------- |
-| `DATABASE_URL`, `PORT`, `NODE_ENV`         | `NODE_ENV` defaults to `development`                                   |
-| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`    | Secret ≥ 10 chars. In prod, `BETTER_AUTH_URL` is the front URL (proxy) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Required                                                               |
-| `APPLE_CLIENT_ID`                          | Required, Services ID of the Apple redirect flow (web, later Android)  |
-| `APPLE_APP_BUNDLE_IDENTIFIER`              | Required, audience of the native Sign in with Apple token              |
-| `APPLE_TEAM_ID`, `APPLE_KEY_ID`            | Required, Sign in with Apple key that signs the client secret          |
-| `APPLE_PRIVATE_KEY`                        | Required, content of the `.p8` key (line breaks may be written `\n`)   |
-| `FRONTEND_URL`                             | Defaults to `http://localhost:5173`; trusted origin + email links      |
-| `AI_MODEL`, `GEMINI_API_KEY`               | `provider:model` (`google:` or `mistral:`); key only needed to analyse |
-| `RESEND_API_KEY`                           | Required, must start with `re_`                                        |
+| Variable                                   | Notes                                                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `DATABASE_URL`, `PORT`, `NODE_ENV`         | `NODE_ENV` defaults to `development`                                                      |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`    | Secret ≥ 10 chars. In prod, `BETTER_AUTH_URL` is the front URL (proxy)                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Required                                                                                  |
+| `APPLE_CLIENT_ID`                          | Required, Services ID of the Apple redirect flow (web, later Android)                     |
+| `APPLE_APP_BUNDLE_IDENTIFIER`              | Required, audience of the native Sign in with Apple token                                 |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`            | Required, Sign in with Apple key that signs the client secret                             |
+| `APPLE_PRIVATE_KEY`                        | Required, content of the `.p8` key (line breaks may be written `\n`)                      |
+| `FRONTEND_URL`                             | Defaults to `http://localhost:5173`; trusted origin + email links                         |
+| `AI_MODEL`, `MISTRAL_API_KEY`              | `provider:model` (`mistral:` or `google:` + `GEMINI_API_KEY`); key only needed to analyse |
+| `RESEND_API_KEY`                           | Required, must start with `re_`                                                           |
 
 ## HTTP surface (`src/index.ts`)
 

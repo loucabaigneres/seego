@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react';
 import { useEffect } from 'react';
 import { BoardingPass } from './components/BoardingPass';
 import { ConsentBanner } from './components/ConsentBanner';
+import { ContactSection } from './components/ContactSection';
 import { DeparturesBoard } from './components/DeparturesBoard';
 import { Faq } from './components/Faq';
 import { Footer } from './components/Footer';
@@ -37,6 +38,7 @@ const SECTION_IDS = [
   'decollage',
   'faq',
   'embarquement',
+  'contact',
 ] as const;
 
 // No router: the site has only a handful of pages, and Vercel rewrites every path to
@@ -100,6 +102,7 @@ function Home() {
           <Faq />
         </TakeoffReel>
         <BoardingPass joinedEmail={joinedEmail} onJoined={markJoined} />
+        <ContactSection />
       </main>
       <Footer />
       <SectionNav sections={sections} />

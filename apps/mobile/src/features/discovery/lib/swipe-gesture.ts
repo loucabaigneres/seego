@@ -16,8 +16,8 @@ export function swipeOutcome(translationX: number, velocityX: number): 'like' | 
 }
 
 /**
- * What a drag controls, decided once when it starts: an expanded card only opens or closes
- * its details; a collapsed one opens them when dragged up, and is swiped otherwise.
+ * What a drag controls, decided once when it starts: a collapsed card opens its details when
+ * dragged up; an expanded one closes them when dragged vertically. Sideways, both are swiped.
  */
 export function dragIntent(
   translationX: number,
@@ -25,8 +25,8 @@ export function dragIntent(
   isExpanded: boolean,
 ): 'swipe' | 'expand' {
   'worklet';
-  if (isExpanded) return 'expand';
-  return -translationY > Math.abs(translationX) ? 'expand' : 'swipe';
+  const vertical = isExpanded ? Math.abs(translationY) : -translationY;
+  return vertical > Math.abs(translationX) ? 'expand' : 'swipe';
 }
 
 /** Where a released details drag settles: a flick decides, otherwise the nearest side. */

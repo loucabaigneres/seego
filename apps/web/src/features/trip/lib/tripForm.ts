@@ -16,9 +16,12 @@ export const MEDICAL_OPTIONS = [
 ] as const;
 
 /** Most travelers a trip can have (same cap as the mobile app). */
-export const MAX_TRAVELERS = 12;
-/** Longest trip the planner can build (it clamps to 14 days). */
-export const MAX_TRIP_DAYS = 14;
+export const MAX_TRAVELERS = 20;
+/** Longest trip the planner can build (it clamps to 30 days). */
+export const MAX_TRIP_DAYS = 30;
+export const MAX_AGE = 110;
+
+const AGE_ERROR = 'Indique un âge entre 0 et 110 ans';
 
 const toUtc = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -44,7 +47,15 @@ export const tripFormSchema = z
       .number()
       .min(1, 'Au moins un voyageur requis')
       .max(MAX_TRAVELERS, `${MAX_TRAVELERS} voyageurs maximum`),
-    ages: z.array(z.object({ value: z.number() })),
+    ages: z.array(
+      z.object({
+        value: z
+          .number({ error: AGE_ERROR })
+          .int(AGE_ERROR)
+          .min(0, AGE_ERROR)
+          .max(MAX_AGE, AGE_ERROR),
+      }),
+    ),
     intensity: z.enum(['chill', 'balanced', 'intense']),
     averagePrice: z.enum(['budget', 'mid', 'premium']),
     dietaryOptions: z.array(z.string()).default([]),

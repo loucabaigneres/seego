@@ -1,5 +1,6 @@
 import * as enApp from './messages/en/app';
 import * as enConsent from './messages/en/consent';
+import * as enContact from './messages/en/contact';
 import * as enDepartures from './messages/en/departures';
 import * as enFaq from './messages/en/faq';
 import * as enIntro from './messages/en/intro';
@@ -11,6 +12,7 @@ import * as enWaitlist from './messages/en/waitlist';
 import * as enWebapp from './messages/en/webapp';
 import * as frApp from './messages/fr/app';
 import * as frConsent from './messages/fr/consent';
+import * as frContact from './messages/fr/contact';
 import * as frDepartures from './messages/fr/departures';
 import * as frFaq from './messages/fr/faq';
 import * as frIntro from './messages/fr/intro';
@@ -40,6 +42,7 @@ export const fr = {
   ...frTakeoff,
   ...frFaq,
   ...frWaitlist,
+  ...frContact,
 };
 
 export type Messages = typeof fr;
@@ -57,4 +60,5 @@ export const en: Messages = {
   ...enTakeoff,
   ...enFaq,
   ...enWaitlist,
+  ...enContact,
 };

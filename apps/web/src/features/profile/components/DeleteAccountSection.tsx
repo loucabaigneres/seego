@@ -90,7 +90,7 @@ export function DeleteAccountSection() {
             ? 'Me reconnecter'
             : isDeleting
               ? 'Suppression…'
-              : 'Supprimer définitivement mon compte'}
+              : 'Supprimer mon compte'}
         </button>
         <button
           type="button"

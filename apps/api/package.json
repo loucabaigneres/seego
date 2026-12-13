@@ -23,6 +23,7 @@
   "packageManager": "pnpm@10.33.2",
   "dependencies": {
     "@ai-sdk/google": "^4.0.97",
+    "@ai-sdk/mistral": "4.0.97",
     "@better-auth/drizzle-adapter": "^1.7.30",
     "@better-auth/expo": "~1.7.30",
     "@fastify/cors": "^11.2.0",

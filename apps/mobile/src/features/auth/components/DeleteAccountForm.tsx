@@ -61,7 +61,7 @@ export function DeleteAccountForm() {
         />
       ) : (
         <Button
-          label="Supprimer définitivement mon compte"
+          label="Supprimer mon compte"
           icon={TrashIcon}
           loading={isPending}
           disabled={!isDeleteConfirmed(typed)}
