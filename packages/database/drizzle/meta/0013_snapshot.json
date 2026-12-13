@@ -1,5 +1,5 @@
 {
-  "id": "4d8547a1-8bc5-4661-9418-f9d0d2b96157",
+  "id": "affd147a-4b01-4e94-bc32-ad76232c2538",
   "prevId": "c8184966-dbb7-40c0-a047-1ec9a5c59f9f",
   "version": "7",
   "dialect": "postgresql",
@@ -3075,9 +3075,10 @@
           "notNull": false
         }
       },
+      "definition": "\nSELECT\n  p.\"id\",\n  p.\"source_url\" AS \"url\",\n  p.\"owner_user_id\",\n  coalesce(p.\"main_photo\", '') AS \"main_media_url\",\n  CASE\n    WHEN cardinality(p.\"photos\") = 0 AND x.legacy->'caroussel_urls' = 'null'::jsonb THEN NULL\n    ELSE p.\"photos\"\n  END AS \"caroussel_urls\",\n  CASE\n    WHEN x.legacy IS NOT NULL AND p.\"name\" = coalesce(\n      nullif(x.legacy->>'location_name', ''), nullif(x.legacy->>'title', ''), 'Lieu sans nom'\n    ) THEN x.legacy->>'location_name'\n    ELSE p.\"name\"\n  END AS \"location_name\",\n  CASE\n    WHEN x.legacy IS NOT NULL THEN x.legacy->>'title'\n    WHEN p.\"owner_user_id\" IS NOT NULL THEN p.\"name\"\n  END AS \"title\",\n  p.\"short_description\" AS \"description\",\n  coalesce(c.\"country\", pd.\"details\"->'location'->>'country') AS \"country\",\n  coalesce(c.\"name\", pd.\"details\"->'location'->>'city') AS \"city\",\n  CASE\n    -- Coordonnées d'origine illisibles, jamais corrigées : on rend le texte d'origine\n    WHEN x.legacy->>'coordinates' IS NOT NULL AND x.point IS NULL\n      AND p.\"lat\" IS NULL AND p.\"lng\" IS NULL THEN x.legacy->>'coordinates'\n    -- Coordonnées inchangées : même texte qu'avant (zéros finaux compris)\n    WHEN x.point IS NOT NULL AND x.point[1]::double precision = p.\"lng\"\n      AND x.point[2]::double precision = p.\"lat\" THEN x.legacy->>'coordinates'\n    WHEN p.\"lat\" IS NOT NULL AND p.\"lng\" IS NOT NULL THEN format('POINT(%s %s)', p.\"lng\", p.\"lat\")\n  END AS \"coordinates\",\n  CASE\n    WHEN pd.\"source_tags\" IS NOT NULL AND jsonb_typeof(pd.\"source_tags\") <> 'object' THEN pd.\"source_tags\"\n    WHEN pd.\"source_tags\" IS NULL AND p.\"category\" = 'other' AND p.\"price_level\" IS NULL\n      AND NOT x.labelled THEN NULL\n    ELSE coalesce(pd.\"source_tags\", '{}'::jsonb)\n      || CASE\n           WHEN p.\"category\" = 'other' THEN '{}'::jsonb\n           ELSE jsonb_build_object(\n             'category', CASE p.\"category\" WHEN 'activity' THEN 'activité' ELSE p.\"category\" END\n           )\n         END\n      || CASE\n           WHEN p.\"price_level\" IS NULL THEN '{}'::jsonb\n           ELSE jsonb_build_object('price', repeat('€', p.\"price_level\"))\n         END\n      -- Une fois étiqueté par l'IA, un lieu expose ses valeurs de vocabulary\n      || CASE\n           WHEN x.labelled THEN jsonb_build_object('subcategory', to_jsonb(\n             p.\"themes\" || p.\"cuisines\" || p.\"ambiance\" || p.\"amenities\"\n             || array_remove(ARRAY[p.\"hotel_style\"], NULL)\n           ))\n           ELSE '{}'::jsonb\n         END\n  END AS \"tags\",\n  p.\"is_active\"\nFROM \"places\" p\nLEFT JOIN \"cities\" c ON c.\"id\" = p.\"city_id\"\nLEFT JOIN \"place_details\" pd ON pd.\"place_id\" = p.\"id\"\nCROSS JOIN LATERAL (\n  SELECT\n    pd.\"details\"->'legacy' AS legacy,\n    regexp_match(\n      pd.\"details\"->'legacy'->>'coordinates',\n      '^\\s*POINT\\s*\\(\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)\\s+(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)\\s*\\)\\s*$',\n      'i'\n    ) AS point,\n    (cardinality(p.\"themes\") + cardinality(p.\"cuisines\") + cardinality(p.\"ambiance\")\n      + cardinality(p.\"amenities\") > 0 OR p.\"hotel_style\" IS NOT NULL) AS labelled\n) x\n",
       "name": "discovery_content",
       "schema": "public",
-      "isExisting": true,
+      "isExisting": false,
       "materialized": false
     }
   },

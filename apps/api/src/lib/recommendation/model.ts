@@ -1,8 +1,9 @@
 /**
  * Destination model: finds THE city a traveller prefers, from swipes on places.
  *
- * Pure logic, no database. Each call rebuilds the whole state from the session's swipes
- * (`maxSwipes` at most), so the server keeps nothing in memory between two cards.
+ * Pure logic, no database. Each call rebuilds the whole state from the session's swipes (50 at
+ * most, `maxSwipes`; 30 with the city picked, `tasteMaxSwipes`), so the server keeps nothing in
+ * memory between two cards.
  *
  * 1. Filter. Cities outside the season, the budget or the travel time allowed by the trip
  *    length are never shown. When fewer than 3 cities remain, the filters are relaxed (travel
