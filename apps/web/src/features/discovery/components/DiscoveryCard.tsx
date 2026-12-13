@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, category, cleanDesc, photosOf, subcategories } from '../lib/item'
+import { CATEGORY_LABELS, category, cleanDesc, photosOf, subcategories } from '@/lib/place'
 import type { DiscoveryItem, DragState, LeavingDirection } from '../types'
 
 export interface CardPointerHandlers {

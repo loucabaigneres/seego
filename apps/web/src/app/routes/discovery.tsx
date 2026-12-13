@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { DeckEnd } from '@/features/discovery/components/DeckEnd'
-import { DetailSheet } from '@/features/discovery/components/DetailSheet'
+import { DetailActions } from '@/features/discovery/components/DetailActions'
 import { DiscoveryCard } from '@/features/discovery/components/DiscoveryCard'
 import { FeedError } from '@/features/discovery/components/FeedError'
 import { LikeProgress } from '@/features/discovery/components/LikeProgress'
@@ -9,6 +9,7 @@ import { ResultOverlay } from '@/features/discovery/components/ResultOverlay'
 import { SkeletonCard } from '@/features/discovery/components/SkeletonCard'
 import { SwipeActions } from '@/features/discovery/components/SwipeActions'
 import { useDiscoveryDeck } from '@/features/discovery/hooks/useDiscoveryDeck'
+import { PlaceDetailSheet } from '@/components/PlaceDetailSheet'
 import { seo } from '@/lib/seo'
 
 const discoverySearchSchema = z.object({
@@ -79,17 +80,21 @@ function DiscoveryPage() {
       </div>
 
       {deck.detail && (
-        <DetailSheet
-          item={deck.detail}
+        <PlaceDetailSheet
+          place={{ ...deck.detail, name: deck.detail.locationName }}
           onClose={deck.closeDetail}
-          onLike={() => {
-            deck.closeDetail()
-            deck.commitSwipe(true)
-          }}
-          onSkip={() => {
-            deck.closeDetail()
-            deck.commitSwipe(false)
-          }}
+          footer={
+            <DetailActions
+              onLike={() => {
+                deck.closeDetail()
+                deck.commitSwipe(true)
+              }}
+              onSkip={() => {
+                deck.closeDetail()
+                deck.commitSwipe(false)
+              }}
+            />
+          }
         />
       )}
       {deck.showResult && (

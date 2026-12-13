@@ -8,6 +8,7 @@ import { useDaySelection } from './useDaySelection';
 import { useItineraryView } from './useItineraryView';
 import { usePlanningDraft } from './usePlanningDraft';
 import { usePlaceActions } from './usePlaceActions';
+import { usePlaceDetails } from './usePlaceDetails';
 import { useQuickMove } from './useQuickMove';
 import { useReplacePlace } from './useReplacePlace';
 import { useTripPdf } from './useTripPdf';
@@ -44,6 +45,9 @@ export function useTrip(tripId: string) {
     replace: ({ activity, step }) => replace.open(activity, step),
     move: ({ day, activity }) => quickMove.open(day, activity),
   });
+  const placeDetails = usePlaceDetails(({ day, activity, step }) =>
+    placeActions.open(day, activity, step),
+  );
   // While editing, the picker and the timeline show the draft.
   const selection = useDaySelection(edit.draft ?? days.itinerary);
   const itineraryView = useItineraryView(selection.scrollToPicker);
@@ -82,6 +86,7 @@ export function useTrip(tripId: string) {
     replace,
     quickMove,
     placeActions,
+    placeDetails,
     isGenerated: query.data?.isGenerated ?? false,
     generate: {
       run: () => generation.mutate({ tripId }),

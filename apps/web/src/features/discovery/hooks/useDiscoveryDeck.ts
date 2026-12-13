@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildEffectiveFeed, EXPLORATION_SIZE, LIKE_GOAL, PINNED_COUNT } from '../lib/feed';
-import { photosOf } from '../lib/item';
+import { photosOf } from '@/lib/place';
 import type { DiscoveryItem, DragState, LeavingDirection, SaveState, SwipeEntry } from '../types';
 
 /** Horizontal drag distance (px) past which releasing the card swipes it. */

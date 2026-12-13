@@ -2,24 +2,36 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { categoryMeta, cleanDescription, offerHost } from '@/domain/place';
-import { colors } from '@seego/ui';
-import { Tag, Text } from '@/ui';
-import { ArrowSquareOutIcon, MapPinIcon } from '@/ui/icons';
-
 import {
+  categoryMeta,
+  cleanDescription,
+  offerHost,
   placeCategory,
   placePrice,
   placeSubcategories,
-  type DiscoveryPlace,
-} from '../lib/discovery-place';
+  type Tagged,
+} from '@/domain/place';
+import { colors } from '@seego/ui';
+
+import { ArrowSquareOutIcon, MapPinIcon } from './icons';
+import { Tag } from './Tag';
+import { Text } from './Text';
+
+/** What the details need: a swipe deck place, or a planned one (fewer fields without a catalogue entry). */
+export type PlaceInfo = Tagged & {
+  name: string | null;
+  description: string | null;
+  url: string | null;
+  city: string | null;
+  country: string | null;
+};
 
 /** Past this length, "À propos" starts folded (same as the web). */
 const LONG_DESCRIPTION = 260;
 const FOLDED_LINES = 5;
 
-/** Everything about a place under its photo, once its card is expanded. */
-export function PlaceDetails({ place }: { place: DiscoveryPlace }) {
+/** Everything about a place under its photo: the expanded swipe card, the planning's detail sheet. */
+export function PlaceDetails({ place }: { place: PlaceInfo }) {
   const [isDescriptionOpen, setIsDescriptionOpen] = useState(false);
   const category = placeCategory(place);
   const categoryInfo = category ? categoryMeta(category) : null;
@@ -42,7 +54,7 @@ export function PlaceDetails({ place }: { place: DiscoveryPlace }) {
           </View>
         ) : null}
         <Text variant="title" role="heading" className="text-[28px] leading-[30px]">
-          {place.locationName}
+          {place.name}
         </Text>
         {(categoryInfo || price) && (
           <View className="mt-1.5 flex-row flex-wrap gap-2">

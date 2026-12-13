@@ -15,6 +15,7 @@ import { ItineraryToolbar } from '@/features/trip/components/ItineraryToolbar';
 import { MoveToDaySheet } from '@/features/trip/components/MoveToDaySheet';
 import { PdfActionsSheet } from '@/features/trip/components/PdfActionsSheet';
 import { PlaceActionsSheet } from '@/features/trip/components/PlaceActionsSheet';
+import { PlaceDetailsSheet } from '@/features/trip/components/PlaceDetailsSheet';
 import { PlanningEditHeader } from '@/features/trip/components/PlanningEditHeader';
 import { RenameTripSheet } from '@/features/trip/components/RenameTripSheet';
 import { ReplacePlaceSheet } from '@/features/trip/components/ReplacePlaceSheet';
@@ -48,6 +49,7 @@ function TripPage({ tripId }: { tripId: string }) {
     replace,
     quickMove,
     placeActions,
+    placeDetails,
     isGenerated,
     generate,
   } = useTrip(tripId);
@@ -176,6 +178,11 @@ function TripPage({ tripId }: { tripId: string }) {
                       ? undefined
                       : (activity, step) => placeActions.open(day, activity, step)
                   }
+                  onOpenPlace={
+                    edit.isEditing
+                      ? undefined
+                      : (activity, step) => placeDetails.open(day, activity, step)
+                  }
                   onAdd={edit.isEditing ? undefined : () => replace.openAdd(day)}
                   // Edits cover the whole planning: one "Modifier", on the first day shown.
                   onEdit={!edit.isEditing && index === 0 ? edit.start : undefined}
@@ -197,6 +204,7 @@ function TripPage({ tripId }: { tripId: string }) {
         )}
       </Screen>
 
+      <PlaceDetailsSheet details={placeDetails} />
       <PlaceActionsSheet actions={placeActions} />
       <ReplacePlaceSheet replace={replace} />
       <RenameTripSheet rename={rename} />

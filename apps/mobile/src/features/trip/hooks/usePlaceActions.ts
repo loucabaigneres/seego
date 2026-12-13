@@ -7,9 +7,9 @@ import type { TripActivity, TripDay } from './useTrip';
 export type PlaceAction = 'replace' | 'move';
 
 /** iOS can't present a modal while another one is closing: the next sheet waits for it. */
-const WAITS_FOR_DISMISS = Platform.OS === 'ios';
+export const WAITS_FOR_DISMISS = Platform.OS === 'ios';
 
-interface PlaceRef {
+export interface PlaceRef {
   day: TripDay;
   activity: TripActivity;
   /** Its number in the day, as in the timeline. */

@@ -16,15 +16,20 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { categoryMeta, cleanDescription, placePhotos } from '@/domain/place';
+import {
+  categoryMeta,
+  cleanDescription,
+  placeCategory,
+  placePhotos,
+  placeSubcategories,
+} from '@/domain/place';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { colors, radii } from '@seego/ui';
-import { cn, IconButton, PhotoScrim, Tag, Text } from '@/ui';
+import { cn, IconButton, PhotoScrim, PlaceDetails, Tag, Text } from '@/ui';
 import { ImageIcon, MapPinIcon, XIcon } from '@/ui/icons';
 
-import { placeCategory, placeSubcategories, type DiscoveryPlace } from '../lib/discovery-place';
+import type { DiscoveryPlace } from '../lib/discovery-place';
 import { dragIntent, photoTapTarget, settlesExpanded, swipeOutcome } from '../lib/swipe-gesture';
-import { PlaceDetails } from './PlaceDetails';
 
 /** The deck's size, and how far the top card grows on each side to cover the screen. */
 export interface DeckBounds {
@@ -410,7 +415,7 @@ export function SwipeCard({
                 contentContainerClassName="px-5 pb-10"
                 showsVerticalScrollIndicator={false}
               >
-                <PlaceDetails place={place} />
+                <PlaceDetails place={{ ...place, name: place.locationName }} />
               </ScrollView>
             )}
             {/* Fades the cut at the screen's bottom edge: the list reads as going on, not broken. */}
