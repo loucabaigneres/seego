@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATALOG_TTL_MS, loadCatalog } from './catalog.js';
+import { CATALOG_TTL_MS, catalogStatus, loadCatalog, refreshCatalog } from './catalog.js';
 
 type Database = Parameters<typeof loadCatalog>[0];
 
@@ -51,5 +51,39 @@ describe('loadCatalog', () => {
     await loadCatalog(db);
     const { discoveryContent } = await import('./tables.js');
     expect(Object.values(select.mock.calls[0][0])).not.toContain(discoveryContent.tags);
+  });
+});
+
+describe('refreshCatalog', () => {
+  it('replaces the cached catalog once, then the cache serves the new one', async () => {
+    const { db, execute } = makeDb(async () => [{ id: 'old' }]);
+    await loadCatalog(db);
+    execute.mockResolvedValue([{ id: 'old' }, { id: 'new' }]);
+
+    await expect(refreshCatalog(db)).resolves.toMatchObject({ places: 2 });
+    await expect(loadCatalog(db)).resolves.toEqual([{ id: 'old' }, { id: 'new' }]);
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the current catalog when the read fails', async () => {
+    const { db, execute } = makeDb(async () => [{ id: 'old' }]);
+    await loadCatalog(db);
+    execute.mockRejectedValueOnce(new Error('connection lost'));
+
+    await expect(refreshCatalog(db)).rejects.toThrow('connection lost');
+    await expect(loadCatalog(db)).resolves.toEqual([{ id: 'old' }]);
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('catalogStatus', () => {
+  it('tells what is in memory without ever reading the database', async () => {
+    const { db, execute } = makeDb(async () => [{ id: 'a' }]);
+    await expect(catalogStatus(db)).resolves.toBeNull();
+    expect(execute).not.toHaveBeenCalled();
+
+    await loadCatalog(db);
+    await expect(catalogStatus(db)).resolves.toMatchObject({ places: 1 });
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 });

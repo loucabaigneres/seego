@@ -7,7 +7,7 @@ type Database = typeof db;
 
 /**
  * How long the catalog stays in memory. It only changes when the team imports places, outside the
- * API: restart the API to show an import right away.
+ * API: `refreshCatalog` (the admin's "Catalogue" page) shows an import right away.
  */
 export const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -61,4 +61,28 @@ export function loadCatalog(database: Database): Promise<readonly DiscoveryItem[
     if (cache.get(database)?.items === items) cache.delete(database);
   });
   return items;
+}
+
+/**
+ * Reads the catalog again now, whatever the age of the cache, and restarts its `CATALOG_TTL_MS`.
+ * The current catalog keeps being served meanwhile, and stays if the read fails.
+ */
+export async function refreshCatalog(database: Database): Promise<CatalogStatus> {
+  const loadedAt = Date.now();
+  const items = await readCatalog(database);
+  cache.set(database, { loadedAt, items: Promise.resolve(items) });
+  return { loadedAt: new Date(loadedAt), places: items.length };
+}
+
+export interface CatalogStatus {
+  loadedAt: Date;
+  places: number;
+}
+
+/** What is in memory, without reading the database: null when the next visitor will load it. */
+export async function catalogStatus(database: Database): Promise<CatalogStatus | null> {
+  const cached = cache.get(database);
+  if (!cached || Date.now() - cached.loadedAt >= CATALOG_TTL_MS) return null;
+  const items = await cached.items.catch(() => null);
+  return items && { loadedAt: new Date(cached.loadedAt), places: items.length };
 }
