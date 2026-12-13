@@ -18,6 +18,12 @@ const ADD_CATEGORIES: { value: AddCategory; label: string }[] = [
   { value: 'restaurant', label: 'Restaurant' },
 ];
 
+// Two whole strings, not a ternary inside one: the contrast audit pairs every bg/text of a literal.
+const CATEGORY_BASE =
+  'cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 disabled:opacity-50';
+const CATEGORY_SELECTED = `${CATEGORY_BASE} border-brand bg-brand text-accent`;
+const CATEGORY_IDLE = `${CATEGORY_BASE} border-line-strong text-ink-secondary hover:border-brand hover:text-brand`;
+
 /**
  * Bottom sheet (dialog on desktop) listing the places that can replace one of
  * the planning, or be added at the end of a day. Picking one saves immediately,
@@ -121,11 +127,7 @@ export function ReplacePlaceModal({
                     aria-checked={category === c.value}
                     disabled={mutation.isPending}
                     onClick={() => setCategory(c.value)}
-                    className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
-                      category === c.value
-                        ? 'border-brand bg-brand text-accent'
-                        : 'border-line-strong text-ink-secondary hover:border-brand hover:text-brand'
-                    }`}
+                    className={category === c.value ? CATEGORY_SELECTED : CATEGORY_IDLE}
                   >
                     {c.label}
                   </button>
