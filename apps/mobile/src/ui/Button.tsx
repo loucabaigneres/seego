@@ -78,12 +78,8 @@ export function Button({
       {!loading && leading}
       <Text
         variant="label"
-        // Small buttons often sit side by side: at large system text sizes, shrink the label to its
-        // width rather than overflow onto the padding.
-        numberOfLines={size === 'sm' ? 1 : undefined}
-        adjustsFontSizeToFit={size === 'sm'}
-        minimumFontScale={0.75}
-        className={cn('shrink', styles.text)}
+        // Wrap rather than shrink at large system text sizes, so side-by-side buttons keep one font size.
+        className={cn('shrink text-center', styles.text)}
       >
         {label}
       </Text>
