@@ -116,7 +116,14 @@ function ShareCodeCard({ group, ownerName }: { group: Group; ownerName: string }
         </Text>
       </View>
       {!expired && (
-        <Button label="Partager" size="sm" icon={ShareNetworkIcon} onPress={group.share} />
+        <>
+          <IconButton
+            label={group.copy.isCopied ? 'Code copié' : 'Copier le code'}
+            icon={group.copy.isCopied ? CheckIcon : ClipboardTextIcon}
+            onPress={group.copy.run}
+          />
+          <Button label="Partager" size="sm" icon={ShareNetworkIcon} onPress={group.share} />
+        </>
       )}
     </View>
   );
