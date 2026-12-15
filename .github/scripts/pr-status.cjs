@@ -390,9 +390,11 @@ module.exports = async function run({ github, context, core }) {
   // ---- Titre d'équipe, avec le titre de la carte Myleston ----
 
   /**
-   * Titre de la carte Myleston. Actif seulement si `MYLESTON_API_URL` (modèle d'URL avec `{key}`
-   * et/ou `{number}`) et `MYLESTON_API_TOKEN` sont configurés. Le format de l'API n'est pas
-   * vérifié : tout échec renvoie `undefined` (repli sur le premier commit).
+   * Titre de la carte Myleston. Actif seulement si `MYLESTON_API_URL` et `MYLESTON_API_TOKEN` sont
+   * configurés. L'API n'a pas de route pour une seule carte : `MYLESTON_API_URL` pointe sur
+   * `GET /tasks/organization` (cartes du projet), et la carte est cherchée dans la liste par sa clé
+   * `T-123` ou son id. Une URL avec `{key}` / `{number}` (route d'une seule carte) marche aussi.
+   * Tout échec renvoie `undefined` (repli sur le premier commit).
    */
   async function cardTitle(number) {
     const { MYLESTON_API_URL, MYLESTON_API_TOKEN, MYLESTON_TITLE_FIELD } = process.env;
@@ -408,9 +410,19 @@ module.exports = async function run({ github, context, core }) {
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = await response.json();
+      const list = [body, body?.data, body?.tasks, body?.items, body?.results].find(Array.isArray);
+      const card = list
+        ? list.find(
+            (item) =>
+              item?.key === `T-${number}` ||
+              String(item?.id) === String(number) ||
+              String(item?.number) === String(number),
+          )
+        : body;
+      if (list && !card) throw new Error(`carte absente de la liste (${list.length} cartes)`);
       const title = (MYLESTON_TITLE_FIELD || 'title')
         .split('.')
-        .reduce((value, key) => value?.[key], body);
+        .reduce((value, key) => value?.[key], card);
       return typeof title === 'string' && title.trim() ? title.trim() : undefined;
     } catch (error) {
       core.warning(`Myleston T-${number}: ${error.message}`);

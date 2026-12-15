@@ -296,14 +296,14 @@ Missing `statut : commentée`, alert and size labels are created by the workflow
 
 **On opening:** the author is assigned when nobody is (no reviewer is requested: the team splits reviews by hand), and a title that does not match `Feat/123 - explication` is renamed from the branch (`feat/123` gives `Feat/123`, `fix/` gives `Fix/`...). A title that already matches is never touched. The explanation is the Myleston card title when the lookup below is configured, otherwise the subject of the PR's first commit without its `feat(123): ` prefix. A branch that does not look like `type/123` keeps its title.
 
-**Myleston lookup (optional, unverified).** We do not know whether Myleston exposes an HTTP API usable from Actions, so nothing is configured by default and the fallback (first commit) is used. To try it, in **Settings > Secrets and variables > Actions**, add:
+**Myleston lookup (optional).** Myleston's API has no route for a single card, so the script calls `GET /tasks/organization` (the project's cards) and picks the card whose key is `T-123` (or whose id is `123`). Without the configuration below, or when the call fails, the fallback (first commit) is used. In **Settings > Secrets and variables > Actions**, add:
 
-| Name                   | Kind     | Meaning                                                                                                                                    |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MYLESTON_API_URL`     | Variable | URL template of a card, with `{key}` (`T-123`) or `{number}` (`123`). To fill in from the Myleston API docs: the endpoint shape is a guess |
-| `MYLESTON_API_TOKEN`   | Secret   | Token sent as `Authorization: Bearer <token>`. Change the header in `cardTitle` of `.github/scripts/pr-status.cjs` if Myleston differs     |
-| `MYLESTON_TITLE_FIELD` | Variable | Optional, path of the title in the JSON response (default `title`, dotted paths such as `card.title` work)                                 |
-| `MYLESTON_CARD_URL`    | Variable | Optional, template of a card page (`{key}` / `{number}`) used to link `T-123` in the comment; without it the key is printed as text        |
+| Name                   | Kind     | Meaning                                                                                                                                                |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MYLESTON_API_URL`     | Variable | Full URL of `GET /tasks/organization` (API base shown in Myleston > Administration > Clés API). A single-card URL with `{key}` / `{number}` also works |
+| `MYLESTON_API_TOKEN`   | Secret   | Myleston API key (`myl_...`), sent as `Authorization: Bearer <key>`. The key needs the `tasks` scope                                                   |
+| `MYLESTON_TITLE_FIELD` | Variable | Optional, path of the title in the JSON response (default `title`, dotted paths such as `card.title` work)                                             |
+| `MYLESTON_CARD_URL`    | Variable | Optional, template of a card page (`{key}` / `{number}`) used to link `T-123` in the comment; without it the key is printed as text                    |
 
 Any failure of the call (missing config, HTTP error, unexpected JSON, 10 s timeout) is logged as a warning and falls back to the first commit.
 
