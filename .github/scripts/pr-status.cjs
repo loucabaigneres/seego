@@ -390,44 +390,52 @@ module.exports = async function run({ github, context, core }) {
   // ---- Titre d'équipe, avec le titre de la carte Myleston ----
 
   /**
-   * Titre de la carte Myleston. Actif seulement si `MYLESTON_API_URL` et `MYLESTON_API_TOKEN` sont
-   * configurés. L'API n'a pas de route pour une seule carte : `MYLESTON_API_URL` pointe sur
-   * `GET /tasks/organization` (cartes du projet), et la carte est cherchée dans la liste par sa clé
-   * `T-123` ou son id. Une URL avec `{key}` / `{number}` (route d'une seule carte) marche aussi.
-   * Tout échec renvoie `undefined` (repli sur le premier commit).
+   * Carte Myleston `T-123`, cherchée avec `GET /kanban/cards/search?q=T-123&status=all` (clé avec le
+   * scope `kanban`, envoyée en `X-API-Key`). Active seulement si `MYLESTON_API_URL` (avec `{key}`)
+   * et `MYLESTON_API_TOKEN` sont configurés. Une seule requête par carte et par exécution. Tout
+   * échec renvoie `undefined` : titre tiré du premier commit, clé affichée sans lien.
    */
-  async function cardTitle(number) {
-    const { MYLESTON_API_URL, MYLESTON_API_TOKEN, MYLESTON_TITLE_FIELD } = process.env;
+  const cards = new Map();
+  function fetchCard(number) {
+    if (!cards.has(number)) cards.set(number, loadCard(number));
+    return cards.get(number);
+  }
+
+  async function loadCard(number) {
+    const { MYLESTON_API_URL, MYLESTON_API_TOKEN } = process.env;
     if (!MYLESTON_API_URL || !MYLESTON_API_TOKEN) return undefined;
+    const key = `T-${number}`;
     try {
-      const url = MYLESTON_API_URL.replaceAll('{key}', `T-${number}`).replaceAll(
+      const url = MYLESTON_API_URL.replaceAll('{key}', encodeURIComponent(key)).replaceAll(
         '{number}',
         number,
       );
       const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${MYLESTON_API_TOKEN}`, Accept: 'application/json' },
+        headers: { 'X-API-Key': MYLESTON_API_TOKEN, Accept: 'application/json' },
         signal: AbortSignal.timeout(10_000),
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const body = await response.json();
-      const list = [body, body?.data, body?.tasks, body?.items, body?.results].find(Array.isArray);
-      const card = list
-        ? list.find(
-            (item) =>
-              item?.key === `T-${number}` ||
-              String(item?.id) === String(number) ||
-              String(item?.number) === String(number),
-          )
-        : body;
-      if (list && !card) throw new Error(`carte absente de la liste (${list.length} cartes)`);
-      const title = (MYLESTON_TITLE_FIELD || 'title')
-        .split('.')
-        .reduce((value, key) => value?.[key], card);
-      return typeof title === 'string' && title.trim() ? title.trim() : undefined;
+      const body = await response.json().catch(() => undefined);
+      if (!response.ok) throw new Error(`HTTP ${response.status} ${body?.message ?? ''}`.trim());
+      // La recherche est plein texte : `T-12` peut aussi trouver `T-123`, on garde la clé exacte.
+      const card = Array.isArray(body) ? body.find((item) => item?.key === key) : undefined;
+      if (!card) throw new Error('carte introuvable');
+      return card;
     } catch (error) {
-      core.warning(`Myleston T-${number}: ${error.message}`);
+      core.warning(`Myleston ${key}: ${error.message}`);
       return undefined;
     }
+  }
+
+  /** Lien vers la carte dans l'app : `https://myleston.com/tasks?board=<tableau>&card=<carte>`. */
+  function cardUrl(card) {
+    const board = card?.board?.id ?? card?.column?.board?.id;
+    if (!board || card?.id === undefined) return undefined;
+    return `https://myleston.com/tasks?board=${board}&card=${card.id}`;
+  }
+
+  async function cardTitle(number) {
+    const title = (await fetchCard(number))?.title;
+    return typeof title === 'string' && title.trim() ? title.trim() : undefined;
   }
 
   const stripPrefix = (subject) => subject.replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '').trim();
@@ -460,7 +468,18 @@ module.exports = async function run({ github, context, core }) {
     CHANGES_REQUESTED: 'changements demandés',
   };
 
-  function renderComment({ pr, labels, reviews, threads, ci, size, stack, prefixes, collisions }) {
+  function renderComment({
+    pr,
+    labels,
+    reviews,
+    threads,
+    ci,
+    size,
+    stack,
+    prefixes,
+    collisions,
+    card,
+  }) {
     const status = labels.currentStatus()?.replace(/^statut : /, '');
     const rows = [['Statut', status ?? 'non défini']];
 
@@ -515,13 +534,12 @@ module.exports = async function run({ github, context, core }) {
 
     const ticket = ticketNumber(pr);
     if (ticket) {
-      const template = process.env.MYLESTON_CARD_URL;
       const key = `T-${ticket}`;
+      const url = cardUrl(card);
+      const column = card?.done ? 'terminée' : card?.column;
       rows.push([
         'Carte Myleston',
-        template
-          ? `[${key}](${template.replaceAll('{key}', key).replaceAll('{number}', ticket)})`
-          : key,
+        `${url ? `[${key}](${url})` : key}${column ? ` · ${column}` : ''}`,
       ]);
     }
 
@@ -669,7 +687,8 @@ module.exports = async function run({ github, context, core }) {
     await labels.toggle(ALERT.collision, collisions.size > 0);
 
     // Commentaire épinglé
-    const [reviews, threads, stack] = await Promise.all([
+    const ticket = ticketNumber(pr);
+    const [reviews, threads, stack, card] = await Promise.all([
       listReviews(number).then((list) => summarizeReviews(list, pr.user.login)),
       unresolvedThreads(number),
       stacked
@@ -677,10 +696,11 @@ module.exports = async function run({ github, context, core }) {
             .list({ owner, repo, state: 'open', head: `${owner}:${pr.base.ref}`, per_page: 1 })
             .then((res) => res.data[0]?.number)
         : undefined,
+      ticket ? fetchCard(ticket) : undefined,
     ]);
     await upsertComment(
       number,
-      renderComment({ pr, labels, reviews, threads, ci, size, stack, prefixes, collisions }),
+      renderComment({ pr, labels, reviews, threads, ci, size, stack, prefixes, collisions, card }),
     );
 
     core.info(`#${number} ${pr.title}: ${[...labels.current].join(', ')}`);

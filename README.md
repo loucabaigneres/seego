@@ -296,14 +296,12 @@ Missing `statut : commentée`, alert and size labels are created by the workflow
 
 **On opening:** the author is assigned when nobody is (no reviewer is requested: the team splits reviews by hand), and a title that does not match `Feat/123 - explication` is renamed from the branch (`feat/123` gives `Feat/123`, `fix/` gives `Fix/`...). A title that already matches is never touched. The explanation is the Myleston card title when the lookup below is configured, otherwise the subject of the PR's first commit without its `feat(123): ` prefix. A branch that does not look like `type/123` keeps its title.
 
-**Myleston lookup (optional).** Myleston's API has no route for a single card, so the script calls `GET /tasks/organization` (the project's cards) and picks the card whose key is `T-123` (or whose id is `123`). Without the configuration below, or when the call fails, the fallback (first commit) is used. In **Settings > Secrets and variables > Actions**, add:
+**Myleston lookup (optional).** The script finds the card with `GET https://mcp.myleston.com/kanban/cards/search?q=T-123&status=all` and keeps the result whose key is exactly `T-123`. Its title names the PR, and the pinned comment links the card (`https://myleston.com/tasks?board=<board id>&card=<card id>`) with its column. One call per card and per run; without the configuration below, or when the call fails, the title comes from the first commit and the key is printed without a link. In **Settings > Secrets and variables > Actions**, add:
 
-| Name                   | Kind     | Meaning                                                                                                                                                |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MYLESTON_API_URL`     | Variable | Full URL of `GET /tasks/organization` (API base shown in Myleston > Administration > Clés API). A single-card URL with `{key}` / `{number}` also works |
-| `MYLESTON_API_TOKEN`   | Secret   | Myleston API key (`myl_...`), sent as `Authorization: Bearer <key>`. The key needs the `tasks` scope                                                   |
-| `MYLESTON_TITLE_FIELD` | Variable | Optional, path of the title in the JSON response (default `title`, dotted paths such as `card.title` work)                                             |
-| `MYLESTON_CARD_URL`    | Variable | Optional, template of a card page (`{key}` / `{number}`) used to link `T-123` in the comment; without it the key is printed as text                    |
+| Name                 | Kind     | Value                                                                                       |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `MYLESTON_API_URL`   | Variable | `https://mcp.myleston.com/kanban/cards/search?q={key}&status=all` (`{key}` becomes `T-123`) |
+| `MYLESTON_API_TOKEN` | Secret   | Myleston API key (`myl_...`) with the `kanban` scope, sent as `X-API-Key`                   |
 
 Any failure of the call (missing config, HTTP error, unexpected JSON, 10 s timeout) is logged as a warning and falls back to the first commit.
 

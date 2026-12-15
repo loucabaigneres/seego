@@ -53,12 +53,9 @@ jobs:
 
       - uses: actions/github-script@v9
         env:
-          # Facultatif : titre de la carte Myleston pour nommer les PR (voir le README).
+          # Facultatif : titre et lien de la carte Myleston (voir le README).
           MYLESTON_API_URL: ${{ vars.MYLESTON_API_URL }}
           MYLESTON_API_TOKEN: ${{ secrets.MYLESTON_API_TOKEN }}
-          MYLESTON_TITLE_FIELD: ${{ vars.MYLESTON_TITLE_FIELD }}
-          # Facultatif : lien de la carte dans le commentaire, ex. https://.../cards/{key}.
-          MYLESTON_CARD_URL: ${{ vars.MYLESTON_CARD_URL }}
         with:
           script: |
             const run = require('./.github/scripts/pr-status.cjs');
