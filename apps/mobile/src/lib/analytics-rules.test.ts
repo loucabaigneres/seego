@@ -1,4 +1,4 @@
-import { parseConsent, screenName, serializeConsent, socialPlatform } from './analytics-rules';
+import { parseConsent, screenName, serializeConsent } from './analytics-rules';
 
 const NOW = Date.UTC(2026, 11, 12);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,14 +31,5 @@ describe('screenName', () => {
 
   it('keeps the pattern of dynamic routes', () => {
     expect(screenName(['trip', '[tripId]', 'participants'])).toBe('/trip/[tripId]/participants');
-  });
-});
-
-describe('socialPlatform', () => {
-  it('keeps only the platform', () => {
-    expect(socialPlatform('https://www.instagram.com/reel/abc')).toBe('instagram');
-    expect(socialPlatform('https://vm.tiktok.com/abc')).toBe('tiktok');
-    expect(socialPlatform('https://example.com/?u=tiktok')).toBe('other');
-    expect(socialPlatform('bonjour')).toBe('invalid');
   });
 });

@@ -29,12 +29,3 @@ export function parseConsent(raw: string | null, now: number): ConsentChoice | n
 export function screenName(segments: readonly string[]): string {
   return `/${segments.filter((segment) => !/^\(.*\)$/.test(segment)).join('/')}`;
 }
-
-/** Short platform label from a social URL, never the URL itself (same labels as the web). */
-export function socialPlatform(url: string): string {
-  const host = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1]?.toLowerCase();
-  if (!host) return 'invalid';
-  if (host.includes('instagram')) return 'instagram';
-  if (host.includes('tiktok')) return 'tiktok';
-  return 'other';
-}

@@ -1,23 +1,27 @@
 // shortcut: same host list as apps/api/src/lib/socialImport/url.ts, move to the shared package (step 11).
-const SUPPORTED_HOSTS = [
-  'tiktok.com',
-  'vm.tiktok.com',
-  'vt.tiktok.com',
-  'm.tiktok.com',
-  'instagram.com',
-  'instagr.am',
-  'ig.me',
-];
+const HOSTS = {
+  tiktok: ['tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com', 'm.tiktok.com'],
+  instagram: ['instagram.com', 'instagr.am', 'ig.me'],
+};
+
+export type LinkPlatform = keyof typeof HOSTS | 'other';
+
+/** The platform of a link, from its host. Analytics events send this label, never the link. */
+export function linkPlatform(url: string): LinkPlatform {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return 'other';
+  }
+  const matches = (supported: string) => host === supported || host.endsWith(`.${supported}`);
+  if (HOSTS.tiktok.some(matches)) return 'tiktok';
+  if (HOSTS.instagram.some(matches)) return 'instagram';
+  return 'other';
+}
 
 function isSupportedHost(url: string): boolean {
-  try {
-    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
-    return SUPPORTED_HOSTS.some(
-      (supported) => host === supported || host.endsWith(`.${supported}`),
-    );
-  } catch {
-    return false;
-  }
+  return linkPlatform(url) !== 'other';
 }
 
 /**

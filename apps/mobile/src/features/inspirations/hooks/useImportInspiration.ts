@@ -3,11 +3,10 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
 
 import { track } from '@/lib/analytics';
-import { socialPlatform } from '@/lib/analytics-rules';
 import { trpc } from '@/lib/trpc';
 
 import { importErrorState } from '../lib/import-errors';
-import { extractSupportedUrl, importUrlError } from '../lib/import-url';
+import { extractSupportedUrl, importUrlError, linkPlatform } from '../lib/import-url';
 
 /**
  * The import form: link, optional caption, AI analysis and its errors.
@@ -25,7 +24,7 @@ export function useImportInspiration({ canAnalyze }: { canAnalyze: boolean }) {
   const mutation = useMutation(
     trpc.inspiration.analyzeFromUrl.mutationOptions({
       onSuccess: (_data, { url: link }) => {
-        track('inspiration_imported', { platform: socialPlatform(link) });
+        track('inspiration_imported', { platform: linkPlatform(link) });
         setError(null);
         setShowCaption(false);
         setCaption('');
@@ -33,7 +32,7 @@ export function useImportInspiration({ canAnalyze }: { canAnalyze: boolean }) {
       },
       onError: (failure, { url: link }) => {
         track('inspiration_import_failed', {
-          platform: socialPlatform(link),
+          platform: linkPlatform(link),
           message: failure.message,
         });
         const state = importErrorState(failure.message);
@@ -52,7 +51,7 @@ export function useImportInspiration({ canAnalyze }: { canAnalyze: boolean }) {
     const link = extractSupportedUrl(text)!;
     setUrl(link);
     setError(null);
-    track('inspiration_import_submitted', { platform: socialPlatform(link) });
+    track('inspiration_import_submitted', { platform: linkPlatform(link) });
     mutation.mutate({ url: link, caption: caption.trim() || undefined });
   };
 
