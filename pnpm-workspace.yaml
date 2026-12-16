@@ -26,7 +26,7 @@ overrides:
   # path-to-regexp (8.x and 6.x): ReDoS advisories. Parent: vercel CLI (@vercel/routing-utils / @vercel/node).
   # Remove when Vercel CLI depends on path-to-regexp >= 8.4.2 / 6.3.0.
   "path-to-regexp@>=8 <8.4.2": "8.4.2"
-  "path-to-regexp@>=6 <6.3.0": "6.3.0"
+  "path-to-regexp@>=6 <6.3.0": "8.4.0"
   # ajv (8.x): ReDoS via $data option (fixed in 8.18+). Parent: vercel CLI (@vercel/*).
   # Remove when the parents depend on ajv >= 8.18.
   "ajv@>=8 <8.20.0": "8.20.0"
