@@ -16,7 +16,7 @@ overrides:
   "tar@>=7 <7.5.24": "8.0.2"
   # undici (5.x): advisories fixed in 5.28.5 / 5.29.0. Parents: vercel CLI (@vercel/cli-support, @vercel/node).
   # Remove when the parents move to undici >= 6.29.
-  "undici@>=5 <5.29.0": "5.29.0"
+  "undici@>=5 <5.29.0": "6.29.1"
   # js-yaml (4.x): prototype pollution / DoS advisories. Parent: vercel CLI, ESLint, Sentry tooling.
   # Remove when the parents depend on js-yaml >= 4.3.3.
   "js-yaml@>=4 <4.3.3": "4.3.3"
