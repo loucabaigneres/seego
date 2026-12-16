@@ -50,17 +50,19 @@ const GENERATED = [
   /^packages\/database\/drizzle\/meta\//, // snapshots Drizzle
 ];
 
-// Labels créés par le workflow s'ils n'existent pas encore (les autres existent déjà dans le dépôt).
+// Labels gérés par le workflow : créés s'ils manquent, couleur et description remises à jour
+// s'ils ont changé ici (les autres labels existent déjà dans le dépôt et ne sont pas touchés).
+// Taille : une seule teinte (bleu canard, libre dans le dépôt), de plus en plus foncée.
 const LABEL_DEFS = [
   [STATUS.commented, 'c5def5', 'Des commentaires de review, pas encore de verdict'],
   [ALERT.conflicts, 'b60205', 'Conflits avec la branche de base : à rebase / merger'],
   [ALERT.stacked, 'd4c5f9', 'La PR cible une autre branche que develop / main'],
   [ALERT.ci, 'd93f0b', 'Des checks du dernier commit sont en échec'],
   [ALERT.collision, 'e99695', 'Une autre PR ouverte ajoute une migration avec le même numéro'],
-  ['taille : S', 'e6f4ea', 'Moins de 100 lignes modifiées (hors fichiers générés)'],
-  ['taille : M', 'c7e6d0', 'De 100 à 399 lignes modifiées (hors fichiers générés)'],
-  ['taille : L', 'f9d0a8', 'De 400 à 999 lignes modifiées (hors fichiers générés)'],
-  ['taille : XL', 'f1948a', '1000 lignes modifiées ou plus (hors fichiers générés) : à découper ?'],
+  ['taille : S', 'a2dcd6', 'Moins de 100 lignes modifiées (hors fichiers générés)'],
+  ['taille : M', '4db6ac', 'De 100 à 399 lignes modifiées (hors fichiers générés)'],
+  ['taille : L', '00897b', 'De 400 à 999 lignes modifiées (hors fichiers générés)'],
+  ['taille : XL', '004d40', '1000 lignes modifiées ou plus (hors fichiers générés) : à découper ?'],
 ];
 
 const MIGRATION = /^packages\/database\/drizzle\/.*\.sql$/;
@@ -140,13 +142,19 @@ module.exports = async function run({ github, context, core }) {
   async function ensureLabels() {
     if (labelsEnsured) return;
     labelsEnsured = true;
-    const existing = new Set(
+    const existing = new Map(
       (
         await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 })
-      ).map((label) => label.name),
+      ).map((label) => [label.name, label]),
     );
     for (const [name, color, description] of LABEL_DEFS) {
-      if (existing.has(name)) continue;
+      const label = existing.get(name);
+      if (label) {
+        if (label.color.toLowerCase() !== color || (label.description ?? '') !== description) {
+          await github.rest.issues.updateLabel({ owner, repo, name, color, description });
+        }
+        continue;
+      }
       try {
         await github.rest.issues.createLabel({ owner, repo, name, color, description });
       } catch (error) {
