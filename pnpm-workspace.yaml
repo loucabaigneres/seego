@@ -32,7 +32,7 @@ overrides:
   "ajv@>=8 <8.20.0": "8.20.0"
   # minimatch (10.x): ReDoS advisories fixed in 10.2.3+. Parent: vercel CLI, glob 11/13 consumers.
   # Remove when the parents depend on minimatch >= 10.2.3.
-  "minimatch@>=10 <10.2.6": "11.0.8"
+  "minimatch@>=10 <10.2.6": "11.0.10"
   # zod (4.x): high advisory fixed in 4.6.6. Parent: vercel CLI.
   # Remove when Vercel CLI depends on zod >= 4.6.6.
   "zod@>=4 <4.6.7": "4.6.7"
