@@ -9,7 +9,7 @@ const envSchema = z.object({
 
   // Optional override of the reverse proxies trusted to set X-Forwarded-For (the rate limits are
   // keyed on the resulting client IP): "false" or a comma-separated list of addresses / CIDR
-  // ranges. Unset = Render (10.0.0.0/8) + Cloudflare ranges in production, loopback otherwise
+  // ranges. Unset = Render (10.0.0.0/8) + the one Cloudflare edge before it in production, loopback otherwise
   // (see lib/trustProxy.ts). Leave it unset unless the network in front of the API changes.
   TRUST_PROXY: z.string().optional(),
 

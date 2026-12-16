@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   LOCAL_TRUSTED_PROXIES,
-  PRODUCTION_TRUSTED_PROXIES,
+  type TrustProxy,
   parseTrustProxy,
+  productionTrustProxy,
   resolveTrustProxy,
 } from './trustProxy.js';
 
 async function clientIp(
-  trustProxy: false | string[],
+  trustProxy: TrustProxy,
   options: { remoteAddress: string; forwardedFor?: string },
 ) {
   const server = Fastify({ trustProxy });
@@ -23,7 +24,7 @@ async function clientIp(
 }
 
 const production = (options: { remoteAddress: string; forwardedFor?: string }) =>
-  clientIp(PRODUCTION_TRUSTED_PROXIES, options);
+  clientIp(productionTrustProxy(), options);
 
 const CLIENT = '203.0.113.7';
 
@@ -86,6 +87,45 @@ describe('production trusted proxies (Cloudflare + Render)', () => {
     ).toBe(CLIENT);
   });
 
+  it('does not let a Cloudflare Worker choose the client IP', async () => {
+    // A Worker (anyone can deploy one) calls the API: its egress address is a Cloudflare one,
+    // and it forges X-Forwarded-For. Only the edge before Render is skipped, so the Worker's
+    // own address is the client, whatever it puts in the header.
+    for (const forged of ['1.2.3.4', '5.6.7.8', '9.9.9.9']) {
+      expect(
+        await production({
+          remoteAddress: '10.201.4.9',
+          forwardedFor: `${forged}, 2a06:98c0:3600::103, 172.69.10.20`,
+        }),
+      ).toBe('2a06:98c0:3600::103');
+    }
+  });
+
+  it('trusts a single Cloudflare edge even behind several Render hops', async () => {
+    expect(
+      await production({
+        remoteAddress: '10.201.4.9',
+        forwardedFor: `1.2.3.4, 104.16.0.1, ${CLIENT}, 172.69.10.20, 10.5.5.5`,
+      }),
+    ).toBe(CLIENT);
+  });
+
+  it('resets its state between requests', async () => {
+    const trustProxy = productionTrustProxy();
+    const server = Fastify({ trustProxy });
+    server.get('/ip', async (request) => ({ ip: request.ip, ips: request.ips }));
+    const ask = (forwardedFor: string) =>
+      server
+        .inject({
+          url: '/ip',
+          remoteAddress: '10.201.4.9',
+          headers: { 'x-forwarded-for': forwardedFor },
+        })
+        .then((response) => response.json<{ ip: string }>().ip);
+    expect(await ask('1.2.3.4, 2a06:98c0:3600::103, 172.69.10.20')).toBe('2a06:98c0:3600::103');
+    expect(await ask(`${CLIENT}, 172.69.10.20`)).toBe(CLIENT);
+  });
+
   it('uses the socket address when the request does not come from a trusted proxy', async () => {
     // Direct hit on the API from the internet: X-Forwarded-For is entirely client-controlled.
     expect(await production({ remoteAddress: '198.51.100.9', forwardedFor: '1.2.3.4' })).toBe(
@@ -124,7 +164,7 @@ describe('local trusted proxies (development, tests)', () => {
 
 describe('resolveTrustProxy / parseTrustProxy', () => {
   it('defaults to Render + Cloudflare in production and loopback elsewhere', () => {
-    expect(resolveTrustProxy({ nodeEnv: 'production' })).toBe(PRODUCTION_TRUSTED_PROXIES);
+    expect(resolveTrustProxy({ nodeEnv: 'production' })).toBeTypeOf('function');
     expect(resolveTrustProxy({ nodeEnv: 'development' })).toBe(LOCAL_TRUSTED_PROXIES);
     expect(resolveTrustProxy({ nodeEnv: 'test', override: '  ' })).toBe(LOCAL_TRUSTED_PROXIES);
   });

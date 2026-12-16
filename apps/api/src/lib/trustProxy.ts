@@ -1,13 +1,15 @@
+import { BlockList, isIP } from 'node:net';
+
 /**
  * Reverse proxies allowed to tell the API who the client is (`X-Forwarded-For`).
  *
  * Production chain on Render: client -> Cloudflare -> Render load balancer (10.x) -> API.
  * Fastify (proxy-addr) starts from the socket peer and walks `X-Forwarded-For` from the right,
- * skipping every address that belongs to a trusted range; the first untrusted one is the client.
- * Trusting networks instead of counting hops means a hop added or removed by Render or
- * Cloudflare can neither make the IP spoofable nor make everyone share the load balancer's IP,
- * and an address a client forges in the header is never reached (it sits left of the real one).
- * (A numeric `trustProxy` is ignored since Fastify 5.12, so a list is also the supported form.)
+ * skipping every trusted hop; the first untrusted one is the client.
+ * Trusting networks instead of counting hops means a hop added or removed by Render can neither
+ * make the IP spoofable nor make everyone share the load balancer's IP, and an address a client
+ * forges in the header is never reached (it sits left of the real one).
+ * (A numeric `trustProxy` is ignored since Fastify 5.12.)
  */
 
 /** Render's private network (the load balancer reaches the service from there). */
@@ -45,8 +47,50 @@ export const CLOUDFLARE_RANGES = [
 /** proxy-addr keyword: 127.0.0.0/8 and ::1. */
 export const LOOPBACK = 'loopback';
 
-/** Production: Render's network and Cloudflare. Loopback is not trusted: nothing legitimate sits there. */
-export const PRODUCTION_TRUSTED_PROXIES = [...RENDER_INTERNAL_RANGES, ...CLOUDFLARE_RANGES];
+function blockList(ranges: readonly string[]) {
+  const list = new BlockList();
+  for (const range of ranges) {
+    const [network, prefix] = range.split('/');
+    list.addSubnet(network!, Number(prefix), isIP(network!) === 6 ? 'ipv6' : 'ipv4');
+  }
+  return list;
+}
+
+function contains(list: BlockList, address: string) {
+  const family = isIP(address);
+  return family !== 0 && list.check(address, family === 6 ? 'ipv6' : 'ipv4');
+}
+
+const RENDER = blockList(RENDER_INTERNAL_RANGES);
+const CLOUDFLARE = blockList(CLOUDFLARE_RANGES);
+
+/**
+ * Production trust function (`trustProxy(address, hop)`): Render's network, then at most ONE
+ * Cloudflare address, the edge that handed the request to Render. Cloudflare's ranges are not
+ * ours alone: a Cloudflare Worker anyone can deploy reaches the API from a Cloudflare address
+ * (e.g. 2a06:98c0:3600::103) with an `X-Forwarded-For` of its choosing. Trusting every
+ * consecutive Cloudflare address would skip the Worker and take that forged value as the client;
+ * stopping after the edge makes the Worker's own address the client, so it is rate limited as one.
+ * Loopback is not trusted: nothing legitimate sits there.
+ *
+ * proxy-addr calls the function synchronously, hop by hop from the socket peer (hop 0) and stops
+ * at the first untrusted address, so the per-walk state is reset on hop 0.
+ */
+export function productionTrustProxy(): (address: string, hop: number) => boolean {
+  let edgeSeen = false;
+  return (address, hop) => {
+    if (hop === 0) edgeSeen = false;
+    if (edgeSeen) return false;
+    if (contains(RENDER, address)) return true;
+    if (contains(CLOUDFLARE, address)) {
+      edgeSeen = true;
+      return true;
+    }
+    return false;
+  };
+}
+
+export type TrustProxy = false | string[] | ((address: string, hop: number) => boolean);
 
 /**
  * Development and tests: only a proxy on the same machine (e.g. a local reverse proxy) is
@@ -74,9 +118,9 @@ export function parseTrustProxy(value: string): false | string[] {
 export function resolveTrustProxy(options: {
   nodeEnv: 'development' | 'production' | 'test';
   override?: string | undefined;
-}): false | string[] {
+}): TrustProxy {
   if (options.override !== undefined && options.override.trim() !== '') {
     return parseTrustProxy(options.override);
   }
-  return options.nodeEnv === 'production' ? PRODUCTION_TRUSTED_PROXIES : LOCAL_TRUSTED_PROXIES;
+  return options.nodeEnv === 'production' ? productionTrustProxy() : LOCAL_TRUSTED_PROXIES;
 }
