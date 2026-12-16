@@ -4,3 +4,35 @@ packages:
 
 # nodeLinker: hoisted
 
+
+# T-963 - transitive dependency vulnerabilities (Renovate only bumps direct deps).
+# Each override forces the minimum fixed version WITHIN the same major (never a new
+# major). Remove an override once its parent ships a version that depends on a fixed
+# release by itself (check with `pnpm why <pkg>`, then drop the line and `pnpm install`).
+overrides:
+  # tar (7.x): path traversal / symlink / hardlink advisories, fixed in 7.5.x up to 7.5.24.
+  # Parents: vercel CLI (packages/deploy) via @mapbox/node-pre-gyp (@vercel/nft) and @vercel/fun.
+  # Remove when Vercel CLI / parents depend on tar >= 7.5.24 (or 8).
+  "tar@>=7 <7.5.24": "7.5.24"
+  # undici (5.x): advisories fixed in 5.28.5 / 5.29.0. Parents: vercel CLI (@vercel/cli-support, @vercel/node).
+  # Remove when the parents move to undici >= 6.29.
+  "undici@>=5 <5.29.0": "5.29.0"
+  # js-yaml (4.x): prototype pollution / DoS advisories. Parent: vercel CLI, ESLint, Sentry tooling.
+  # Remove when the parents depend on js-yaml >= 4.3.3.
+  "js-yaml@>=4 <4.3.3": "4.3.3"
+  # smol-toml (1.x): DoS advisories. Parent: vercel CLI (@vercel/build-utils).
+  # Remove when Vercel CLI depends on smol-toml >= 1.9.1.
+  "smol-toml@<1.9.1": "1.9.1"
+  # path-to-regexp (8.x and 6.x): ReDoS advisories. Parent: vercel CLI (@vercel/routing-utils / @vercel/node).
+  # Remove when Vercel CLI depends on path-to-regexp >= 8.4.2 / 6.3.0.
+  "path-to-regexp@>=8 <8.4.2": "8.4.2"
+  "path-to-regexp@>=6 <6.3.0": "6.3.0"
+  # ajv (8.x): ReDoS via $data option (fixed in 8.18+). Parent: vercel CLI (@vercel/*).
+  # Remove when the parents depend on ajv >= 8.18.
+  "ajv@>=8 <8.20.0": "8.20.0"
+  # minimatch (10.x): ReDoS advisories fixed in 10.2.3+. Parent: vercel CLI, glob 11/13 consumers.
+  # Remove when the parents depend on minimatch >= 10.2.3.
+  "minimatch@>=10 <10.2.6": "10.2.6"
+  # zod (4.x): high advisory fixed in 4.6.6. Parent: vercel CLI.
+  # Remove when Vercel CLI depends on zod >= 4.6.6.
+  "zod@>=4 <4.6.7": "4.6.7"
