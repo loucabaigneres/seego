@@ -12,7 +12,7 @@ overrides:
   path-to-regexp@>=8 <8.4.2: 8.4.2
   path-to-regexp@>=6 <6.3.0: 6.3.0
   ajv@>=8 <8.20.0: 8.20.0
-  minimatch@>=10 <10.2.6: 10.2.6
+  minimatch@>=10 <10.2.6: 11.0.8
   zod@>=4 <4.6.7: 4.6.7
 
 importers:
@@ -8033,6 +8033,10 @@ packages:
     resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
     engines: {node: 20 || >=22}
 
+  minimatch@11.0.8:
+    resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
+    engines: {node: 20 || >=22}
+
   minimatch@3.1.5:
     resolution: {integrity: sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==}
 
@@ -14346,7 +14350,7 @@ snapshots:
       '@bytecodealliance/preview2-shim': 0.17.6
       fs-extra: 11.1.1
       js-yaml: 4.3.3
-      minimatch: 10.2.6
+      minimatch: 11.0.8
       smol-toml: 1.9.1
       zod: 4.6.7
     optional: true
@@ -16464,7 +16468,7 @@ snapshots:
 
   glob@13.0.7:
     dependencies:
-      minimatch: 10.2.6
+      minimatch: 11.0.8
       minipass: 7.1.3
       path-scurry: 2.0.2
 
@@ -18108,6 +18112,11 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.4
 
+  minimatch@11.0.8:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.1.4
+
   minimatch@3.1.5:
     dependencies:
       brace-expansion: 1.1.22
@@ -19583,7 +19592,7 @@ snapshots:
     dependencies:
       '@istanbuljs/schema': 0.1.6
       glob: 10.5.0
-      minimatch: 10.2.6
+      minimatch: 11.0.8
 
   test-renderer@1.3.0(@types/react@19.3.3)(react@19.3.0):
     dependencies:
