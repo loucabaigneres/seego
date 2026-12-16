@@ -17,8 +17,11 @@ on:
     types: [opened, reopened, ready_for_review, converted_to_draft, synchronize, edited, closed]
   pull_request_review:
     types: [submitted, dismissed]
-  pull_request_review_thread:
-    types: [resolved, unresolved]
+  # Une réponse dans une discussion de review met à jour le décompte des discussions ouvertes.
+  # Résoudre une discussion ne déclenche rien : GitHub Actions n'a pas d'événement pour ça
+  # (`pull_request_review_thread` n'existe que pour les webhooks et invalide le workflow).
+  pull_request_review_comment:
+    types: [created, deleted]
   # La CI tourne sur `push` : sa fin met à jour le commentaire et le label "CI en échec".
   workflow_run:
     workflows: ['Pipeline CI']
