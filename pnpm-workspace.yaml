@@ -13,7 +13,7 @@ overrides:
   # tar (7.x): path traversal / symlink / hardlink advisories, fixed in 7.5.x up to 7.5.24.
   # Parents: vercel CLI (packages/deploy) via @mapbox/node-pre-gyp (@vercel/nft) and @vercel/fun.
   # Remove when Vercel CLI / parents depend on tar >= 7.5.24 (or 8).
-  "tar@>=7 <7.5.24": "7.5.24"
+  "tar@>=7 <7.5.24": "8.0.2"
   # undici (5.x): advisories fixed in 5.28.5 / 5.29.0. Parents: vercel CLI (@vercel/cli-support, @vercel/node).
   # Remove when the parents move to undici >= 6.29.
   "undici@>=5 <5.29.0": "5.29.0"
