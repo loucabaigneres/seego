@@ -1,6 +1,6 @@
 import { env } from '@/config/env';
 import { type FirstTouch, firstTouch, firstTouchKeys } from '@/lib/attribution';
-import { withoutToken } from '@/lib/url';
+import { withoutResetToken } from '@/lib/reset-token';
 import posthog from 'posthog-js';
 import { useSyncExternalStore } from 'react';
 
@@ -94,7 +94,7 @@ export function initAnalytics(): void {
       // Network timings also hold the page URL, which `mask_personal_data_properties` may miss.
       maskCapturedNetworkRequestFn: (request) => ({
         ...request,
-        name: request.name && withoutToken(request.name),
+        name: request.name && withoutResetToken(request.name),
       }),
     },
     // The password reset link carries a secret (`/reset-password?token=…`): its value is masked in
