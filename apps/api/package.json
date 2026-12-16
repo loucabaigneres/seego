@@ -22,31 +22,31 @@
   "license": "ISC",
   "packageManager": "pnpm@10.33.2",
   "dependencies": {
-    "@ai-sdk/google": "^4.0.97",
-    "@ai-sdk/mistral": "4.0.97",
+    "@ai-sdk/google": "^4.0.138",
+    "@ai-sdk/mistral": "4.0.98",
     "@better-auth/drizzle-adapter": "^1.7.30",
     "@better-auth/expo": "~1.7.30",
-    "@fastify/cors": "^11.2.0",
+    "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
     "@seego/database": "workspace:*",
     "@sentry/node": "^11.23.0",
-    "@trpc/server": "^11.19.0",
-    "ai": "^7.0.142",
+    "@trpc/server": "^11.36.13",
+    "ai": "^7.1.4",
     "better-auth": "^1.7.30",
     "dotenv": "^17.4.2",
-    "drizzle-orm": "^0.45.2",
-    "fastify": "^5.12.5",
-    "jose": "^6.2.3",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.9",
+    "jose": "^6.3.1",
     "resend": "^6.34.1",
-    "superjson": "^2.2.2",
-    "zod": "^4.3.6"
+    "superjson": "^2.2.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@seego/eslint-config": "workspace:*",
     "@types/node": "^25.6.0",
     "eslint": "^10.2.1",
-    "tsx": "^4.21.0",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }
