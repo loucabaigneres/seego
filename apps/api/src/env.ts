@@ -7,11 +7,11 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number(),
 
-  // Number of reverse proxies in front of the API (Render's load balancer in production).
-  // Fastify reads the client IP that many hops from the right of X-Forwarded-For (see
-  // lib/trustProxy.ts); the rate limits are keyed on it. Defaults to 1 in production,
-  // 0 (no proxy) otherwise.
-  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
+  // Optional override of the reverse proxies trusted to set X-Forwarded-For (the rate limits are
+  // keyed on the resulting client IP): "false" or a comma-separated list of addresses / CIDR
+  // ranges. Unset = Render (10.0.0.0/8) + the one Cloudflare edge before it in production, loopback otherwise
+  // (see lib/trustProxy.ts). Leave it unset unless the network in front of the API changes.
+  TRUST_PROXY: z.string().optional(),
 
   // Database configuration
   DATABASE_URL: z.url(),

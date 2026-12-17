@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 /**
@@ -12,6 +13,7 @@ export function useCreateGroupTrip() {
   const mutation = useMutation(
     trpc.group.createOrConvertGroupTrip.mutationOptions({
       onSuccess: ({ tripId }) => {
+        track('group_trip_created');
         void queryClient.invalidateQueries({ queryKey: trpc.group.pathKey() });
         void queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
         router.replace({ pathname: '/trip/[tripId]', params: { tripId } });

@@ -71,13 +71,19 @@ export function PrivacyPolicy() {
           replay n’a lieu sans ton accord.
         </p>
         <p>
-          Tant que tu n’as pas répondu au bandeau, ou si tu refuses, PostHog compte seulement les
-          visites de façon anonyme : pages vues, provenance et informations techniques, sans
+          Tant que tu n’as pas répondu au bandeau, PostHog compte seulement les pages vues de façon
+          anonyme, avec leur provenance et des informations techniques, sans
           cookie ni stockage sur ton appareil. Ton navigateur est reconnu le temps d’une journée à
           partir d’une empreinte calculée par PostHog (adresse IP et navigateur, renouvelée chaque
           jour). Cette mesure n’est jamais rattachée à ton compte et ne comprend aucun
-          enregistrement de navigation. Nous utilisons aussi Vercel Web Analytics, qui fournit des
+          enregistrement de navigation. Si tu refuses, PostHog ne mesure plus rien. Nous utilisons aussi Vercel Web Analytics, qui fournit des
           statistiques de fréquentation agrégées sans déposer de cookie.
+        </p>
+        <p>
+          Dans l’application mobile, rien n’est mesuré sans ton accord, pas même de façon anonyme.
+          Si tu acceptes, PostHog mesure les écrans vus, les étapes du parcours, les ouvertures de
+          l’application et des informations techniques sur l’appareil, sans replay. Une fois
+          connecté, ces statistiques sont rattachées à l’identifiant technique de ton compte.
         </p>
         <p>
           <strong>Erreurs techniques.</strong> Quand une erreur survient dans l’application,
@@ -108,9 +114,9 @@ export function PrivacyPolicy() {
               replay de sessions) : ton consentement, que tu peux retirer à tout moment.
             </>,
             <>
-              <strong>Compter les visites de façon anonyme et sans cookie</strong> (avant ou sans
-              ton consentement) : intérêt légitime à connaître la fréquentation de Seego et les
-              canaux qui le font connaître.
+              <strong>Compter les pages vues de façon anonyme et sans cookie</strong>, tant que tu
+              n’as pas répondu au bandeau : intérêt légitime à connaître la fréquentation de Seego
+              et les canaux qui le font connaître. Tu peux t’y opposer en refusant.
             </>,
             <>
               <strong>Détecter et corriger les erreurs techniques</strong> avec Sentry : intérêt
@@ -150,7 +156,8 @@ export function PrivacyPolicy() {
             <>
               <strong>PostHog</strong> : mesure d’audience et replay de sessions, avec un
               hébergement des données dans l’Union européenne : mesure détaillée si tu y as
-              consenti, sinon comptage anonyme des visites sans cookie.
+              consenti, comptage anonyme des pages vues tant que tu n’as pas répondu, rien si tu
+              refuses.
             </>,
             <>
               <strong>Functional Software, Inc. (Sentry)</strong> (États-Unis) : suivi des
@@ -195,8 +202,14 @@ export function PrivacyPolicy() {
         </p>
         <p>
           Aucun cookie de mesure d’audience n’est déposé sans ton accord : tant que tu n’as pas
-          cliqué sur « Accepter », PostHog ne stocke rien sur ton appareil et se limite au comptage
-          anonyme des visites décrit plus haut. Refuser est aussi simple qu’accepter.
+          cliqué sur « Accepter », PostHog ne dépose rien sur ton appareil et se limite au comptage
+          anonyme décrit plus haut, qui s’arrête si tu refuses. Seul ton choix est alors enregistré.
+          Refuser est aussi simple qu’accepter.
+        </p>
+        <p>
+          Dans l’application mobile, il n’y a pas de cookie : si tu acceptes la mesure d’audience,
+          PostHog enregistre un identifiant dans le stockage de l’application. Ton choix se modifie
+          à tout moment depuis l’onglet Profil, ou dans les Paramètres si tu es connecté.
         </p>
         {analyticsEnabled && (
           <p>

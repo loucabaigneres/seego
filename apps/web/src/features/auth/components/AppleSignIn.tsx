@@ -1,3 +1,4 @@
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -37,6 +38,7 @@ export function AppleSignIn({ redirect }: { redirect: string | undefined }) {
   const [error, setError] = useState<string | null>(null);
 
   const signIn = async () => {
+    track('social_login_clicked', { method: 'apple' });
     setLoading(true);
     setError(null);
     const errorSearch = new URLSearchParams({ error: 'apple' });

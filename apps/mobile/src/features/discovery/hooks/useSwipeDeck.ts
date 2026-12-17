@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 import type { SwipeCardHandle } from '../components/SwipeCard';
@@ -19,7 +20,7 @@ import type { DiscoveryPlace } from '../lib/discovery-place';
 /** One swipe session over the feed: card order, decisions, and the animation that ends each one. */
 export function useSwipeDeck(
   places: DiscoveryPlace[],
-  { onLikeGoal }: { onLikeGoal?: () => void } = {},
+  { onLikeGoal }: { onLikeGoal?: (swipes: Swipe[]) => void } = {},
 ) {
   const [deck, dispatch] = useReducer(deckReducer, places, startDeck);
   const queryClient = useQueryClient();
@@ -61,6 +62,11 @@ export function useSwipeDeck(
     if (!topCard || !card || isLeaving) return;
 
     const swipe: Swipe = { id: topCard.id, liked, viewDurationMs: Date.now() - shownAt.current };
+    track('discovery_card_swiped', {
+      liked,
+      position: deck.swipes.length + 1,
+      likes: likeCount(deck.swipes) + (liked ? 1 : 0),
+    });
     setLeaving(liked ? 'like' : 'skip');
     card.flyOut(liked ? 'like' : 'skip', () => {
       dragX.set(0);
@@ -69,13 +75,14 @@ export function useSwipeDeck(
 
       const swipes = [...deck.swipes, swipe];
       if (swipes.length >= EXPLORATION_SIZE) reorderUpcomingCards(swipes);
-      if (reachedLikeGoal(swipes)) onLikeGoal?.();
+      if (reachedLikeGoal(swipes)) onLikeGoal?.(swipes);
     });
   };
 
   const restart = () => {
     // A ranking still on its way belongs to the previous session.
     latestRanking.current++;
+    track('discovery_restarted', { swipes: deck.swipes.length });
     dispatch({ type: 'restarted' });
   };
 
@@ -93,7 +100,11 @@ export function useSwipeDeck(
     like: () => decide(true),
     skip: () => decide(false),
     detailsOpen: !!topCardId && openDetailsId === topCardId,
-    setDetailsOpen: (open: boolean) => setOpenDetailsId(open ? (topCardId ?? null) : null),
+    setDetailsOpen: (open: boolean) => {
+      if (open && openDetailsId !== topCardId)
+        track('discovery_card_detail_opened', { position: deck.swipes.length + 1 });
+      setOpenDetailsId(open ? (topCardId ?? null) : null);
+    },
     toggleDetails: () => topCardRef.current?.toggleDetails(),
     restart,
   };

@@ -56,8 +56,14 @@ export function PrivacyPolicyEn() {
         <p>
           <strong>Audience measurement.</strong> If you accept it through the dedicated banner, we
           measure how the page is used with PostHog (page views, clicks, technical information about
-          the browser and device). We also use Vercel Web Analytics, which provides aggregated
-          traffic statistics without setting any cookie.
+          the browser and device).
+        </p>
+        <p>
+          Until you answer the banner, PostHog only counts page views anonymously (with where visits
+          come from and technical information), with no cookie and nothing stored on your device.
+          Your browser is recognised for one day from a fingerprint computed by PostHog (IP address
+          and browser, renewed every day). If you decline, PostHog stops measuring altogether. We also use Vercel Web
+          Analytics, which provides aggregated traffic statistics without setting any cookie.
         </p>
         <p>Your e-mail address is never passed on to the audience measurement tools.</p>
         <p>
@@ -81,6 +87,11 @@ export function PrivacyPolicyEn() {
             <>
               <strong>Measuring and improving the page’s audience</strong> with PostHog: based on
               your consent, which you can withdraw at any time.
+            </>,
+            <>
+              <strong>Counting page views anonymously and without cookies</strong>, until you
+              answer the banner: legitimate interest in knowing how much Seego is visited and which
+              channels make it known. You can object by declining.
             </>,
           ]}
         />
@@ -109,7 +120,8 @@ export function PrivacyPolicyEn() {
             </>,
             <>
               <strong>PostHog</strong>: audience measurement, with data hosted in the European
-              Union, only if you have consented.
+              Union: detailed measurement if you have consented, anonymous page view count until you
+              answer, nothing if you decline.
             </>,
           ]}
         />
@@ -136,7 +148,8 @@ export function PrivacyPolicyEn() {
       <LegalSection title="7. Cookies and local storage">
         <p>
           No audience measurement cookie is set without your consent: until you click “Accept”,
-          PostHog collects nothing. Declining is as easy as accepting.
+          PostHog sets nothing on your device and only does the anonymous count described above,
+          which stops if you decline. Only your choice is then stored. Declining is as easy as accepting.
         </p>
         <p>
           The website also stores, in your browser’s session storage, the address you have just
