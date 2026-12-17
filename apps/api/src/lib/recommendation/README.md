@@ -3,15 +3,15 @@
 Trouve la ville qui plaît le plus à un voyageur à partir de ses swipes sur des lieux (activités,
 restaurants, hôtels). Le détail du modèle est en tête de `model.ts`.
 
-| Fichier              | Rôle                                                                              |
-| -------------------- | --------------------------------------------------------------------------------- |
-| `model.ts`           | Le modèle, sans base de données : filtres, goûts, estimation par ville, arrêt     |
-| `catalogue.ts`       | Charge le catalogue (lieux, profils de villes, cartes) et le garde 5 min en cache |
-| `session.ts`         | Lien avec la base : session, swipes, exclusions de santé, textes « Pourquoi »     |
-| `summary.ts`         | Texte « Pourquoi {ville} » écrit par le modèle d'IA (`AI_MODEL`)                  |
-| `explain.ts`         | Le même texte construit par le code, quand l'IA échoue                            |
-| `destinationTrip.ts` | Enregistre la destination choisie et les lieux aimés dans le voyage               |
-| `simulator.ts`       | Simulateur de personas, pour mesurer chaque évolution                             |
+| Fichier              | Rôle                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `model.ts`           | Le modèle, sans base de données : filtres, goûts, estimation par ville, arrêt                   |
+| `catalogue.ts`       | Lit le catalogue (lieux, profils de villes, cartes) ; `lib/catalog.ts` le garde 24 h en mémoire |
+| `session.ts`         | Lien avec la base : session, swipes, exclusions de santé, textes « Pourquoi »                   |
+| `summary.ts`         | Texte « Pourquoi {ville} » écrit par le modèle d'IA (`AI_MODEL`)                                |
+| `explain.ts`         | Le même texte construit par le code, quand l'IA échoue                                          |
+| `destinationTrip.ts` | Enregistre la destination choisie et les lieux aimés dans le voyage                             |
+| `simulator.ts`       | Simulateur de personas, pour mesurer chaque évolution                                           |
 
 Les procédures tRPC sont dans `trpc/routers/discovery.ts`, leurs schémas dans
 `trpc/schemas/discovery.ts`.

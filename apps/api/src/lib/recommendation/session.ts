@@ -9,7 +9,8 @@ import { createHash } from 'node:crypto';
 import { and, arrayOverlaps, asc, eq, gt, isNull, or, type SQL } from 'drizzle-orm';
 import type { Context } from '../../trpc/context.js';
 import { callerIdentities } from '../tripAccess.js';
-import { getModelCatalogue, type ModelCatalogue } from './catalogue.js';
+import { loadCatalog } from '../catalog.js';
+import type { ModelCatalogue } from './catalogue.js';
 import {
   type Catalogue,
   computeState,
@@ -57,7 +58,7 @@ export async function loadSession(
       .from(discoverySwipes)
       .where(eq(discoverySwipes.sessionId, row.id))
       .orderBy(asc(discoverySwipes.position)),
-    getModelCatalogue(ctx.db),
+    loadCatalog(ctx.db),
     // Read from the trip, not copied into the session: an answer changed later applies too.
     ctx.db
       .select({ medicalConditions: trip.medicalConditions, ages: trip.ages })

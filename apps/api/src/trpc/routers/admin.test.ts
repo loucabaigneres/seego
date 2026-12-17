@@ -98,6 +98,14 @@ describe('admin.admins', () => {
   });
 });
 
+describe('admin.catalog', () => {
+  it('reserves every procedure to admins', async () => {
+    const traveler = callerAs('traveler').admin.catalog;
+    await expect(traveler.status()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(traveler.refresh()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+
 describe('admin.email', () => {
   it('reserves every procedure to admins', async () => {
     const traveler = callerAs('traveler').admin.email;

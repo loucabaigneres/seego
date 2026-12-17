@@ -16,7 +16,7 @@ import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip } from '../../lib/tripAccess.js';
 import { publicProcedure, rateLimited } from '../init.js';
 import { exclusionsOf, ruledOutPlaceIds } from '../../lib/recommendation/session.js';
-import { getModelCatalogue } from '../../lib/recommendation/catalogue.js';
+import { loadCatalog } from '../../lib/catalog.js';
 
 /** `trip_day` rows outside the planning itself. */
 const LIKED_DAY_INDEX = 0;
@@ -356,7 +356,7 @@ export const itineraryRouter = {
       const [catalog, ruledOut] = await Promise.all([
         // Shuffled: places that score the same are not always picked in the same order, so a
         // regenerated itinerary can change.
-        getModelCatalogue(ctx.db).then(({ cards }) => shuffled([...cards.values()])),
+        loadCatalog(ctx.db).then(({ cards }) => shuffled([...cards.values()])),
         // Health answers and ages: places that do not suit a traveler are never planned.
         ruledOutPlaceIds(ctx.db, exclusionsOf(tripRow)),
       ]);

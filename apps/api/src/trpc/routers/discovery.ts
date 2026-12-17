@@ -3,7 +3,8 @@ import type { TRPCRouterRecord } from '@trpc/server';
 import { TRPCError } from '@trpc/server';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { type DiscoveryItem, getModelCatalogue } from '../../lib/recommendation/catalogue.js';
+import { loadCatalog } from '../../lib/catalog.js';
+import type { DiscoveryItem } from '../../lib/recommendation/catalogue.js';
 import { writeDestinationTrip } from '../../lib/recommendation/destinationTrip.js';
 import { MODEL_VERSION, playableCities } from '../../lib/recommendation/model.js';
 import {
@@ -37,7 +38,7 @@ export const discoveryRouter = {
    * With the cost of a day there (per person, travel excluded) to warn about a budget too low.
    */
   destinations: publicProcedure.query(async ({ ctx }) => {
-    const catalogue = await getModelCatalogue(ctx.db);
+    const catalogue = await loadCatalog(ctx.db);
     const byCountry = new Map<
       string,
       { id: number; name: string; dailyCostEur: number | null }[]
@@ -77,7 +78,7 @@ export const discoveryRouter = {
     .mutation(async ({ ctx, input }) => {
       const userId = requireCallerIdentity(ctx);
       const { trip: tripRow, isOwner } = await getAccessibleTrip(ctx, input.tripId);
-      const catalogue = await getModelCatalogue(ctx.db);
+      const catalogue = await loadCatalog(ctx.db);
       const constraints = cleanConstraints(input.constraints);
 
       // The destination picked on the home page must have places to swipe.

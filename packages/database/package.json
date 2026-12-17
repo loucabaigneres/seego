@@ -33,15 +33,15 @@
   "packageManager": "pnpm@10.33.2",
   "dependencies": {
     "dotenv": "^17.4.2",
-    "drizzle-orm": "^0.45.2",
-    "postgres": "^3.4.9"
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.11"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
     "@seego/eslint-config": "workspace:*",
-    "drizzle-kit": "^0.31.10",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10.2.1",
-    "tsx": "^4.21.0",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   }
 }

@@ -1,5 +1,5 @@
 import { type createClient, type DiscoveryTags, schema } from '@seego/database';
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { isComfortAmenity } from './features.js';
 import { buildCatalogue, type Catalogue, type ModelCategory, type ModelCity } from './model.js';
 
@@ -158,6 +158,16 @@ export function placeFeatures(
   ];
 }
 
+/**
+ * The only `tags` the app reads. The raw scraped `hotel` and `activity` objects stay in the
+ * database: they are two thirds of the catalogue's weight, and Supabase bills every byte read.
+ */
+const cardTags = sql<DiscoveryTags>`jsonb_strip_nulls(jsonb_build_object(
+  'category', ${discoveryContent.tags}->'category',
+  'subcategory', ${discoveryContent.tags}->'subcategory',
+  'price', ${discoveryContent.tags}->'price'
+))`;
+
 /** Reads the active catalogue (global places only) into the model's shape, with its cards. */
 export async function readModelCatalogue(db: Database): Promise<ModelCatalogue> {
   const [cityRows, profileRows, vocabularyRows, placeRows, cardRows] = await Promise.all([
@@ -212,7 +222,7 @@ export async function readModelCatalogue(db: Database): Promise<ModelCatalogue> 
         country: discoveryContent.country,
         city: discoveryContent.city,
         coordinates: discoveryContent.coordinates,
-        tags: discoveryContent.tags,
+        tags: cardTags,
       })
       .from(discoveryContent)
       .where(eq(discoveryContent.isActive, true)),
@@ -272,26 +282,5 @@ export async function readModelCatalogue(db: Database): Promise<ModelCatalogue> 
       FIXED_LABELS[feature] ?? labelOf.get(`${VOCABULARY_KIND[prefix] ?? prefix}:${slug}`);
     if (label) catalogue.labels.set(feature, label);
   }
-  return catalogue;
-}
-
-/** How long the catalogue stays in memory: it changes a few times a day at most. */
-const TTL_MS = 5 * 60_000;
-const cache = new WeakMap<Database, { loadedAt: number; catalogue: Promise<ModelCatalogue> }>();
-
-/**
- * The model catalogue and its cards, kept in memory a few minutes per database client (tests
- * with their own client never share it). The only cache of the catalogue: the swipe, the result
- * and the itinerary all read this one load.
- */
-export function getModelCatalogue(db: Database): Promise<ModelCatalogue> {
-  const cached = cache.get(db);
-  if (cached && Date.now() - cached.loadedAt < TTL_MS) return cached.catalogue;
-  const catalogue = readModelCatalogue(db);
-  cache.set(db, { loadedAt: Date.now(), catalogue });
-  // A failed load must not stay cached, but a newer one that replaced it must.
-  catalogue.catch(() => {
-    if (cache.get(db)?.catalogue === catalogue) cache.delete(db);
-  });
   return catalogue;
 }
