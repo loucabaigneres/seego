@@ -8,7 +8,7 @@ import Animated, {
 
 import { colors } from '@seego/ui';
 import { cn } from '@/ui';
-import { HeartIcon, InfoIcon, XIcon } from '@/ui/icons';
+import { HeartIcon, InfoIcon, StarIcon, XIcon } from '@/ui/icons';
 
 import { SWIPE_THRESHOLD } from '../lib/swipe-gesture';
 
@@ -29,6 +29,8 @@ function growthScale(distance: number): number {
 export interface SwipeActionsProps {
   onSkip?: () => void;
   onLike?: () => void;
+  /** A like that weighs more: "ce lieu me plaît beaucoup". */
+  onSuperLike?: () => void;
   onDetails?: () => void;
   disabled?: boolean;
   /** Horizontal drag of the top card. */
@@ -38,6 +40,7 @@ export interface SwipeActionsProps {
 export function SwipeActions({
   onSkip,
   onLike,
+  onSuperLike,
   onDetails,
   disabled = false,
   dragX,
@@ -50,7 +53,7 @@ export function SwipeActions({
   }));
 
   return (
-    <View className="flex-row items-center justify-center gap-6">
+    <View className="flex-row items-center justify-center gap-5">
       <Animated.View style={skipStyle}>
         <Pressable
           role="button"
@@ -80,6 +83,20 @@ export function SwipeActions({
         )}
       >
         <InfoIcon size={20} color={colors.brand} />
+      </Pressable>
+
+      <Pressable
+        role="button"
+        aria-label="Super like"
+        aria-disabled={disabled}
+        disabled={disabled}
+        onPress={onSuperLike}
+        className={cn(
+          'size-12 items-center justify-center rounded-full bg-cta active:opacity-80',
+          disabled && 'opacity-50',
+        )}
+      >
+        <StarIcon size={22} weight="fill" color={colors.ink.DEFAULT} />
       </Pressable>
 
       <Animated.View style={likeStyle}>

@@ -95,8 +95,9 @@ APPLE_KEY_ID=your_key_id
 APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
 FRONTEND_URL=http://localhost:5173
 
-# AI analysis (optional to start the server, required to analyze posts). Format: "provider:model"
-AI_MODEL=mistral:mistral-medium-latest
+# AI (optional to start the server): post analysis and the "Pourquoi {ville}" texts of the swipe
+# result. Format: "provider:model"
+AI_MODEL=mistral:mistral-small-2603
 MISTRAL_API_KEY=your_mistral_api_key
 
 # Transactional emails via Resend (required: the server refuses to start without it, must start with "re_")
@@ -106,8 +107,13 @@ RESEND_API_KEY=re_your_resend_api_key
 # (event contact.updated). Without the segment ID, no contact is ever written to Resend.
 # Each contact carries its signed link to our /unsubscribe page in the Resend contact property
 # `unsubscribe_url` (must exist on the account): newsletter templates use {{{contact.unsubscribe_url}}}.
+# Same for `vote_token` (poll links), `referral_url` and `referral_summary` (referral leaderboard).
 # RESEND_WAITLIST_SEGMENT_ID=
 # RESEND_WEBHOOK_SECRET=whsec_...
+# Newsletter mascot (optional, both needed): adds "Le mot de <name>" to the newsletter editor. The
+# image must be online over https: the file is apps/landing-page/public/mascotte.png.
+# MASCOT_NAME=
+# MASCOT_IMAGE_URL=https://www.seego.fr/mascotte.png
 # Signing secret of the Tally survey webhook pointing at POST /webhooks/tally (production only):
 # e-mails left at the end of the survey become waitlist leads.
 # TALLY_SIGNING_SECRET=
