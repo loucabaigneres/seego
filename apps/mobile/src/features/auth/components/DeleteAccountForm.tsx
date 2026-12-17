@@ -10,9 +10,9 @@ import { useSignOut } from '../hooks/useSignOut';
 import { DELETE_CONFIRMATION, isDeleteConfirmed } from '../lib/delete-account';
 
 const ERASED = [
-  'ton profil et tes informations de connexion',
-  'tes voyages, avec leurs jours et activités',
+  'ton profil (nom, e-mail, photo) et tes informations de connexion',
   'tes lieux likés et tes inspirations importées',
+  'les informations de santé et d’alimentation saisies dans tes voyages',
 ];
 
 export function DeleteAccountForm() {
@@ -36,6 +36,10 @@ export function DeleteAccountForm() {
             </Text>
           ))}
         </View>
+        <Text tone="secondary">
+          Tes voyages ne seront plus visibles, mais restent enregistrés sans lien avec ton
+          identité.
+        </Text>
         <Text tone="secondary">
           Les voyages de groupe que tu as créés restent aux autres membres : le plus ancien en
           devient l'organisateur.

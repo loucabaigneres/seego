@@ -1,5 +1,5 @@
-import { analyticsEnabled, resetConsent } from '@/lib/analytics';
 import { LEGAL } from '@/config/legal';
+import { analyticsEnabled, resetConsent } from '@/lib/analytics';
 import { LegalLayout, LegalList, LegalSection, MailLink, TermsLink } from './LegalLayout';
 
 export function PrivacyPolicy() {
@@ -47,21 +47,21 @@ export function PrivacyPolicy() {
           configures : destination, dates, nombre de voyageurs, itinéraire et activités.
         </p>
         <p>
-          <strong>Les voyages de groupe.</strong> Quand tu crées ou rejoins un voyage de groupe,
-          les autres membres voient ton nom et le contenu du voyage partagé.
+          <strong>Les voyages de groupe.</strong> Quand tu crées ou rejoins un voyage de groupe, les
+          autres membres voient ton nom et le contenu du voyage partagé.
         </p>
         <p>
           <strong>Les inspirations importées.</strong> Quand tu colles le lien d’une publication
           Instagram ou TikTok, nous récupérons son contenu public (texte, hashtags, sous-titres,
-          image) pour en extraire les lieux, puis nous enregistrons le lien et le résultat dans
-          ton espace.
+          image) pour en extraire les lieux, puis nous enregistrons le lien et le résultat dans ton
+          espace.
         </p>
         <p>
           <strong>Mesure d’audience.</strong> Si tu l’acceptes via le bandeau prévu à cet effet,
-          nous mesurons l’utilisation de l’application avec PostHog (pages vues, étapes du
-          parcours, informations techniques sur le navigateur et l’appareil). Une fois connecté,
-          ces statistiques sont rattachées à l’identifiant technique de ton compte, jamais à ton
-          nom ni à ton adresse e-mail. Nous conservons aussi la provenance de ta première visite
+          nous mesurons l’utilisation de l’application avec PostHog (pages vues, étapes du parcours,
+          informations techniques sur le navigateur et l’appareil). Une fois connecté, ces
+          statistiques sont rattachées à l’identifiant technique de ton compte, jamais à ton nom ni
+          à ton adresse e-mail. Nous conservons aussi la provenance de ta première visite
           (paramètres de campagne présents dans l’URL, comme utm_source, domaine du site d’origine
           et page d’arrivée) pour savoir quels canaux font connaître Seego.
         </p>
@@ -69,17 +69,17 @@ export function PrivacyPolicy() {
           Avec ce même accord, PostHog peut aussi enregistrer certaines sessions de navigation
           (replay) : les pages affichées, les clics et les défilements, pour comprendre où le
           parcours bloque. Tout ce que tu tapes dans les champs de saisie (e-mail, mot de passe,
-          noms, liens importés…) est masqué avant l’envoi et n’est jamais enregistré. Aucun
-          replay n’a lieu sans ton accord.
+          noms, liens importés…) est masqué avant l’envoi et n’est jamais enregistré. Aucun replay
+          n’a lieu sans ton accord.
         </p>
         <p>
           Tant que tu n’as pas répondu au bandeau, PostHog compte seulement les pages vues de façon
-          anonyme, avec leur provenance et des informations techniques, sans
-          cookie ni stockage sur ton appareil. Ton navigateur est reconnu le temps d’une journée à
-          partir d’une empreinte calculée par PostHog (adresse IP et navigateur, renouvelée chaque
-          jour). Cette mesure n’est jamais rattachée à ton compte et ne comprend aucun
-          enregistrement de navigation. Si tu refuses, PostHog ne mesure plus rien. Nous utilisons aussi Vercel Web Analytics, qui fournit des
-          statistiques de fréquentation agrégées sans déposer de cookie.
+          anonyme, avec leur provenance et des informations techniques, sans cookie ni stockage sur
+          ton appareil. Ton navigateur est reconnu le temps d’une journée à partir d’une empreinte
+          calculée par PostHog (adresse IP et navigateur, renouvelée chaque jour). Cette mesure
+          n’est jamais rattachée à ton compte et ne comprend aucun enregistrement de navigation. Si
+          tu refuses, PostHog ne mesure plus rien. Nous utilisons aussi Vercel Web Analytics, qui
+          fournit des statistiques de fréquentation agrégées sans déposer de cookie.
         </p>
         <p>
           Dans l’application mobile, rien n’est mesuré sans ton accord, pas même de façon anonyme.
@@ -88,12 +88,11 @@ export function PrivacyPolicy() {
           connecté, ces statistiques sont rattachées à l’identifiant technique de ton compte.
         </p>
         <p>
-          <strong>Erreurs techniques.</strong> Quand une erreur survient dans l’application,
-          nous enregistrons un rapport technique : description de l’erreur, page ou écran concerné
-          (sans les paramètres de l’adresse), navigateur ou appareil, système d’exploitation et
-          version de l’application. Si tu es connecté, il est rattaché à l’identifiant technique
-          de ton compte, jamais à ton nom ni à ton adresse e-mail. Ton adresse IP n’est pas
-          conservée.
+          <strong>Erreurs techniques.</strong> Quand une erreur survient dans l’application, nous
+          enregistrons un rapport technique : description de l’erreur, page ou écran concerné (sans
+          les paramètres de l’adresse), navigateur ou appareil, système d’exploitation et version de
+          l’application. Si tu es connecté, il est rattaché à l’identifiant technique de ton compte,
+          jamais à ton nom ni à ton adresse e-mail. Ton adresse IP n’est pas conservée.
         </p>
       </LegalSection>
 
@@ -107,6 +106,13 @@ export function PrivacyPolicy() {
               réinitialisation du mot de passe) : exécution du contrat qui nous lie quand tu
               utilises Seego, décrit dans nos{' '}
               <TermsLink>conditions générales d’utilisation</TermsLink>.
+            </>,
+            <>
+              <strong>Analyser l’usage de Seego et l’améliorer</strong> (destinations les plus
+              choisies, qualité des itinéraires) à partir des voyages que tu supprimes et qui
+              restent enregistrés 24 mois, puis sont anonymisés : intérêt légitime, avec des données
+              limitées (tes informations de santé et d’alimentation sont effacées dès la suppression
+              du voyage). Tu peux t’y opposer en nous contactant, ton voyage est alors effacé.
             </>,
             <>
               <strong>Sécuriser les comptes</strong> et prévenir les abus : intérêt légitime.
@@ -143,8 +149,8 @@ export function PrivacyPolicy() {
               <strong>Render Services, Inc.</strong> (États-Unis) : hébergement de l’API.
             </>,
             <>
-              <strong>Supabase, Inc.</strong> : hébergement de la base de données, dans la
-              région Europe de l’Ouest (Paris).
+              <strong>Supabase, Inc.</strong> : hébergement de la base de données, dans la région
+              Europe de l’Ouest (Paris).
             </>,
             <>
               <strong>Resend</strong> (États-Unis) : envoi des e-mails (code de confirmation,
@@ -162,8 +168,8 @@ export function PrivacyPolicy() {
               refuses.
             </>,
             <>
-              <strong>Functional Software, Inc. (Sentry)</strong> (États-Unis) : suivi des
-              erreurs techniques, avec un hébergement des données dans l’Union européenne.
+              <strong>Functional Software, Inc. (Sentry)</strong> (États-Unis) : suivi des erreurs
+              techniques, avec un hébergement des données dans l’Union européenne.
             </>,
           ]}
         />
@@ -175,18 +181,20 @@ export function PrivacyPolicy() {
 
       <LegalSection title="5. Transferts hors de l’Union européenne">
         <p>
-          Certains prestataires sont établis aux États-Unis : Vercel, Render, Resend et Sentry.
-          Ces transferts sont encadrés par les clauses contractuelles types de la Commission
-          européenne et, le cas échéant, par le Data Privacy Framework UE–États-Unis auquel ces
-          prestataires adhèrent.
+          Certains prestataires sont établis aux États-Unis : Vercel, Render, Resend et Sentry. Ces
+          transferts sont encadrés par les clauses contractuelles types de la Commission européenne
+          et, le cas échéant, par le Data Privacy Framework UE–États-Unis auquel ces prestataires
+          adhèrent.
         </p>
       </LegalSection>
 
       <LegalSection title="6. Durée de conservation">
         <LegalList
           items={[
-            'Compte, préférences, swipes, voyages et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
-            'Sauvegardes de la base de données : 30 jours. Après la suppression de ton compte, tes données peuvent y rester jusqu’à 30 jours, chiffrées et utilisées seulement pour restaurer le service en cas d’incident ; si une sauvegarde est restaurée, ton compte est effacé à nouveau avant la remise en service.',
+            'Compte, préférences (réponses au questionnaire), swipes et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
+            'Voyages que tu supprimes : ils ne sont plus visibles, ni par toi ni par les membres du groupe, mais restent enregistrés 24 mois à compter de leur suppression pour analyser l’usage de Seego (voir la section 3). Les informations de santé et d’alimentation sont effacées dès la suppression du voyage. Tant que ton compte existe, le voyage reste rattaché à lui. Au bout de 24 mois, le voyage est anonymisé : ce qui peut te relier à lui (titre, textes libres, âges, participants, documents, identifiant) est effacé et les dates sont ramenées au mois. Il ne reste que des informations générales (destination, durée, intensité, nombre de personnes, lieux visités), sans aucun lien avec toi, conservées sans limite de durée pour les statistiques.',
+            'Quand tu supprimes ton compte : ton compte est anonymisé (nom, adresse e-mail, photo et informations de connexion effacés) et tes voyages conservés sont détachés de toi, sans plus aucun lien avec ton compte ni avec ton profil de mesure d’audience. Un lieu que tu as importé et ajouté à un voyage reste avec ce voyage, lui aussi sans lien avec toi.',
+            'Sauvegardes de la base de données : 30 jours. Après la suppression de ton compte, tes données peuvent y rester jusqu’à 30 jours, chiffrées et utilisées seulement pour restaurer le service en cas d’incident ; si une sauvegarde est restaurée, ton compte est supprimé et anonymisé à nouveau avant la remise en service.',
             'Session de connexion : elle expire après 7 jours sans utilisation. L’adresse IP et le navigateur enregistrés avec elle sont effacés à ta déconnexion ou à la suppression de ton compte.',
             'Codes de confirmation envoyés par e-mail : 10 minutes.',
             'Données de mesure d’audience PostHog : 13 mois maximum ; enregistrements de sessions (replay) : 30 jours maximum.',
@@ -263,16 +271,16 @@ export function PrivacyPolicy() {
 
       <LegalSection title="9. Sécurité">
         <p>
-          Les échanges avec l’application sont chiffrés (HTTPS), les mots de passe sont hachés,
-          les sauvegardes de la base de données sont chiffrées et l’accès à la base de données
-          est réservé aux personnes qui en ont besoin pour faire fonctionner le service.
+          Les échanges avec l’application sont chiffrés (HTTPS), les mots de passe sont hachés, les
+          sauvegardes de la base de données sont chiffrées et l’accès à la base de données est
+          réservé aux personnes qui en ont besoin pour faire fonctionner le service.
         </p>
       </LegalSection>
 
       <LegalSection title="10. Modifications">
         <p>
-          Nous pouvons faire évoluer cette politique avec l’application. La date de dernière mise
-          à jour figure en haut de cette page.
+          Nous pouvons faire évoluer cette politique avec l’application. La date de dernière mise à
+          jour figure en haut de cette page.
         </p>
       </LegalSection>
     </LegalLayout>
