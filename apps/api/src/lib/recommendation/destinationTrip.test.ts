@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { regeneratedTripTitle } from './discovery.js';
-import { DEFAULT_GROUP_TRIP_TITLE } from './group.js';
+import { DEFAULT_GROUP_TRIP_TITLE } from '../../trpc/routers/group.js';
+import { regeneratedTripTitle } from './destinationTrip.js';
 
 describe('regeneratedTripTitle', () => {
   it('names an unnamed group trip after the city', () => {

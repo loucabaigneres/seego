@@ -42,11 +42,10 @@ const envSchema = z.object({
   AI_MODEL: z
     .string()
     .regex(
-      /^(google|mistral):.+$/,
-      'AI_MODEL must follow the "provider:model" format (e.g., "mistral:mistral-medium-latest")',
+      /^mistral:.+$/,
+      'AI_MODEL must be a Mistral model, "mistral:model" (e.g., "mistral:mistral-small-2603")',
     )
-    .default('mistral:mistral-medium-latest'),
-  GEMINI_API_KEY: z.string().min(1).optional(),
+    .default('mistral:mistral-small-2603'),
   MISTRAL_API_KEY: z.string().min(1).optional(),
 
   RESEND_API_KEY: z.string().startsWith('re_', 'RESEND_API_KEY must start with "re_"'),

@@ -1,4 +1,4 @@
-import { userOnboarding } from '@seego/database';
+import { discoverySessions, userOnboarding } from '@seego/database';
 import { TRPCError } from '@trpc/server';
 import { and, count, desc, eq, gt, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -238,7 +238,8 @@ export const userRouter = createTRPCRouter({
       return { success: true, trip: updatedTrip };
     }),
 
-  // Moves everything created anonymously on this device (trips, onboarding answers, swipes)
+  // Moves everything created anonymously on this device (trips, onboarding answers, swipes,
+  // swipe sessions)
   // to the logged-in account. Trip status is left untouched.
   claimGuestTrips: protectedProcedure
     // Only real guest ids, so a client cannot pass another user's id and take their trips.
@@ -278,6 +279,10 @@ export const userRouter = createTRPCRouter({
             ),
           );
         await tx.update(swipes).set({ userId }).where(eq(swipes.userId, input.guestId));
+        await tx
+          .update(discoverySessions)
+          .set({ userId })
+          .where(eq(discoverySessions.userId, input.guestId));
 
         return { claimedTripsCount: claimedTripIds.length };
       });
