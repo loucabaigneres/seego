@@ -66,7 +66,14 @@ export function useReplacePlace(tripId: string) {
       },
     }),
   );
-  const addMutation = useMutation(trpc.discovery.addActivity.mutationOptions({ onSuccess }));
+  const addMutation = useMutation(
+    trpc.discovery.addActivity.mutationOptions({
+      onSuccess: () => {
+        track('activity_added');
+        return onSuccess();
+      },
+    }),
+  );
   const mutation = adding ? addMutation : replaceMutation;
 
   /** The candidates of the selected source matching the search, best first. */

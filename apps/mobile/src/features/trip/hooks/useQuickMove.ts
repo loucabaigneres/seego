@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 import { moveToDay, toDraft, toPlanningInput } from '../lib/planning-edits';
@@ -17,6 +18,7 @@ export function useQuickMove(tripId: string, itinerary: TripDay[]) {
   const mutation = useMutation(
     trpc.discovery.updatePlanning.mutationOptions({
       onSuccess: () => {
+        track('activity_moved');
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
         return queryClient.invalidateQueries({
           queryKey: trpc.discovery.getTrip.queryKey({ tripId }),
