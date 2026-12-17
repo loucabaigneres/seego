@@ -1,66 +1,34 @@
-import { eq, sql } from 'drizzle-orm';
-import type { DiscoveryItem, DiscoveryTags } from './recommendation/algorithm.js';
 import type { db } from './db.js';
-import { discoveryContent } from './tables.js';
+import { type ModelCatalogue, readModelCatalogue } from './recommendation/catalogue.js';
 
 type Database = typeof db;
 
 /**
- * How long the catalog stays in memory. It only changes when the team imports places, outside the
- * API: `refreshCatalog` (the admin's "Catalogue" page) shows an import right away.
+ * How long the catalog stays in memory. It only changes when the team imports places or edits city
+ * profiles, outside the API: `refreshCatalog` (the admin's "Catalogue" page) shows an import right away.
  */
 export const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
 
-/**
- * The only `tags` the app reads. The raw scraped `hotel` and `activity` objects stay in the
- * database: they are two thirds of the catalog's weight, and Supabase bills every byte read.
- */
-const catalogTags = sql<DiscoveryTags>`jsonb_strip_nulls(jsonb_build_object(
-  'category', ${discoveryContent.tags}->'category',
-  'subcategory', ${discoveryContent.tags}->'subcategory',
-  'price', ${discoveryContent.tags}->'price'
-))`;
-
-function readCatalog(database: Database): Promise<DiscoveryItem[]> {
-  return database
-    .select({
-      id: discoveryContent.id,
-      locationName: discoveryContent.locationName,
-      url: discoveryContent.url,
-      mainMediaUrl: discoveryContent.mainMediaUrl,
-      carousselUrls: discoveryContent.carousselUrls,
-      description: discoveryContent.description,
-      country: discoveryContent.country,
-      city: discoveryContent.city,
-      coordinates: discoveryContent.coordinates,
-      tags: catalogTags,
-    })
-    .from(discoveryContent)
-    .where(eq(discoveryContent.isActive, true))
-    .execute();
-}
-
 /** Per database client, so that tests with their own client never share it. */
-const cache = new WeakMap<
-  Database,
-  { loadedAt: number; items: Promise<readonly DiscoveryItem[]> }
->();
+const cache = new WeakMap<Database, { loadedAt: number; catalogue: Promise<ModelCatalogue> }>();
 
 /**
- * The active catalog, read from the database at most once per `CATALOG_TTL_MS`. The array is shared
- * between requests: copy it before reordering it. Concurrent calls wait for the same read.
+ * The active catalog (the model's and its cards), read from the database at most once per
+ * `CATALOG_TTL_MS`. The only cache of the catalog: the swipe, the result and the itinerary all
+ * read this one load. It is shared between requests: copy a list before reordering it.
+ * Concurrent calls wait for the same read.
  */
-export function loadCatalog(database: Database): Promise<readonly DiscoveryItem[]> {
+export function loadCatalog(database: Database): Promise<ModelCatalogue> {
   const cached = cache.get(database);
-  if (cached && Date.now() - cached.loadedAt < CATALOG_TTL_MS) return cached.items;
+  if (cached && Date.now() - cached.loadedAt < CATALOG_TTL_MS) return cached.catalogue;
 
-  const items = readCatalog(database);
-  cache.set(database, { loadedAt: Date.now(), items });
+  const catalogue = readModelCatalogue(database);
+  cache.set(database, { loadedAt: Date.now(), catalogue });
   // A failed read must not stay cached for a day, but a newer one that replaced it must.
-  items.catch(() => {
-    if (cache.get(database)?.items === items) cache.delete(database);
+  catalogue.catch(() => {
+    if (cache.get(database)?.catalogue === catalogue) cache.delete(database);
   });
-  return items;
+  return catalogue;
 }
 
 /**
@@ -69,9 +37,9 @@ export function loadCatalog(database: Database): Promise<readonly DiscoveryItem[
  */
 export async function refreshCatalog(database: Database): Promise<CatalogStatus> {
   const loadedAt = Date.now();
-  const items = await readCatalog(database);
-  cache.set(database, { loadedAt, items: Promise.resolve(items) });
-  return { loadedAt: new Date(loadedAt), places: items.length };
+  const catalogue = await readModelCatalogue(database);
+  cache.set(database, { loadedAt, catalogue: Promise.resolve(catalogue) });
+  return { loadedAt: new Date(loadedAt), places: catalogue.cards.size };
 }
 
 export interface CatalogStatus {
@@ -83,6 +51,6 @@ export interface CatalogStatus {
 export async function catalogStatus(database: Database): Promise<CatalogStatus | null> {
   const cached = cache.get(database);
   if (!cached || Date.now() - cached.loadedAt >= CATALOG_TTL_MS) return null;
-  const items = await cached.items.catch(() => null);
-  return items && { loadedAt: new Date(cached.loadedAt), places: items.length };
+  const catalogue = await cached.catalogue.catch(() => null);
+  return catalogue && { loadedAt: new Date(cached.loadedAt), places: catalogue.cards.size };
 }

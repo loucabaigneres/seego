@@ -10,7 +10,7 @@ import type { GeoPoint, ItinItem, ScoreContext } from './types.js';
 
 // ─── Budget ───────────────────────────────────────────────────────────────────
 
-/** `""`, `"$"`, `"$$"`, ... -> 0, 1, 2, ... Missing price data is treated as neutral. */
+/** `""`, `"€"`, `"€€"`, ... -> 0, 1, 2, ... Missing price data is treated as neutral. */
 export function priceRank(price: string | null): number | null {
   if (!price) return null;
   return price.length;
