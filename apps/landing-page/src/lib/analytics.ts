@@ -1,4 +1,4 @@
-import posthog from 'posthog-js';
+import type { PostHog } from 'posthog-js';
 import { useSyncExternalStore } from 'react';
 import { env } from '../env';
 
@@ -29,6 +29,9 @@ export interface AnalyticsEvents {
 /** Tracking only exists in production builds that were given a PostHog key. */
 export const analyticsEnabled = import.meta.env.PROD && !!posthogKey;
 
+let posthogReady: Promise<PostHog> | null = null;
+let posthogInstance: PostHog | null = null;
+
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -40,7 +43,22 @@ const notify = () => listeners.forEach((listener) => listener());
 export function initAnalytics(): void {
   if (!analyticsEnabled || !posthogKey) return;
 
-  posthog.init(posthogKey, {
+  // posthog-js is ~375 kB: its own chunk, fetched once the page has settled (events sent before
+  // that wait for it, in order).
+  const key = posthogKey;
+  posthogReady = new Promise((resolve) => {
+    const load = () =>
+      void import('posthog-js').then(({ default: posthog }) => {
+        initPostHog(posthog, key);
+        resolve(posthog);
+      });
+    if ('requestIdleCallback' in window) window.requestIdleCallback(load, { timeout: 3000 });
+    else setTimeout(load, 1500);
+  });
+}
+
+function initPostHog(posthog: PostHog, key: string): void {
+  posthog.init(key, {
     api_host: env.VITE_POSTHOG_HOST,
     defaults: '2026-01-30', // pageviews, autocapture and anonymous-profile defaults
     opt_out_capturing_by_default: true,
@@ -68,6 +86,8 @@ export function initAnalytics(): void {
       return event;
     },
   });
+  posthogInstance = posthog;
+  notify(); // the consent choice is known now: the banner can show or stay away
 }
 
 /** Records a custom event. A no-op when tracking is off or the visitor has not consented. */
@@ -75,23 +95,22 @@ export function track<E extends keyof AnalyticsEvents>(
   name: E,
   ...[properties]: AnalyticsEvents[E] extends Record<string, never> ? [] : [AnalyticsEvents[E]]
 ): void {
-  if (!analyticsEnabled) return;
-  posthog.capture(name, properties);
+  void posthogReady?.then((posthog) => posthog.capture(name, properties));
 }
 
 export function acceptAnalytics(): void {
-  posthog.opt_in_capturing();
+  posthogInstance?.opt_in_capturing();
   notify();
 }
 
 export function refuseAnalytics(): void {
-  posthog.opt_out_capturing();
+  posthogInstance?.opt_out_capturing();
   notify();
 }
 
 /** Forgets the stored choice so the banner asks again ("Gérer mes cookies"). */
 export function resetConsent(): void {
-  posthog.clear_opt_in_out_capturing();
+  posthogInstance?.clear_opt_in_out_capturing();
   notify();
 }
 
@@ -101,7 +120,8 @@ function subscribe(listener: () => void) {
 }
 
 function getConsent(): ConsentStatus {
-  return analyticsEnabled ? posthog.get_explicit_consent_status() : 'denied';
+  // Nothing to ask (and no banner) until PostHog has loaded and can tell what was chosen.
+  return posthogInstance?.get_explicit_consent_status() ?? 'denied';
 }
 
 /** The visitor's current consent choice, kept in sync with PostHog. */
