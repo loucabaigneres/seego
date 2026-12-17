@@ -15,9 +15,9 @@ export function ConsentBanner() {
       <p className="text-sm font-bold text-ink">On mesure l'audience, mais seulement si tu veux</p>
       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
         Seego utilise PostHog pour comprendre comment l'app est utilisée et l'améliorer, y compris
-        des enregistrements anonymisés de navigation. Sans ton accord, on compte seulement les
-        visites de façon anonyme, sans cookie ni rien enregistrer sur ton appareil. Tu peux
-        changer d'avis à tout moment depuis le pied de page.
+        des enregistrements anonymisés de navigation. Tant que tu n'as pas répondu, on compte
+        seulement les pages vues, de façon anonyme et sans cookie. Si tu refuses, on ne mesure plus
+        rien. Tu peux changer d'avis à tout moment depuis le pied de page.
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button

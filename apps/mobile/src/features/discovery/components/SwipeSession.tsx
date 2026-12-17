@@ -9,6 +9,7 @@ import { placePhotos } from '@/domain/place';
 
 import { useDestinationResult } from '../hooks/useDestinationResult';
 import { useSwipeDeck } from '../hooks/useSwipeDeck';
+import type { Swipe } from '../lib/deck';
 import type { DiscoveryPlace } from '../lib/discovery-place';
 import { DeckFinished } from './DeckFinished';
 import { DeckHeader } from './DeckHeader';
@@ -19,7 +20,7 @@ import { SwipeDeck } from './SwipeDeck';
 /** The deck once the feed is loaded: the session starts with these places. */
 export function SwipeSession({ tripId, places }: { tripId: string; places: DiscoveryPlace[] }) {
   // The deck opens the result on its 10th like, and the result reads the deck's swipes.
-  const openResult = () => result.open();
+  const openResult = (swipes: Swipe[]) => result.openOnGoal(swipes);
   const deck = useSwipeDeck(places, { onLikeGoal: openResult });
   const result = useDestinationResult(tripId, deck.swipes);
   const detailsOpen = deck.detailsOpen;

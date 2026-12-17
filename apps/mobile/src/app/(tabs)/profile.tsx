@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { RefreshControl, View } from 'react-native';
 
+import { ConsentSetting } from '@/features/consent/components/ConsentSetting';
 import { InspirationList } from '@/features/inspirations/components/InspirationList';
 import { GuestInvite } from '@/features/profile/components/GuestInvite';
 import { ProfileHeader } from '@/features/profile/components/ProfileHeader';
@@ -26,8 +27,9 @@ export default function ProfileScreen() {
 
   if (!isSignedIn) {
     return (
-      <Screen edges={['top']}>
+      <Screen edges={['top']} contentClassName="gap-4">
         <GuestInvite variant="profile" />
+        <ConsentSetting />
       </Screen>
     );
   }
