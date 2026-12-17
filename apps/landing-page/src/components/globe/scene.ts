@@ -9,7 +9,15 @@ import {
   type Marker,
   type Place,
 } from './geometry';
-import { buildLandDots, buildLandOutlines, buildLandTexture, COARSE_DOTS, FINE_DOTS } from './land';
+import {
+  buildLandDots,
+  buildLandOutlines,
+  buildLandTexture,
+  COARSE_DOTS,
+  COARSE_MAP,
+  FINE_DOTS,
+  loadDetailedMap,
+} from './land';
 
 export const FOV = 35;
 
@@ -32,24 +40,29 @@ export function createGlobeScene(places: Place[], anisotropy = 1) {
   tilt.add(spin);
   scene.add(tilt, buildAtmosphere());
 
-  // The fine layer (~58k dots) is only built the first time the globe is zoomed in.
+  // The low-resolution map draws the first frames. The 1:50m map and the fine layer (~58k dots)
+  // are only loaded and built the first time the globe is zoomed in (see scaleLandDots).
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(RADIUS, 128, 128),
+    new THREE.MeshPhongMaterial({
+      color: '#ffffff',
+      map: buildLandTexture(COARSE_MAP, anisotropy),
+      shininess: 8,
+    }),
+  );
   const land = {
-    coarse: buildLandDots(COARSE_DOTS),
+    coarse: buildLandDots(COARSE_MAP, COARSE_DOTS),
     fine: null as THREE.Points | null,
     parent: spin,
+    sphere,
+    outlines: buildLandOutlines(COARSE_MAP),
+    anisotropy,
+    loading: false,
+    disposed: false,
+    /** Called once the detailed map is in place, so a still globe draws a frame again. */
+    onDetail: undefined as (() => void) | undefined,
   };
-  spin.add(
-    new THREE.Mesh(
-      new THREE.SphereGeometry(RADIUS, 128, 128),
-      new THREE.MeshPhongMaterial({
-        color: '#ffffff',
-        map: buildLandTexture(anisotropy),
-        shininess: 8,
-      }),
-    ),
-    buildLandOutlines(),
-    land.coarse,
-  );
+  spin.add(sphere, land.outlines, land.coarse);
 
   const markers = places.map((p) => buildMarker(p));
   markers.forEach(({ group }) => spin.add(group));
@@ -71,18 +84,45 @@ const smoothstep = THREE.MathUtils.smoothstep;
  * coarse dots keep their size on screen and hand over to the fine layer, which draws the coasts.
  */
 export function scaleLandDots(land: LandDots, scale: number) {
-  const detail = 1 - smoothstep(scale, 0.45, 0.8);
+  // Until the detailed map is there, the coarse dots stay: nothing fades out into emptiness.
+  const detail = land.fine ? 1 - smoothstep(scale, 0.45, 0.8) : 0;
   const coarseMaterial = land.coarse.material as THREE.PointsMaterial;
   coarseMaterial.size = COARSE_DOTS.size * Math.min(1, scale);
   coarseMaterial.opacity = 1 - detail;
   land.coarse.visible = detail < 1;
-  if (detail > 0 && !land.fine) {
-    land.fine = buildLandDots(FINE_DOTS);
-    land.parent.add(land.fine);
+  if (!land.fine) {
+    if (scale < 0.8) void upgradeToDetailedMap(land);
+    return;
   }
-  if (!land.fine) return;
   (land.fine.material as THREE.PointsMaterial).opacity = detail;
   land.fine.visible = detail > 0;
+}
+
+/** Swaps the land texture and outlines for the 1:50m ones and adds the fine dots. */
+async function upgradeToDetailedMap(land: LandDots) {
+  if (land.loading) return;
+  land.loading = true;
+  try {
+    const map = await loadDetailedMap();
+    if (land.disposed) return;
+    const material = land.sphere.material as THREE.MeshPhongMaterial;
+    material.map?.dispose();
+    material.map = buildLandTexture(map, land.anisotropy);
+    material.needsUpdate = true;
+
+    land.parent.remove(land.outlines);
+    disposeObject(land.outlines);
+    land.outlines = buildLandOutlines(map);
+    land.parent.add(land.outlines);
+
+    const fine = buildLandDots(map, FINE_DOTS);
+    (fine.material as THREE.PointsMaterial).opacity = 0;
+    land.parent.add(fine);
+    land.fine = fine;
+    land.onDetail?.();
+  } catch {
+    land.loading = false; // offline for a moment: try again on the next zoom
+  }
 }
 
 const ink = new THREE.Color(INK);
@@ -127,8 +167,8 @@ export function projectMarker(marker: Marker, camera: THREE.Camera, width: numbe
   };
 }
 
-export function disposeScene(scene: THREE.Scene) {
-  scene.traverse((obj) => {
+function disposeObject(root: THREE.Object3D) {
+  root.traverse((obj) => {
     if (
       obj instanceof THREE.Mesh ||
       obj instanceof THREE.Points ||
@@ -142,4 +182,9 @@ export function disposeScene(scene: THREE.Scene) {
       });
     }
   });
+}
+
+export function disposeScene(scene: THREE.Scene, land: LandDots) {
+  land.disposed = true;
+  disposeObject(scene);
 }

@@ -228,6 +228,8 @@ export default function JourneyGlobe({
     container.addEventListener('keydown', onKeyDown);
     document.addEventListener('visibilitychange', invalidate);
 
+    land.onDetail = invalidate;
+
     const visibility = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       invalidate();
@@ -321,7 +323,7 @@ export default function JourneyGlobe({
       visibility.disconnect();
       pointerInput.detach();
       container.removeEventListener('keydown', onKeyDown);
-      disposeScene(scene);
+      disposeScene(scene, land);
       renderer.dispose();
       renderer.domElement.remove();
     };

@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 // Camera distance from the globe centre (the globe has a radius of 1).
 export const MIN_ZOOM = 1.5;
-export const MAX_ZOOM = 4.6;
-export const HOME_ZOOM = 3.2;
+export const MAX_ZOOM = 5.6;
+export const HOME_ZOOM = 4.2;
 export const CITY_ZOOM = 2.2; // zoom used when flying to a selected city, if further out
 export const MIN_LAT = -70;
 export const MAX_LAT = 80;

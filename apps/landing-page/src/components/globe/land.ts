@@ -1,21 +1,43 @@
 import * as THREE from 'three';
 import { geoEquirectangular, geoPath, type GeoPermissibleObjects } from 'd3-geo';
 import { feature, mesh } from 'topojson-client';
-import countries50m from 'world-atlas/countries-50m.json';
+import countries110m from 'world-atlas/countries-110m.json';
 import { INK, RADIUS, toVector } from './geometry';
 
 /** Dot layers: coarse for the whole globe, fine once zoomed in (sizes in world units). */
 export const COARSE_DOTS = { count: 14000, size: 0.024 };
 export const FINE_DOTS = { count: 200000, size: 0.0055 };
 
-// 1:50m Natural Earth: sharp enough coasts (and the small islands) for the closest zoom.
-const topology = countries50m as unknown as Parameters<typeof feature>[0];
-const land = feature(topology, topology.objects.land);
-const borders = mesh(
-  topology,
-  topology.objects.countries as Parameters<typeof mesh>[1],
-  (a, b) => a !== b,
-);
+/** Land polygons and country borders of one map resolution. */
+export type MapData = {
+  land: GeoPermissibleObjects;
+  borders: GeoPermissibleObjects;
+};
+
+type Topology = Parameters<typeof feature>[0];
+
+function mapFrom(topology: Topology): MapData {
+  return {
+    land: feature(topology, topology.objects.land),
+    borders: mesh(
+      topology,
+      topology.objects.countries as Parameters<typeof mesh>[1],
+      (a, b) => a !== b,
+    ),
+  };
+}
+
+/** 1:110m Natural Earth (~35 kB gzip): all the globe needs at the default zoom. */
+export const COARSE_MAP = mapFrom(countries110m as unknown as Topology);
+
+/**
+ * 1:50m: sharp enough coasts (and the small islands) for the closest zoom. It is 7x heavier, so
+ * it is its own chunk, fetched only when somebody zooms in.
+ */
+export async function loadDetailedMap(): Promise<MapData> {
+  const { default: countries50m } = await import('world-atlas/countries-50m.json');
+  return mapFrom(countries50m as unknown as Topology);
+}
 
 /** Draws `shape` on a 2D canvas in equirectangular projection (the sphere's UV layout). */
 function drawShape(ctx: CanvasRenderingContext2D, shape: GeoPermissibleObjects) {
@@ -28,13 +50,13 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: GeoPermissibleObjects) 
 }
 
 /** Rasterises the land polygons once so we can ask "is this lat/lon on land?". */
-function buildLandMask(width = 2048, height = 1024) {
+function buildLandMask(map: MapData, width = 2048, height = 1024) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return () => false;
-  drawShape(ctx, land);
+  drawShape(ctx, map.land);
   ctx.fill();
 
   const alpha = ctx.getImageData(0, 0, width, height).data;
@@ -46,7 +68,7 @@ function buildLandMask(width = 2048, height = 1024) {
 }
 
 /** Map painted on the sphere under the dots: the land, tinted. Coasts are lines (see below). */
-export function buildLandTexture(anisotropy: number) {
+export function buildLandTexture(map: MapData, anisotropy: number) {
   const canvas = document.createElement('canvas');
   // Only tints the land (the coasts are lines), so a modest size is enough: ~11 MB of GPU memory.
   canvas.width = 2048;
@@ -57,7 +79,7 @@ export function buildLandTexture(anisotropy: number) {
 
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  drawShape(ctx, land);
+  drawShape(ctx, map.land);
   ctx.globalAlpha = 0.07;
   ctx.fillStyle = INK;
   ctx.fill();
@@ -115,17 +137,18 @@ function buildLines(geo: Geo, opacity: number) {
 }
 
 /** Coastlines and country borders. */
-export function buildLandOutlines() {
+export function buildLandOutlines(map: MapData) {
   const group = new THREE.Group();
-  group.add(buildLines(land as Geo, 0.45), buildLines(borders as Geo, 0.18));
+  group.add(buildLines(map.land as Geo, 0.45), buildLines(map.borders as Geo, 0.18));
   return group;
 }
 
-let isLand: ((lat: number, lon: number) => boolean) | null = null;
+const masks = new WeakMap<MapData, (lat: number, lon: number) => boolean>();
 
 /** Dotted continents: evenly spaced points on the sphere, kept only where there is land. */
-export function buildLandDots({ count, size }: { count: number; size: number }) {
-  isLand ??= buildLandMask();
+export function buildLandDots(map: MapData, { count, size }: { count: number; size: number }) {
+  let isLand = masks.get(map);
+  if (!isLand) masks.set(map, (isLand = buildLandMask(map)));
   const positions: number[] = [];
   const golden = Math.PI * (3 - Math.sqrt(5));
   // Fibonacci sphere: evenly spaced points, kept only where there is land.
