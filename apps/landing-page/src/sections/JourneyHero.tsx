@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Minus, Plus } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useInView } from 'motion/react';
 import { useI18n } from '../i18n/context';
 import { track } from '../lib/analytics';
 import { DESTINATIONS, formatCoords } from './destinations';
@@ -23,6 +23,9 @@ export function JourneyHero() {
   const globeRef = useRef<GlobeHandle>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  // three.js and the 50m map weigh ~390 kB: only fetch them once the section is near the screen.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const nearScreen = useInView(frameRef, { once: true, margin: '300px 0px 300px 0px' });
 
   const city = selected === null ? null : DESTINATIONS[selected];
   const labels = useMemo(() => DESTINATIONS.map((d) => t.journey.cities[d.id]), [t]);
@@ -45,17 +48,24 @@ export function JourneyHero() {
     <section id="voyage" data-pinned className="relative h-svh min-h-[36rem]">
       <div className="h-full px-3 pb-3 pt-[4.5rem] sm:px-4 sm:pb-4">
         <div className="relative h-full overflow-hidden text-ink">
-          {/* Globe: right two-thirds on desktop, top of the frame on mobile */}
-          <div className="absolute inset-x-0 top-8 h-[46%] sm:h-[54%] lg:inset-y-0 lg:left-[36%] lg:top-0 lg:h-full">
-            {!failed && (
+          {/* Globe: right two-thirds on desktop, top of the frame on mobile. The mask fades its
+              top and bottom edges so the zoomed-in globe isn't cut by a hard line. */}
+          <div
+            ref={frameRef}
+            className="absolute inset-x-0 top-8 h-[46%] sm:h-[54%] lg:inset-y-0 lg:left-[36%] lg:top-0 lg:h-full"
+          >
+            {!failed && nearScreen && (
               <Suspense fallback={null}>
-                <JourneyGlobe
-                  ref={globeRef}
-                  labels={labels}
-                  selected={selected}
-                  onSelect={setSelected}
-                  onError={() => setFailed(true)}
-                />
+                <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]">
+                  <JourneyGlobe
+                    ref={globeRef}
+                    labels={labels}
+                    label={t.journey.globeLabel}
+                    selected={selected}
+                    onSelect={setSelected}
+                    onError={() => setFailed(true)}
+                  />
+                </div>
               </Suspense>
             )}
             {!failed && (
@@ -79,11 +89,18 @@ export function JourneyHero() {
             )}
           </div>
 
-          {/* Every destination, for screen readers (the globe is a canvas) */}
-          <ul className="sr-only">
-            {DESTINATIONS.map((d) => (
+          {/* Every destination as a button: the only way to pick a city without a pointer. Hidden
+              until focused, then shown bottom-left of the frame (the globe is a canvas). */}
+          <ul className="pointer-events-none absolute bottom-12 left-6 z-20">
+            {DESTINATIONS.map((d, i) => (
               <li key={d.id}>
-                {t.journey.cities[d.id]}, {t.journey.countries[d.country]}
+                <button
+                  type="button"
+                  onClick={() => setSelected(i)}
+                  className="sr-only focus-visible:not-sr-only focus-visible:pointer-events-auto focus-visible:rounded-full focus-visible:bg-ink focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-bold focus-visible:text-ink-inverse"
+                >
+                  {t.journey.cities[d.id]}, {t.journey.countries[d.country]}
+                </button>
               </li>
             ))}
           </ul>
