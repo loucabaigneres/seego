@@ -58,6 +58,8 @@ export interface AnalyticsEvents {
   itinerary_generated: { source: 'trip_page' };
   itinerary_edited: Record<string, never>;
   activity_replaced: Record<string, never>;
+  activity_added: Record<string, never>;
+  activity_moved: Record<string, never>;
   trip_pdf_downloaded: { action: 'download' | 'share' };
   trip_save_clicked: { is_logged_in: boolean };
   trip_saved_to_account: Record<string, never>;
