@@ -16,7 +16,7 @@
       }
     },
     "android": {
-      "package": "com.seego.app",
+      "package": "fr.seego.app",
       "adaptiveIcon": {
         "backgroundColor": "#F7F0E8"
       },
