@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 import { nameChange } from '../lib/profile';
@@ -17,6 +18,7 @@ export function useEditName(currentName: string | undefined) {
   const mutation = useMutation(
     trpc.user.updateProfile.mutationOptions({
       onSuccess: async () => {
+        track('profile_updated');
         setSaved(true);
         await queryClient.invalidateQueries(trpc.user.getProfile.queryFilter());
         // Only now, or the field would flash the old name until the refetch lands.

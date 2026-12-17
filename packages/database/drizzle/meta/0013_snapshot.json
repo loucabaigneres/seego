@@ -1,5 +1,5 @@
 {
-  "id": "c5a0230c-4f91-46f3-b359-59a000c3fe6f",
+  "id": "affd147a-4b01-4e94-bc32-ad76232c2538",
   "prevId": "c8184966-dbb7-40c0-a047-1ec9a5c59f9f",
   "version": "7",
   "dialect": "postgresql",
@@ -1385,6 +1385,368 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.city_profiles": {
+      "name": "city_profiles",
+      "schema": "",
+      "columns": {
+        "city_id": {
+          "name": "city_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "settings": {
+          "name": "settings",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "temp_high_c": {
+          "name": "temp_high_c",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_months": {
+          "name": "season_months",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "daily_cost_eur": {
+          "name": "daily_cost_eur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "travel_hours": {
+          "name": "travel_hours",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "photo_url": {
+          "name": "photo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "city_profiles_city_id_cities_id_fk": {
+          "name": "city_profiles_city_id_cities_id_fk",
+          "tableFrom": "city_profiles",
+          "tableTo": "cities",
+          "columnsFrom": [
+            "city_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.discovery_sessions": {
+      "name": "discovery_sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "trip_id": {
+          "name": "trip_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "constraints": {
+          "name": "constraints",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quiz": {
+          "name": "quiz",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vetoed_city_ids": {
+          "name": "vetoed_city_ids",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::integer[]"
+        },
+        "chosen_city_id": {
+          "name": "chosen_city_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "summaries": {
+          "name": "summaries",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "algo_version": {
+          "name": "algo_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "discovery_sessions_trip": {
+          "name": "discovery_sessions_trip",
+          "columns": [
+            {
+              "expression": "trip_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "discovery_sessions_user": {
+          "name": "discovery_sessions_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "discovery_sessions_trip_id_trip_id_fk": {
+          "name": "discovery_sessions_trip_id_trip_id_fk",
+          "tableFrom": "discovery_sessions",
+          "tableTo": "trip",
+          "columnsFrom": [
+            "trip_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "discovery_sessions_chosen_city_id_cities_id_fk": {
+          "name": "discovery_sessions_chosen_city_id_cities_id_fk",
+          "tableFrom": "discovery_sessions",
+          "tableTo": "cities",
+          "columnsFrom": [
+            "chosen_city_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.discovery_swipes": {
+      "name": "discovery_swipes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place_id": {
+          "name": "place_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "city_id": {
+          "name": "city_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "liked": {
+          "name": "liked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "super_liked": {
+          "name": "super_liked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "view_duration_ms": {
+          "name": "view_duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detail_opened": {
+          "name": "detail_opened",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "discovery_swipes_session_id_discovery_sessions_id_fk": {
+          "name": "discovery_swipes_session_id_discovery_sessions_id_fk",
+          "tableFrom": "discovery_swipes",
+          "tableTo": "discovery_sessions",
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "discovery_swipes_place_id_places_id_fk": {
+          "name": "discovery_swipes_place_id_places_id_fk",
+          "tableFrom": "discovery_swipes",
+          "tableTo": "places",
+          "columnsFrom": [
+            "place_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "discovery_swipes_city_id_cities_id_fk": {
+          "name": "discovery_swipes_city_id_cities_id_fk",
+          "tableFrom": "discovery_swipes",
+          "tableTo": "cities",
+          "columnsFrom": [
+            "city_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "discovery_swipes_session_place": {
+          "name": "discovery_swipes_session_place",
+          "nullsNotDistinct": false,
+          "columns": [
+            "session_id",
+            "place_id"
+          ]
+        },
+        "discovery_swipes_session_position": {
+          "name": "discovery_swipes_session_position",
+          "nullsNotDistinct": false,
+          "columns": [
+            "session_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "discovery_swipes_super_like_is_like": {
+          "name": "discovery_swipes_super_like_is_like",
+          "value": "NOT \"discovery_swipes\".\"super_liked\" OR \"discovery_swipes\".\"liked\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.generated_document": {
       "name": "generated_document",
       "schema": "",
@@ -1726,239 +2088,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.newsletter_broadcasts": {
-      "name": "newsletter_broadcasts",
-      "schema": "",
-      "columns": {
-        "broadcast_id": {
-          "name": "broadcast_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "template_id": {
-          "name": "template_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sent_at": {
-          "name": "sent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.newsletter_polls": {
-      "name": "newsletter_polls",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "question": {
-          "name": "question",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "options": {
-          "name": "options",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.newsletter_votes": {
-      "name": "newsletter_votes",
-      "schema": "",
-      "columns": {
-        "poll_id": {
-          "name": "poll_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "option_key": {
-          "name": "option_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "voted_at": {
-          "name": "voted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "newsletter_votes_poll_id_newsletter_polls_id_fk": {
-          "name": "newsletter_votes_poll_id_newsletter_polls_id_fk",
-          "tableFrom": "newsletter_votes",
-          "tableTo": "newsletter_polls",
-          "columnsFrom": [
-            "poll_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "newsletter_votes_poll_id_email_pk": {
-          "name": "newsletter_votes_poll_id_email_pk",
-          "columns": [
-            "poll_id",
-            "email"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.waitlist_referrals": {
-      "name": "waitlist_referrals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "referrer_lead_id": {
-          "name": "referrer_lead_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "referred_user_id": {
-          "name": "referred_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "waitlist_referrals_referrer_idx": {
-          "name": "waitlist_referrals_referrer_idx",
-          "columns": [
-            {
-              "expression": "referrer_lead_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "waitlist_referrals_referrer_lead_id_waitlist_leads_id_fk": {
-          "name": "waitlist_referrals_referrer_lead_id_waitlist_leads_id_fk",
-          "tableFrom": "waitlist_referrals",
-          "tableTo": "waitlist_leads",
-          "columnsFrom": [
-            "referrer_lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "waitlist_referrals_referred_user_id_user_id_fk": {
-          "name": "waitlist_referrals_referred_user_id_user_id_fk",
-          "tableFrom": "waitlist_referrals",
-          "tableTo": "user",
-          "columnsFrom": [
-            "referred_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "waitlist_referrals_referred_user_id_unique": {
-          "name": "waitlist_referrals_referred_user_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "referred_user_id"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2712,13 +2841,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "referral_code": {
-          "name": "referral_code",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "substr(md5(random()::text), 1, 8)"
         }
       },
       "indexes": {
@@ -2776,13 +2898,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "email"
-          ]
-        },
-        "waitlist_leads_referral_code_unique": {
-          "name": "waitlist_leads_referral_code_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "referral_code"
           ]
         }
       },
@@ -2960,9 +3075,10 @@
           "notNull": false
         }
       },
+      "definition": "\nSELECT\n  p.\"id\",\n  p.\"source_url\" AS \"url\",\n  p.\"owner_user_id\",\n  coalesce(p.\"main_photo\", '') AS \"main_media_url\",\n  CASE\n    WHEN cardinality(p.\"photos\") = 0 AND x.legacy->'caroussel_urls' = 'null'::jsonb THEN NULL\n    ELSE p.\"photos\"\n  END AS \"caroussel_urls\",\n  CASE\n    WHEN x.legacy IS NOT NULL AND p.\"name\" = coalesce(\n      nullif(x.legacy->>'location_name', ''), nullif(x.legacy->>'title', ''), 'Lieu sans nom'\n    ) THEN x.legacy->>'location_name'\n    ELSE p.\"name\"\n  END AS \"location_name\",\n  CASE\n    WHEN x.legacy IS NOT NULL THEN x.legacy->>'title'\n    WHEN p.\"owner_user_id\" IS NOT NULL THEN p.\"name\"\n  END AS \"title\",\n  p.\"short_description\" AS \"description\",\n  coalesce(c.\"country\", pd.\"details\"->'location'->>'country') AS \"country\",\n  coalesce(c.\"name\", pd.\"details\"->'location'->>'city') AS \"city\",\n  CASE\n    -- Coordonnées d'origine illisibles, jamais corrigées : on rend le texte d'origine\n    WHEN x.legacy->>'coordinates' IS NOT NULL AND x.point IS NULL\n      AND p.\"lat\" IS NULL AND p.\"lng\" IS NULL THEN x.legacy->>'coordinates'\n    -- Coordonnées inchangées : même texte qu'avant (zéros finaux compris)\n    WHEN x.point IS NOT NULL AND x.point[1]::double precision = p.\"lng\"\n      AND x.point[2]::double precision = p.\"lat\" THEN x.legacy->>'coordinates'\n    WHEN p.\"lat\" IS NOT NULL AND p.\"lng\" IS NOT NULL THEN format('POINT(%s %s)', p.\"lng\", p.\"lat\")\n  END AS \"coordinates\",\n  CASE\n    WHEN pd.\"source_tags\" IS NOT NULL AND jsonb_typeof(pd.\"source_tags\") <> 'object' THEN pd.\"source_tags\"\n    WHEN pd.\"source_tags\" IS NULL AND p.\"category\" = 'other' AND p.\"price_level\" IS NULL\n      AND NOT x.labelled THEN NULL\n    ELSE coalesce(pd.\"source_tags\", '{}'::jsonb)\n      || CASE\n           WHEN p.\"category\" = 'other' THEN '{}'::jsonb\n           ELSE jsonb_build_object(\n             'category', CASE p.\"category\" WHEN 'activity' THEN 'activité' ELSE p.\"category\" END\n           )\n         END\n      || CASE\n           WHEN p.\"price_level\" IS NULL THEN '{}'::jsonb\n           ELSE jsonb_build_object('price', repeat('€', p.\"price_level\"))\n         END\n      -- Une fois étiqueté par l'IA, un lieu expose ses valeurs de vocabulary\n      || CASE\n           WHEN x.labelled THEN jsonb_build_object('subcategory', to_jsonb(\n             p.\"themes\" || p.\"cuisines\" || p.\"ambiance\" || p.\"amenities\"\n             || array_remove(ARRAY[p.\"hotel_style\"], NULL)\n           ))\n           ELSE '{}'::jsonb\n         END\n  END AS \"tags\",\n  p.\"is_active\"\nFROM \"places\" p\nLEFT JOIN \"cities\" c ON c.\"id\" = p.\"city_id\"\nLEFT JOIN \"place_details\" pd ON pd.\"place_id\" = p.\"id\"\nCROSS JOIN LATERAL (\n  SELECT\n    pd.\"details\"->'legacy' AS legacy,\n    regexp_match(\n      pd.\"details\"->'legacy'->>'coordinates',\n      '^\\s*POINT\\s*\\(\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)\\s+(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)\\s*\\)\\s*$',\n      'i'\n    ) AS point,\n    (cardinality(p.\"themes\") + cardinality(p.\"cuisines\") + cardinality(p.\"ambiance\")\n      + cardinality(p.\"amenities\") > 0 OR p.\"hotel_style\" IS NOT NULL) AS labelled\n) x\n",
       "name": "discovery_content",
       "schema": "public",
-      "isExisting": true,
+      "isExisting": false,
       "materialized": false
     }
   },

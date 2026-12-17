@@ -9,7 +9,7 @@ import { MapTrifoldIcon } from '@/ui/icons';
 export default function TripConfigureScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   // The form completes a trip from the swipe flow: without one, that flow comes first.
-  if (!tripId) return <Redirect href="/onboarding" />;
+  if (!tripId) return <Redirect href="/discovery" />;
   return <TripConfiguration tripId={tripId} />;
 }
 

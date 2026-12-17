@@ -67,9 +67,12 @@ Leads are visible in the back-office (`apps/admin`, page Waitlist).
 
 ## Analytics
 
-[`src/lib/analytics.ts`](src/lib/analytics.ts) starts PostHog opted out: nothing is captured and
-nothing is stored until the visitor accepts the consent banner (`ConsentBanner`). Every event is
-tagged `app: 'landing'`, so the web app and the landing page can share one PostHog project. The
+[`src/lib/analytics.ts`](src/lib/analytics.ts) starts PostHog with `cookieless_mode:
+'on_reject'`: until the visitor answers the consent banner (`ConsentBanner`), only page views are
+counted, without any cookie or local storage; after a refusal nothing is sent (`before_send`
+drops the rest). Cookieless mode must be enabled
+in the PostHog project settings, otherwise those events are dropped. Every event is tagged
+`app: 'landing'`, so the landing page, web and mobile apps can share one PostHog project. The
 custom events (`AnalyticsEvents` in that file) are the contract with the PostHog funnels: never
 put the e-mail address in them.
 

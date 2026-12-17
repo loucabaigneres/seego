@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import Fastify from 'fastify';
 import { auth, isApiOverHttps } from './lib/auth.js';
 import { db } from './lib/db.js';
-import { trustProxyHops } from './lib/trustProxy.js';
+import { resolveTrustProxy } from './lib/trustProxy.js';
 import { registerImageProxy } from './routes/image-proxy.js';
 import { registerRateLimit } from './routes/rate-limit.js';
 import { registerResendWebhook } from './routes/resend-webhook.js';
@@ -21,9 +21,9 @@ import { AppRouter, appRouter } from './trpc/router.js';
 
 const server = Fastify({
   logger: true,
-  // Behind Render's load balancer, request.ip must be the client, not the proxy:
-  // every rate limit is keyed on it.
-  trustProxy: trustProxyHops(env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === 'production' ? 1 : 0)),
+  // Behind Cloudflare and Render's load balancer, request.ip must be the client, not a proxy:
+  // every rate limit is keyed on it. Trusted proxies are networks, not a hop count.
+  trustProxy: resolveTrustProxy({ nodeEnv: env.NODE_ENV, override: env.TRUST_PROXY }),
 });
 
 // Identifies the build actually running (GIT_SHA is baked into the Docker image by the CD).

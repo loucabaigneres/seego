@@ -5,6 +5,7 @@ import * as enums from './enums.js';
 import * as admin from './schemas/admin.js';
 import * as auth from './schemas/auth.js';
 import * as catalogue from './schemas/catalogue.js';
+import * as discovery from './schemas/discovery.js';
 import * as document from './schemas/document.js';
 import * as inspiration from './schemas/inspiration.js';
 import * as newsletter from './schemas/newsletter.js';
@@ -18,6 +19,7 @@ export * from './enums.js';
 export * from './schemas/admin.js';
 export * from './schemas/auth.js';
 export * from './schemas/catalogue.js';
+export * from './schemas/discovery.js';
 export * from './schemas/document.js';
 export * from './schemas/inspiration.js';
 export * from './schemas/newsletter.js';
@@ -28,6 +30,7 @@ export * from './schemas/onboarding.js';
 export * from './schemas/waitlist.js';
 
 export * from './catalogue/write.js';
+export * from './catalogue/cityProfiles.js';
 export { loadDiscoveryData, type DiscoveryContentData } from './data.js';
 export type { DiscoveryTags } from './schemas/inspiration.js';
 
@@ -36,6 +39,7 @@ export const schema = {
   ...admin,
   ...auth,
   ...catalogue,
+  ...discovery,
   ...document,
   ...inspiration,
   ...newsletter,

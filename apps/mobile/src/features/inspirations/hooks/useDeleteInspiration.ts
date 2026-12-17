@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 import { confirmDestructive } from '@/ui/confirm';
 
@@ -8,8 +9,10 @@ export function useDeleteInspiration() {
   const queryClient = useQueryClient();
   const mutation = useMutation(
     trpc.inspiration.delete.mutationOptions({
-      onSuccess: () =>
-        queryClient.invalidateQueries({ queryKey: trpc.inspiration.listMine.queryKey() }),
+      onSuccess: () => {
+        track('inspiration_deleted');
+        return queryClient.invalidateQueries({ queryKey: trpc.inspiration.listMine.queryKey() });
+      },
     }),
   );
 

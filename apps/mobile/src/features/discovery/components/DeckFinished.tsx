@@ -32,7 +32,10 @@ function TiltedPhoto({ uri, className }: { uri?: string; className: string }) {
   );
 }
 
-/** End of the deck: how many places were seen, then the result or a new round. */
+/**
+ * End of the deck: how many places were seen, then the result or a new round. Without a like
+ * (every swipe allowed, the API deals no more cards), it suggests other criteria.
+ */
 export function DeckFinished({
   seenCount,
   likeCount,
@@ -40,6 +43,7 @@ export function DeckFinished({
   onShowResult,
   onRestart,
 }: DeckFinishedProps) {
+  const nothingLiked = likeCount === 0;
   return (
     <View className="flex-1 justify-between">
       <View className="items-center gap-8 pt-6">
@@ -57,10 +61,12 @@ export function DeckFinished({
         </View>
         <View className="items-center gap-3">
           <Text variant="title" role="heading" className="text-center text-[34px] leading-[38px]">
-            Tu as parcouru tous les lieux !
+            {nothingLiked ? 'Rien ne t’a plu ?' : 'Tu as parcouru tous les lieux !'}
           </Text>
           <Text tone="muted" className="text-center">
-            Découvre la destination qui te correspond, ou recommence pour affiner tes goûts.
+            {nothingLiked
+              ? 'Change tes dates, ton budget ou ta destination pour découvrir d’autres lieux.'
+              : 'Découvre la destination qui te correspond, ou recommence pour affiner tes goûts.'}
           </Text>
         </View>
       </View>
@@ -73,9 +79,10 @@ export function DeckFinished({
             onPress={onShowResult}
           />
         )}
+        {/* Restarting goes back to the first step of the form. */}
         <Button
-          label="Recommencer"
-          variant="outline"
+          label={nothingLiked ? 'Changer mes critères' : 'Recommencer'}
+          variant={nothingLiked ? 'cta' : 'outline'}
           icon={ArrowCounterClockwiseIcon}
           onPress={onRestart}
         />
