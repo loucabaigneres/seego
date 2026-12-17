@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { matchesSearch } from '@/domain/search';
+import { track } from '@/lib/analytics';
 import { trpc, type RouterOutputs } from '@/lib/trpc';
 
 import type { TripActivity } from './useTrip';
@@ -32,6 +33,7 @@ export function useReplacePlace(tripId: string) {
   const mutation = useMutation(
     trpc.discovery.replaceActivity.mutationOptions({
       onSuccess: async () => {
+        track('activity_replaced');
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
         await queryClient.invalidateQueries({
           queryKey: trpc.discovery.getTrip.queryKey({ tripId }),

@@ -2,6 +2,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { resetAnalytics, track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { queryClient, trpcClient } from '@/lib/trpc';
 
@@ -77,7 +78,11 @@ export function useDeleteAccount({ onDeleted }: { onDeleted: () => void }) {
     }
 
     setOutcome(result);
-    if (result.status === 'deleted') onDeleted();
+    if (result.status === 'deleted') {
+      track('account_deleted');
+      resetAnalytics();
+      onDeleted();
+    }
   };
 
   return {
