@@ -8,6 +8,7 @@ import {
   deleteAccount,
   isSessionFresh,
 } from '../../lib/account/deleteAccount.js';
+import { softDeleteTrips } from '../../lib/account/trips.js';
 import { revokeAppleAccess } from '../../lib/apple/revoke.js';
 import { findAppleAccount } from '../../lib/apple/storedToken.js';
 import { activity, discoveryContent, swipes, trip, tripDay, user } from '../../lib/tables.js';
@@ -187,19 +188,15 @@ export const userRouter = createTRPCRouter({
   deleteTrip: protectedProcedure
     .input(z.object({ tripId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const [deletedTrip] = await ctx.db
-        .update(trip)
-        .set({ deletedAt: new Date(), updatedAt: new Date() })
-        .where(
-          and(
-            eq(trip.id, input.tripId),
-            eq(trip.userId, ctx.user.id),
-            // A group trip has members: only group.deleteGroupTrip may remove it.
-            eq(trip.isGroup, false),
-            isNull(trip.deletedAt),
-          ),
-        )
-        .returning({ id: trip.id });
+      const [deletedTrip] = await softDeleteTrips(
+        ctx.db,
+        and(
+          eq(trip.id, input.tripId),
+          eq(trip.userId, ctx.user.id),
+          // A group trip has members: only group.deleteGroupTrip may remove it.
+          eq(trip.isGroup, false),
+        ),
+      );
 
       if (!deletedTrip) {
         throw new TRPCError({

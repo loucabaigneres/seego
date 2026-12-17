@@ -3,6 +3,7 @@ import { TRPCError } from '@trpc/server';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { softDeleteTrips } from '../../lib/account/trips.js';
 import type { Context } from '../context.js';
 import { createTRPCRouter, protectedProcedure } from '../init.js';
 import { tripTitleSchema } from '../schemas/trip.js';
@@ -367,10 +368,7 @@ export const groupRouter = createTRPCRouter({
 
       // Soft delete, like user.deleteTrip: the trip and its members stay in the database, hidden
       // everywhere by `deleted_at` (findMembership ignores the trip from now on).
-      await ctx.db
-        .update(trip)
-        .set({ deletedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(trip.id, input.tripId), isNull(trip.deletedAt)));
+      await softDeleteTrips(ctx.db, eq(trip.id, input.tripId));
 
       return { success: true };
     }),

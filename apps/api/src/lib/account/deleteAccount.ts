@@ -1,166 +1,34 @@
 import { schema } from '@seego/database';
-import { and, asc, eq, inArray, like, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { db as appDb } from '../db.js';
+import {
+  ACCOUNT_DELETED_REASON,
+  anonymizedUser,
+  deleteOwnedPlaces,
+  deleteVerifications,
+} from './anonymize.js';
+import {
+  clearSensitiveTripData,
+  detachTripsFromOwner,
+  planOwnedTrips,
+  softDeleteTrips,
+} from './trips.js';
 
 const {
   account,
   accountErasure,
-  activity,
   importedInspiration,
   legacyDiscoveryContent,
   paymentTransaction,
-  placeDetails,
-  places,
   session,
   swipes,
   trip,
   tripMembers,
   user,
-  verification,
+  userOnboarding,
 } = schema;
 
 type Database = typeof appDb;
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
-
-export interface OwnedTrip {
-  id: string;
-}
-
-export interface OtherMember {
-  tripId: string;
-  userId: string;
-  joinedAt: Date;
-}
-
-export interface OwnedTripsPlan {
-  /** Group trips other members still use: they get a new owner. */
-  transfers: { tripId: string; newOwnerId: string }[];
-  /** Trips nobody else is in: soft-deleted with the account (kept, hidden by `deleted_at`). */
-  deletions: string[];
-}
-
-/**
- * What happens to the trips the deleted user owns: a trip with other members goes to the member
- * who joined first, so they keep it; any other trip is soft-deleted.
- */
-export function planOwnedTrips(owned: OwnedTrip[], otherMembers: OtherMember[]): OwnedTripsPlan {
-  const plan: OwnedTripsPlan = { transfers: [], deletions: [] };
-  for (const { id } of owned) {
-    const [heir] = otherMembers
-      .filter((member) => member.tripId === id)
-      .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime());
-    if (heir) plan.transfers.push({ tripId: id, newOwnerId: heir.userId });
-    else plan.deletions.push(id);
-  }
-  return plan;
-}
-
-/**
- * Soft-deletes trips: they stay in the database with their days, activities and documents, hidden
- * everywhere by `deleted_at` (a trip already deleted keeps its date).
- */
-async function softDeleteTrips(tx: Transaction, tripIds: string[]) {
-  if (tripIds.length === 0) return;
-  await tx
-    .update(trip)
-    .set({ deletedAt: sql`coalesce(${trip.deletedAt}, now())`, updatedAt: new Date() })
-    .where(inArray(trip.id, tripIds));
-}
-
-/** Health and diet answers of the trips the user filled in: never kept after the account. */
-async function clearSensitiveTripData(tx: Transaction, tripIds: string[]) {
-  if (tripIds.length === 0) return;
-  await tx
-    .update(trip)
-    .set({ dietaryRestrictions: null, medicalConditions: null })
-    .where(inArray(trip.id, tripIds));
-}
-
-/** `ban_reason` of an anonymised account: marks it, and Better Auth refuses any sign-in. */
-export const ACCOUNT_DELETED_REASON = 'account_deleted';
-
-/** Name shown wherever an anonymised account still appears. */
-export const DELETED_USER_NAME = 'Utilisateur supprimé';
-
-/**
- * The `user` row once anonymised: nothing left that identifies the person. The e-mail stays unique
- * (`.invalid` is a reserved domain, it can never receive mail) and frees the real address for a
- * new account.
- */
-export function anonymizedUser(userId: string, now: Date = new Date()) {
-  return {
-    name: DELETED_USER_NAME,
-    email: `deleted-${userId}@deleted.invalid`,
-    emailVerified: false,
-    image: null,
-    role: 'traveler',
-    banned: true,
-    banReason: ACCOUNT_DELETED_REASON,
-    banExpires: null,
-    updatedAt: now,
-  };
-}
-
-/**
- * Places the user imported from inspirations are private to them: deleted, except those another
- * user's trip or swipe still points to, which are detached instead (they stay inactive, out of
- * the catalogue) so nobody else's itinerary breaks.
- */
-async function deleteOwnedPlaces(tx: Transaction, userId: string) {
-  const owned = await tx
-    .select({ id: places.id })
-    .from(places)
-    .where(eq(places.ownerUserId, userId));
-  const ownedIds = owned.map((place) => place.id);
-  if (ownedIds.length === 0) return;
-
-  const usedByActivities = await tx
-    .selectDistinct({ id: activity.discoveryContentId })
-    .from(activity)
-    .where(inArray(activity.discoveryContentId, ownedIds));
-  const usedBySwipes = await tx
-    .selectDistinct({ id: swipes.discoveryContentId })
-    .from(swipes)
-    .where(inArray(swipes.discoveryContentId, ownedIds));
-  const stillUsed = new Set(
-    [...usedByActivities, ...usedBySwipes].map((row) => row.id).filter((id) => id !== null),
-  );
-
-  const toDelete = ownedIds.filter((id) => !stillUsed.has(id));
-  if (toDelete.length > 0) await tx.delete(places).where(inArray(places.id, toDelete));
-  if (stillUsed.size > 0) {
-    const kept = [...stillUsed];
-    // Nothing left that points to the user: the owner, the source URL (`imported:<userId>:<key>`,
-    // see importedPlaces.ts) and the owner and URL of the migrated original row.
-    await tx
-      .update(places)
-      .set({ ownerUserId: null, sourceUrl: sql`'deleted-import:' || ${places.id}` })
-      .where(inArray(places.id, kept));
-    await tx
-      .update(placeDetails)
-      .set({ details: sql`${placeDetails.details} #- '{legacy,owner_user_id}' #- '{legacy,url}'` })
-      .where(inArray(placeDetails.placeId, kept));
-  }
-}
-
-/** Better Auth's e-mail code types (`emailOTP` plugin), stored as `<type>-otp-<email>`. */
-const OTP_TYPES = ['email-verification', 'sign-in', 'forget-password', 'change-email'] as const;
-
-/**
- * Pending codes and links: the e-mail codes of this exact address, and the password reset links
- * (`reset-password:<token>`, the user ID in `value`).
- */
-async function deleteVerifications(tx: Transaction, userId: string, email: string) {
-  await tx.delete(verification).where(
-    or(
-      inArray(
-        verification.identifier,
-        OTP_TYPES.map((type) => `${type}-otp-${email}`),
-      ),
-      and(like(verification.identifier, 'reset-password:%'), eq(verification.value, userId)),
-    ),
-  );
-}
 
 /** Lock key serialising account deletions (an arbitrary constant, used nowhere else). */
 const ACCOUNT_DELETION_LOCK = 875_000_001;
@@ -185,11 +53,12 @@ export interface DeleteAccountResult {
  * Deletes a user's account (GDPR right to erasure, App Store guideline 5.1.1(v)) in one
  * transaction: either everything is done or nothing is.
  *
- * The `user` row is anonymised, not deleted, so the user's trips stay in the database: soft-deleted
- * (`deleted_at`), still pointing to that anonymous row, without their health and diet answers.
- * Group trips other members use are handed over. Everything else that identifies the person is
- * erased: sign-in methods, sessions, swipes, imported inspirations and places, payments, pending
- * codes, and their memberships in other people's trips.
+ * The `user` row is anonymised, not deleted, so the user's trips stay in the database to analyse
+ * and improve Seego: soft-deleted (`deleted_at`), without their health and diet answers, and
+ * detached from the person (a random owner ID each, no membership left). Group trips other
+ * members use are handed over. Everything else that identifies the person is erased: sign-in
+ * methods, sessions, swipes, quiz answers, imported inspirations and places, payments, pending
+ * codes, and their memberships in trips.
  *
  * The user ID is recorded in `privacy.account_erasure`, out of the backups, so that a restore can
  * run this again for every account deleted since the backup. Idempotent: an absent or already
@@ -242,17 +111,17 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
       if (promoted.length === 0) throw new Error(`Trip ${tripId}: heir ${newOwnerId} not found`);
       await tx.update(trip).set({ userId: newOwnerId }).where(eq(trip.id, tripId));
     }
-    await softDeleteTrips(tx, plan.deletions);
+    await softDeleteTrips(tx, inArray(trip.id, plan.deletions));
     await clearSensitiveTripData(tx, ownedIds);
-    // Memberships in other people's trips (and in the trips just handed over) go; the ones of the
-    // soft-deleted trips stay with them.
-    await tx
-      .delete(tripMembers)
-      .where(
-        plan.deletions.length === 0
-          ? eq(tripMembers.userId, userId)
-          : and(eq(tripMembers.userId, userId), notInArray(tripMembers.tripId, plan.deletions)),
-      );
+    // The trips that stay (soft-deleted now or before) no longer point to the person: no owner ID,
+    // no membership, no quiz answers (the cascade of the `user` row no longer fires).
+    const handedOver = new Set(plan.transfers.map((transfer) => transfer.tripId));
+    await detachTripsFromOwner(
+      tx,
+      ownedIds.filter((id) => !handedOver.has(id)),
+    );
+    await tx.delete(tripMembers).where(eq(tripMembers.userId, userId));
+    await tx.delete(userOnboarding).where(eq(userOnboarding.userId, userId));
 
     await tx.delete(swipes).where(eq(swipes.userId, userId));
     await tx.delete(importedInspiration).where(eq(importedInspiration.userId, userId));

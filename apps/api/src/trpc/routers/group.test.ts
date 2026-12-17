@@ -35,7 +35,9 @@ function callerWith(db: Record<string, unknown>) {
 /** A db whose caller has this membership (or none) on the trip. */
 function dbWithMembership(role: 'owner' | 'member' | null) {
   const deleteWhere = vi.fn().mockResolvedValue(undefined);
-  const updateSet = vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) }));
+  const updateSet = vi.fn(() => ({
+    where: () => ({ returning: vi.fn().mockResolvedValue([{ id: TRIP_ID }]) }),
+  }));
   return {
     db: {
       // findMembership's live-trips subquery, only built here.
@@ -198,8 +200,13 @@ describe('deleteGroupTrip', () => {
     await expect(callerWith(db).group.deleteGroupTrip({ tripId: TRIP_ID })).resolves.toEqual({
       success: true,
     });
+    // The trip keeps its rows, but not the health and diet answers.
     expect(updateSet).toHaveBeenCalledWith(
-      expect.objectContaining({ deletedAt: expect.any(Date) }),
+      expect.objectContaining({
+        deletedAt: expect.any(Date),
+        dietaryRestrictions: null,
+        medicalConditions: null,
+      }),
     );
     expect(deleteWhere).not.toHaveBeenCalled();
   });

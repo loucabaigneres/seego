@@ -15,7 +15,8 @@
  */
 import { createClient, schema } from '@seego/database';
 import { and, asc, inArray, isNull, ne, or } from 'drizzle-orm';
-import { ACCOUNT_DELETED_REASON, deleteAccount } from '../lib/account/deleteAccount.js';
+import { ACCOUNT_DELETED_REASON } from '../lib/account/anonymize.js';
+import { deleteAccount } from '../lib/account/deleteAccount.js';
 
 const dryRun = process.argv.includes('--dry-run');
 const { DATABASE_URL } = process.env;
