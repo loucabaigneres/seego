@@ -14,20 +14,28 @@ export interface ActivityRowProps {
   activity: TripActivity;
   /** "Modifier", next to "Voir l'offre" (replace or move the place); also on a long press. */
   onEdit?: () => void;
+  /** A tap: the place's detail sheet. */
+  onOpen?: () => void;
 }
 
-/** A planned place: photo or category pictogram, category, name, address and its links. */
-export function ActivityRow({ activity, onEdit }: ActivityRowProps) {
+/** A planned place: photo or category pictogram, category, name, address and its links; a tap opens its details. */
+export function ActivityRow({ activity, onEdit, onOpen }: ActivityRowProps) {
   const meta = categoryMeta(activity.category);
   const description = cleanDescription(activity.description);
   const { sourceUrl } = activity;
 
   return (
     <Pressable
+      role={onOpen ? 'button' : undefined}
+      onPress={onOpen}
       onLongPress={onEdit}
-      disabled={!onEdit}
-      accessibilityHint={onEdit ? 'Appui long pour modifier ce lieu' : undefined}
-      className="flex-row gap-3 rounded-field bg-surface p-3"
+      disabled={!onEdit && !onOpen}
+      accessibilityHint={
+        [onOpen && 'Touche pour voir le détail', onEdit && 'appui long pour modifier ce lieu']
+          .filter(Boolean)
+          .join(', ') || undefined
+      }
+      className="flex-row gap-3 rounded-field bg-surface p-3 active:opacity-90"
     >
       <View
         className="size-16 items-center justify-center overflow-hidden rounded-xl"

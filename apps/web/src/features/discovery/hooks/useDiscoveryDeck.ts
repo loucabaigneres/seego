@@ -15,7 +15,7 @@ import {
   toTravelers,
 } from '../lib/constraints';
 import { appendCards, DECK_SIZE } from '../lib/deck';
-import { photosOf } from '../lib/item';
+import { photosOf } from '@/lib/place';
 import type {
   DiscoveryItem,
   DragState,

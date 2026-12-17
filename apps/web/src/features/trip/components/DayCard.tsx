@@ -10,9 +10,12 @@ export function DayCard({
   onReplace,
   move,
   onAdd,
+  onOpen,
   edit,
 }: {
   day: Day
+  /** Opens the detail sheet of a place; omitted while editing. */
+  onOpen?: (activity: Activity) => void
   /** Opens the replacement pop-up; omitted while editing. */
   onReplace?: (activity: Activity) => void
   /** "Déplacer vers…" outside edit mode: every itinerary day (this one is left out here). */
@@ -84,6 +87,7 @@ export function DayCard({
               key={act.id}
               activity={act}
               index={idx}
+              onOpen={onOpen && (() => onOpen(act))}
               action={
                 edit ? (
                   <EditControls

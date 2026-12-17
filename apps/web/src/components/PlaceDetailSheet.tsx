@@ -1,14 +1,25 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { useEntrance } from '../hooks/useEntrance'
-import { useLockBodyScroll } from '../hooks/useLockBodyScroll'
-import { CATEGORY_LABELS, category, cleanDesc, hostnameOf, photosOf, subcategories } from '../lib/item'
-import type { DiscoveryItem } from '../types'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEntrance } from '@/hooks/useEntrance'
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
+import { CATEGORY_LABELS, category, cleanDesc, hostnameOf, photosOf, subcategories } from '@/lib/place'
 
-interface DetailSheetProps {
-  item: DiscoveryItem
+/** A swipe deck place, or a planned one (fewer fields without a catalogue entry). */
+export interface PlaceInfo {
+  name: string | null
+  description: string | null
+  url: string | null
+  city: string | null
+  country: string | null
+  tags: { [key: string]: unknown } | null
+  mainMediaUrl: string | null
+  carousselUrls: string[] | null
+}
+
+interface PlaceDetailSheetProps {
+  place: PlaceInfo
   onClose: () => void
-  onLike: () => void
-  onSkip: () => void
+  /** The actions under the details (e.g. "Passer" / "J'adore"). */
+  footer: ReactNode
 }
 
 function scrollGallery(el: HTMLDivElement | null, direction: 1 | -1) {
@@ -18,7 +29,7 @@ function scrollGallery(el: HTMLDivElement | null, direction: 1 | -1) {
 }
 
 /** Full details of a place: photo gallery, description, tags and offer link. */
-export function DetailSheet({ item, onClose, onLike, onSkip }: DetailSheetProps) {
+export function PlaceDetailSheet({ place: item, onClose, footer }: PlaceDetailSheetProps) {
   const photos = photosOf(item)
   const [active, setActive] = useState(0)
   const [expanded, setExpanded] = useState(false)
@@ -32,7 +43,7 @@ export function DetailSheet({ item, onClose, onLike, onSkip }: DetailSheetProps)
   const isLongDescription = description.length > 260
   const priceTag = item.tags?.price
   const price = typeof priceTag === 'string' && priceTag.trim() ? priceTag : null
-  const place = [item.city, item.country].filter(Boolean).join(', ')
+  const location = [item.city, item.country].filter(Boolean).join(', ')
   const offerHost = hostnameOf(item.url)
 
   useLockBodyScroll()
@@ -40,10 +51,11 @@ export function DetailSheet({ item, onClose, onLike, onSkip }: DetailSheetProps)
     function onKey(e: KeyboardEvent) {
       if (e.key === 'ArrowRight') scrollGallery(galleryRef.current, 1)
       if (e.key === 'ArrowLeft') scrollGallery(galleryRef.current, -1)
+      if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [onClose])
 
   function onGalleryScroll() {
     const el = galleryRef.current
@@ -67,7 +79,8 @@ export function DetailSheet({ item, onClose, onLike, onSkip }: DetailSheetProps)
         onClick={(e) => e.stopPropagation()}
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-none">
-          <div className="relative h-72 bg-ink sm:h-80">
+          {/* No photo (a place without a catalogue entry): a plain band holding the close button. */}
+          <div className={`relative ${photos.length > 0 ? 'h-72 bg-ink sm:h-80' : 'h-16 bg-surface'}`}>
             <div
               ref={galleryRef}
               onScroll={onGalleryScroll}
@@ -77,7 +90,7 @@ export function DetailSheet({ item, onClose, onLike, onSkip }: DetailSheetProps)
                 <img
                   key={src}
                   src={src}
-                  alt={i === 0 ? (item.locationName ?? '') : ''}
+                  alt={i === 0 ? (item.name ?? '') : ''}
                   loading={i === 0 ? 'eager' : 'lazy'}
                   draggable={false}
                   className="h-full w-full shrink-0 snap-center object-cover"
@@ -145,16 +158,16 @@ export function DetailSheet({ item, onClose, onLike, onSkip }: DetailSheetProps)
 
           <div className="space-y-6 px-5 pb-6 pt-5">
             <header>
-              {place && (
+              {location && (
                 <p className="flex items-center gap-1.5 text-sm font-medium text-brand">
                   <svg className="h-4 w-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
                     <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
                   </svg>
-                  {place}
+                  {location}
                 </p>
               )}
               <h2 id={titleId} className="mt-1.5 text-[26px] font-display font-normal leading-tight text-ink">
-                {item.locationName}
+                {item.name}
               </h2>
               {(cat || price) && (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -231,26 +244,7 @@ export function DetailSheet({ item, onClose, onLike, onSkip }: DetailSheetProps)
         </div>
 
         <div className="grid grid-cols-2 gap-3 border-t border-line-strong/70 bg-background px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-          <button
-            type="button"
-            onClick={onSkip}
-            className="flex h-13 items-center justify-center gap-2 rounded-2xl border border-line-strong bg-background py-3.5 text-sm font-semibold text-ink transition hover:border-brand hover:text-brand active:scale-95"
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
-            Passer
-          </button>
-          <button
-            type="button"
-            onClick={onLike}
-            className="flex h-13 items-center justify-center gap-2 rounded-2xl bg-brand py-3.5 text-sm font-semibold text-accent shadow-lg shadow-brand/25 transition hover:brightness-105 active:scale-95"
-          >
-            <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-            </svg>
-            J'adore
-          </button>
+          {footer}
         </div>
       </div>
     </div>

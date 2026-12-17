@@ -21,6 +21,8 @@ export interface DayTimelineProps {
   edit?: { day: DayEdit; canChangeDay: boolean; changedIds: Set<string> };
   /** Outside edit mode: "Modifier" on the place at that step (replace or move it). */
   onEditPlace?: (activity: TripActivity, step: number) => void;
+  /** Outside edit mode: a tap on the place at that step opens its details. */
+  onOpenPlace?: (activity: TripActivity, step: number) => void;
   /** Outside edit mode: "Ajouter un lieu" under the day's last step. */
   onAdd?: () => void;
   /** "Modifier" next to the day's title: starts editing the whole planning. */
@@ -28,7 +30,14 @@ export interface DayTimelineProps {
 }
 
 /** One itinerary day as a vertical route: numbered stops joined by a line. */
-export function DayTimeline({ day, edit, onEditPlace, onAdd, onEdit }: DayTimelineProps) {
+export function DayTimeline({
+  day,
+  edit,
+  onEditPlace,
+  onOpenPlace,
+  onAdd,
+  onEdit,
+}: DayTimelineProps) {
   const activities = edit ? day.activities : inPlanningOrder(day.activities);
   const date = formatDate(day.targetDate, 'long');
   const summary = daySummary(day.activities);
@@ -83,6 +92,7 @@ export function DayTimeline({ day, edit, onEditPlace, onAdd, onEdit }: DayTimeli
                   <ActivityRow
                     activity={activity}
                     onEdit={onEditPlace && (() => onEditPlace(activity, index + 1))}
+                    onOpen={onOpenPlace && (() => onOpenPlace(activity, index + 1))}
                   />
                 </View>
               </View>

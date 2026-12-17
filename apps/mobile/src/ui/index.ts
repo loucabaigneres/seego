@@ -16,6 +16,7 @@ export { IconButton } from './IconButton';
 export { Notice } from './Notice';
 export { NumberStepper } from './NumberStepper';
 export { PhotoScrim } from './PhotoScrim';
+export { PlaceDetails, type PlaceInfo } from './PlaceDetails';
 export { ProgressBar } from './ProgressBar';
 export { Reveal } from './Reveal';
 export { SCREEN_PADDING, Screen } from './Screen';

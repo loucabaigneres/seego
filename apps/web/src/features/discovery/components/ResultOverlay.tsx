@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import { useEntrance } from '../hooks/useEntrance'
-import { useLockBodyScroll } from '../hooks/useLockBodyScroll'
+import { useEntrance } from '@/hooks/useEntrance'
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { COUNTRY_FLAGS, relaxedSentence, undecidedSentence } from '../lib/recommendation'
 import type { Destination, DestinationResult, LikedPlace, SaveState, SummaryState } from '../types'
 import { ResultState } from './ResultState'

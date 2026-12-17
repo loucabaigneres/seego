@@ -1,3 +1,4 @@
+import type { DiscoveryTags } from '@seego/database';
 import type { TRPCRouterRecord } from '@trpc/server';
 import { TRPCError } from '@trpc/server';
 import { and, asc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
@@ -427,6 +428,10 @@ export const itineraryRouter = {
           activityCoordinates: activity.coordinates,
           mainMediaUrl: discoveryContent.mainMediaUrl,
           sourceUrl: discoveryContent.url,
+          carousselUrls: discoveryContent.carousselUrls,
+          city: discoveryContent.city,
+          country: discoveryContent.country,
+          tags: discoveryContent.tags,
           discoveryContentId: activity.discoveryContentId,
           dbCategory: sql<string | null>`${discoveryContent.tags}->>'category'`,
         })
@@ -450,6 +455,11 @@ export const itineraryRouter = {
           orderIndex: number;
           mainMediaUrl: string | null;
           sourceUrl: string | null;
+          // Detail sheet of the planning: null for a place without a catalogue entry.
+          carousselUrls: string[] | null;
+          city: string | null;
+          country: string | null;
+          tags: DiscoveryTags | null;
           discoveryContentId: string | null;
           category: string | null;
         }>;
@@ -476,6 +486,10 @@ export const itineraryRouter = {
             orderIndex: row.activityOrderIndex ?? 0,
             mainMediaUrl: row.mainMediaUrl,
             sourceUrl: row.sourceUrl,
+            carousselUrls: row.carousselUrls,
+            city: row.city,
+            country: row.country,
+            tags: row.tags,
             discoveryContentId: row.discoveryContentId,
             category: row.dbCategory ?? null,
           });

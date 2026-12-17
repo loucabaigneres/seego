@@ -1,8 +1,10 @@
+import { PlaceDetailSheet } from '@/components/PlaceDetailSheet'
 import { GroupTripInviteCard } from '@/features/group-trip/components/GroupTripInviteCard'
 import { DayCard } from '@/features/trip/components/DayCard'
 import { EditActionBar } from '@/features/trip/components/EditActionBar'
 import { GenerateItineraryCard } from '@/features/trip/components/GenerateItineraryCard'
 import { ItineraryHeader } from '@/features/trip/components/ItineraryHeader'
+import { PlaceDetailActions } from '@/features/trip/components/PlaceDetailActions'
 import { ReplacePlaceModal } from '@/features/trip/components/ReplacePlaceModal'
 import { SaveTripSection } from '@/features/trip/components/SaveTripSection'
 import { TripFilters } from '@/features/trip/components/TripFilters'
@@ -12,6 +14,7 @@ import { GeneratingCard, TripLoading, TripNotFound } from '@/features/trip/compo
 import { useTrip } from '@/features/trip/hooks/useTrip'
 import { filterDays } from '@/features/trip/lib/filterDays'
 import { heroImageOf, plannedCount, splitTripDays } from '@/features/trip/lib/tripDays'
+import type { Activity } from '@/features/trip/types'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
@@ -36,6 +39,8 @@ function TripPage() {
 
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  /** The place whose detail sheet is open. */
+  const [openPlace, setOpenPlace] = useState<Activity | null>(null)
 
   if (query.isPending) return <TripLoading />
   if (query.isError) return <TripNotFound />
@@ -146,6 +151,7 @@ function TripPage() {
                     onReplace={isEditing ? undefined : replace.open}
                     move={isEditing ? undefined : { days: itineraryDays, onMove: (activityId, targetDayId) => quickMove.run(day.id, activityId, targetDayId) }}
                     onAdd={isEditing ? undefined : () => replace.openAdd(day)}
+                    onOpen={isEditing ? undefined : setOpenPlace}
                     edit={edit.draft ? { days: edit.draft, ...edit.editDay(day.id) } : undefined}
                   />
                 ))}
@@ -171,6 +177,21 @@ function TripPage() {
         {generate.isPending && <GeneratingCard />}
       </div>
 
+      {openPlace && (
+        <PlaceDetailSheet
+          place={{ ...openPlace, name: openPlace.title, url: openPlace.sourceUrl }}
+          onClose={() => setOpenPlace(null)}
+          footer={
+            <PlaceDetailActions
+              onClose={() => setOpenPlace(null)}
+              onReplace={() => {
+                setOpenPlace(null)
+                replace.open(openPlace)
+              }}
+            />
+          }
+        />
+      )}
       {replace.target && (
         <ReplacePlaceModal
           tripId={tripId}
