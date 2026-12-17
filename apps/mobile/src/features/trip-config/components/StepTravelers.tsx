@@ -7,7 +7,7 @@ import { UsersThreeIcon } from '@/ui/icons';
 import type { TripConfig } from '../hooks/useTripConfig';
 import { latestEndDate, TRAVELERS_RANGE } from '../lib/trip-config';
 
-export type StepProps = Pick<TripConfig, 'values' | 'errors' | 'dispatch'>;
+export type StepProps = Pick<TripConfig, 'values' | 'errors' | 'dispatch' | 'knownBudgetEur'>;
 
 export function StepTravelers({ values, errors, dispatch }: StepProps) {
   const { startDate, endDate } = values;

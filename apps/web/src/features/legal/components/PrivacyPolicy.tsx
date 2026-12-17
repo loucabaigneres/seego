@@ -1,5 +1,5 @@
-import { analyticsEnabled, resetConsent } from '@/lib/analytics';
 import { LEGAL } from '@/config/legal';
+import { analyticsEnabled, resetConsent } from '@/lib/analytics';
 import { LegalLayout, LegalList, LegalSection, MailLink, TermsLink } from './LegalLayout';
 
 export function PrivacyPolicy() {
@@ -26,8 +26,10 @@ export function PrivacyPolicy() {
         <p>
           <strong>Sans compte.</strong> Tu peux utiliser Seego sans t’inscrire. Ton navigateur
           reçoit alors un identifiant invité aléatoire, auquel sont rattachés tes réponses au
-          questionnaire, tes swipes et tes voyages. Si tu crées un compte ensuite, ces données y
-          sont transférées.
+          questionnaire et aux questions posées avant le swipe (mois, durée, budget, ville de
+          départ), tes swipes (lieux aimés ou passés, temps passé sur chaque carte, détails
+          ouverts), qui servent à trouver ta destination, et tes voyages. Si tu crées un compte
+          ensuite, ces données y sont transférées.
         </p>
         <p>
           <strong>Ton compte.</strong> Ton nom, ton adresse e-mail, ton mot de passe (enregistré
@@ -189,7 +191,7 @@ export function PrivacyPolicy() {
       <LegalSection title="6. Durée de conservation">
         <LegalList
           items={[
-            'Compte, préférences (réponses au questionnaire) et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
+            'Compte, préférences (réponses au questionnaire), swipes et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
             'Voyages que tu supprimes : ils ne sont plus visibles, ni par toi ni par les membres du groupe, mais restent enregistrés 24 mois à compter de leur suppression pour analyser l’usage de Seego (voir la section 3). Les informations de santé et d’alimentation sont effacées dès la suppression du voyage. Tant que ton compte existe, le voyage reste rattaché à lui. Au bout de 24 mois, le voyage est anonymisé : ce qui peut te relier à lui (titre, textes libres, âges, participants, documents, identifiant) est effacé et les dates sont ramenées au mois. Il ne reste que des informations générales (destination, durée, intensité, nombre de personnes, lieux visités), sans aucun lien avec toi, conservées sans limite de durée pour les statistiques.',
             'Quand tu supprimes ton compte : ton compte est anonymisé (nom, adresse e-mail, photo et informations de connexion effacés) et tes voyages conservés sont détachés de toi, sans plus aucun lien avec ton compte ni avec ton profil de mesure d’audience. Un lieu que tu as importé et ajouté à un voyage reste avec ce voyage, lui aussi sans lien avec toi.',
             'Sauvegardes de la base de données : 30 jours. Après la suppression de ton compte, tes données peuvent y rester jusqu’à 30 jours, chiffrées et utilisées seulement pour restaurer le service en cas d’incident ; si une sauvegarde est restaurée, ton compte est supprimé et anonymisé à nouveau avant la remise en service.',
@@ -204,9 +206,11 @@ export function PrivacyPolicy() {
 
       <LegalSection title="7. Cookies et stockage local">
         <p>
-          Certains éléments sont indispensables au fonctionnement de l’application et ne nécessitent
-          pas ton accord : le cookie de session qui te garde connecté, et l’identifiant invité
-          enregistré dans le stockage local de ton navigateur.
+          Certains éléments sont indispensables au fonctionnement de l’application et ne
+          nécessitent pas ton accord : le cookie de session qui te garde connecté, et
+          l’identifiant invité enregistré dans le stockage local de ton navigateur. Si tu arrives
+          par le lien de parrainage d’un inscrit, son code y est aussi gardé, 30 jours au plus, le
+          temps que tu crées ton compte.
         </p>
         <p>
           Aucun cookie de mesure d’audience n’est déposé sans ton accord : tant que tu n’as pas

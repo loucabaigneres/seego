@@ -17,6 +17,9 @@ import {
 const {
   account,
   accountErasure,
+  activity,
+  discoverySessions,
+  generatedDocument,
   importedInspiration,
   legacyDiscoveryContent,
   paymentTransaction,
@@ -124,6 +127,8 @@ export async function deleteAccount(db: Database, userId: string): Promise<Delet
     await tx.delete(userOnboarding).where(eq(userOnboarding.userId, userId));
 
     await tx.delete(swipes).where(eq(swipes.userId, userId));
+    // Swipe sessions (their swipes follow by cascade), group trips handed over included.
+    await tx.delete(discoverySessions).where(eq(discoverySessions.userId, userId));
     await tx.delete(importedInspiration).where(eq(importedInspiration.userId, userId));
     await tx.delete(paymentTransaction).where(eq(paymentTransaction.userId, userId));
     await deleteOwnedPlaces(tx, userId);

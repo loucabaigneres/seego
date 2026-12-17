@@ -16,6 +16,7 @@ import { Route as AuthedAdminsRouteImport } from './routes/_authed/admins';
 import { Route as AuthedCatalogRouteImport } from './routes/_authed/catalog';
 import { Route as AuthedEmailsRouteImport } from './routes/_authed/emails';
 import { Route as AuthedWaitlistRouteImport } from './routes/_authed/waitlist';
+import { Route as AuthedEmailsTemplateIdRouteImport } from './routes/_authed/emails_.$templateId';
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -51,6 +52,11 @@ const AuthedWaitlistRoute = AuthedWaitlistRouteImport.update({
   path: '/waitlist',
   getParentRoute: () => AuthedRoute,
 } as any);
+const AuthedEmailsTemplateIdRoute = AuthedEmailsTemplateIdRouteImport.update({
+  id: '/emails_/$templateId',
+  path: '/emails/$templateId',
+  getParentRoute: () => AuthedRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute;
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/catalog': typeof AuthedCatalogRoute;
   '/emails': typeof AuthedEmailsRoute;
   '/waitlist': typeof AuthedWaitlistRoute;
+  '/emails/$templateId': typeof AuthedEmailsTemplateIdRoute;
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute;
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/emails': typeof AuthedEmailsRoute;
   '/waitlist': typeof AuthedWaitlistRoute;
   '/': typeof AuthedIndexRoute;
+  '/emails/$templateId': typeof AuthedEmailsTemplateIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -77,12 +85,14 @@ export interface FileRoutesById {
   '/_authed/emails': typeof AuthedEmailsRoute;
   '/_authed/waitlist': typeof AuthedWaitlistRoute;
   '/_authed/': typeof AuthedIndexRoute;
+  '/_authed/emails_/$templateId': typeof AuthedEmailsTemplateIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: '/' | '/login' | '/admins' | '/catalog' | '/emails' | '/waitlist';
+  fullPaths:
+    '/' | '/login' | '/admins' | '/catalog' | '/emails' | '/waitlist' | '/emails/$templateId';
   fileRoutesByTo: FileRoutesByTo;
-  to: '/login' | '/admins' | '/catalog' | '/emails' | '/waitlist' | '/';
+  to: '/login' | '/admins' | '/catalog' | '/emails' | '/waitlist' | '/' | '/emails/$templateId';
   id:
     | '__root__'
     | '/_authed'
@@ -91,7 +101,8 @@ export interface FileRouteTypes {
     | '/_authed/catalog'
     | '/_authed/emails'
     | '/_authed/waitlist'
-    | '/_authed/';
+    | '/_authed/'
+    | '/_authed/emails_/$templateId';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -150,6 +161,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedWaitlistRouteImport;
       parentRoute: typeof AuthedRoute;
     };
+    '/_authed/emails_/$templateId': {
+      id: '/_authed/emails_/$templateId';
+      path: '/emails/$templateId';
+      fullPath: '/emails/$templateId';
+      preLoaderRoute: typeof AuthedEmailsTemplateIdRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
   }
 }
 
@@ -159,6 +177,7 @@ interface AuthedRouteChildren {
   AuthedEmailsRoute: typeof AuthedEmailsRoute;
   AuthedWaitlistRoute: typeof AuthedWaitlistRoute;
   AuthedIndexRoute: typeof AuthedIndexRoute;
+  AuthedEmailsTemplateIdRoute: typeof AuthedEmailsTemplateIdRoute;
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -167,6 +186,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedEmailsRoute: AuthedEmailsRoute,
   AuthedWaitlistRoute: AuthedWaitlistRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedEmailsTemplateIdRoute: AuthedEmailsTemplateIdRoute,
 };
 
 const AuthedRouteWithChildren = AuthedRoute._addFileChildren(AuthedRouteChildren);
