@@ -200,7 +200,9 @@ export function PrivacyPolicy() {
         <p>
           Certains éléments sont indispensables au fonctionnement de l’application et ne
           nécessitent pas ton accord : le cookie de session qui te garde connecté, et
-          l’identifiant invité enregistré dans le stockage local de ton navigateur.
+          l’identifiant invité enregistré dans le stockage local de ton navigateur. Si tu arrives
+          par le lien de parrainage d’un inscrit, son code y est aussi gardé, 30 jours au plus, le
+          temps que tu crées ton compte.
         </p>
         <p>
           Aucun cookie de mesure d’audience n’est déposé sans ton accord : tant que tu n’as pas

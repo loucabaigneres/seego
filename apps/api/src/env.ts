@@ -53,6 +53,10 @@ const envSchema = z.object({
   // to Resend contacts (staging and local addresses must stay out of the real audience) and
   // the admin campaign tools are disabled.
   RESEND_WAITLIST_SEGMENT_ID: z.uuid().optional(),
+  // Newsletter mascot: shown in every newsletter ("Le mot de <name>") when both are set.
+  // The image must be public over https (e.g. https://www.seego.fr/mascotte.png), square.
+  MASCOT_NAME: z.string().trim().min(1).max(40).optional(),
+  MASCOT_IMAGE_URL: z.url().startsWith('https://').optional(),
   // Signing secret of the Resend webhook pointing at POST /webhooks/resend (contact opt-outs).
   RESEND_WEBHOOK_SECRET: z
     .string()
