@@ -2,10 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
-import type { Swipe } from '../lib/deck';
+import { likeCount, type Swipe } from '../lib/deck';
 import { bestDestination } from '../lib/recommendation';
+
+/** Event properties: how many places were liked and skipped. */
+function swipeCounts(swipes: Swipe[]) {
+  const likes = likeCount(swipes);
+  return { likes, skips: swipes.length - likes };
+}
 
 /** The destination computed from the swipes, and the trip created from it. */
 export function useDestinationResult(tripId: string, swipes: Swipe[]) {
@@ -21,15 +28,24 @@ export function useDestinationResult(tripId: string, swipes: Swipe[]) {
   const saveTrip = useMutation(
     trpc.discovery.saveTrip.mutationOptions({
       onSuccess: (data) => {
+        track('discovery_trip_saved', swipeCounts(swipes));
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
         router.push({ pathname: '/trip/configure', params: { tripId: data.tripId } });
       },
     }),
   );
 
+  const show = (trigger: 'goal' | 'manual', current: Swipe[]) => {
+    track('discovery_result_viewed', { ...swipeCounts(current), trigger });
+    setIsOpen(true);
+  };
+
   return {
     isOpen,
-    open: () => setIsOpen(true),
+    /** Opened by the user, from the header or the end of the deck. */
+    open: () => show('manual', swipes),
+    /** Opened by the last like needed, which `swipes` does not hold yet. */
+    openOnGoal: (current: Swipe[]) => show('goal', current),
     close: () => setIsOpen(false),
     destination: bestDestination(recommendation.data),
     confidence: recommendation.data?.confidence ?? 0,

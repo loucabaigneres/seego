@@ -4,7 +4,6 @@ import { KeyboardAvoidingView, View } from 'react-native';
 import { formatDate } from '@/domain/date';
 import { firstName } from '@/domain/group';
 import { tripDisplayTitle } from '@/domain/trip-summary';
-import { WEB_URL } from '@/env';
 import { colors } from '@seego/ui';
 import {
   Avatar,
@@ -25,7 +24,6 @@ import {
   CheckIcon,
   ClipboardTextIcon,
   InfoIcon,
-  LinkSimpleIcon,
   MapPinIcon,
   ShareNetworkIcon,
   SignOutIcon,
@@ -34,15 +32,13 @@ import {
 } from '@/ui/icons';
 
 import type { GroupMember, useGroupTrip } from '../hooks/useGroupTrip';
-import { inviteUrl } from '../lib/invite';
 import { RemoveMemberSheet } from './RemoveMemberSheet';
 
 type Group = ReturnType<typeof useGroupTrip>;
 
-/** Organizer: the code in large, its link, share it or make a new one. */
+/** Organizer: the code in large, share it or make a new one. */
 function InviteBlock({ group }: { group: Group }) {
   const { expired, hoursLeft } = group.status;
-  const link = group.code ? inviteUrl(WEB_URL, group.code).replace(/^https?:\/\//, '') : '';
 
   return (
     <View aria-label="Inviter des amis" className="gap-3 rounded-card bg-brand p-[18px]">
@@ -72,14 +68,6 @@ function InviteBlock({ group }: { group: Group }) {
           />
         )}
       </View>
-      {!expired && link !== '' && (
-        <View className="h-10 flex-row items-center gap-2 rounded-xl bg-ink-inverse/10 px-3">
-          <LinkSimpleIcon size={20} color={colors.accent} />
-          <Text variant="caption" tone="inverse" numberOfLines={1} className="flex-1 opacity-80">
-            {link}
-          </Text>
-        </View>
-      )}
       <View className="flex-row gap-2">
         {!expired && (
           <Button

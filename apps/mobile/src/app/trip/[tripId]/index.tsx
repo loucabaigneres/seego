@@ -87,6 +87,8 @@ function TripPage({ tripId }: { tripId: string }) {
         onScroll={selection.onScroll}
         // The map takes the drags; switching back to the itinerary gives them to the page again.
         scrollEnabled={!showMap}
+        // The map runs under the home indicator, down to the bottom of the screen.
+        edges={showMap ? ['top'] : undefined}
         footer={
           edit.isEditing && (
             <EditPlanningBar
@@ -126,6 +128,9 @@ function TripPage({ tripId }: { tripId: string }) {
 
         {isGenerated && (
           <ItineraryToolbar
+            // Leaving edit mode while scrolled changes the height above the sticky toolbar, and iOS
+            // then keeps it stuck mid-screen: a new key makes the ScrollView measure it again.
+            key={edit.isEditing ? 'editing' : 'viewing'}
             days={edit.draft ?? days.itinerary}
             stepCounts={edit.isEditing}
             selectedId={selection.selectedId}

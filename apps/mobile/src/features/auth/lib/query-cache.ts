@@ -1,3 +1,4 @@
+import { track } from '@/lib/analytics';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { queryClient, trpc, trpcClient } from '@/lib/trpc';
 
@@ -9,7 +10,8 @@ async function claimGuestTrips() {
   const guestId = await storage.get(STORAGE_KEYS.guestId);
   if (!guestId) return;
   try {
-    await trpcClient.user.claimGuestTrips.mutate({ guestId });
+    const { claimedTripsCount } = await trpcClient.user.claimGuestTrips.mutate({ guestId });
+    if (claimedTripsCount > 0) track('guest_trips_claimed', { count: claimedTripsCount });
     // A fresh guest id is created if the user signs out and starts a trip again.
     await storage.remove(STORAGE_KEYS.guestId);
     queryClient.removeQueries({ queryKey: ['guestId'] });

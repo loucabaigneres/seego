@@ -28,7 +28,7 @@ export const LEGAL = {
     en: 'The Seego team, reachable at contact@seego.fr',
   },
   contactEmail: 'contact@seego.fr',
-  lastUpdated: '2026-12-07',
+  lastUpdated: '2026-12-12',
 } as const;
 
 export const ROUTES = {

@@ -18,6 +18,9 @@ export interface AnalyticsEvents {
   waitlist_form_started: { position: string };
   waitlist_submit_failed: { position: string; reason: 'invalid_email' | 'server_error' };
   waitlist_joined: { position: string };
+  contact_form_started: Record<string, never>;
+  contact_submit_failed: { reason: 'invalid_input' | 'server_error' };
+  contact_sent: Record<string, never>;
   survey_clicked: Record<string, never>;
   faq_opened: { question: string; index: number };
   language_changed: { locale: string };
@@ -30,8 +33,9 @@ const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
 /**
- * Starts PostHog in opted-out mode: nothing is captured and no cookie/localStorage entry
- * is written until the visitor accepts the consent banner (GDPR / ePrivacy).
+ * Starts PostHog without cookie or localStorage entry until the visitor accepts the consent
+ * banner (GDPR / ePrivacy): until they answer, only page views are counted, anonymously
+ * (cookieless mode). After a refusal nothing is sent at all.
  */
 export function initAnalytics(): void {
   if (!analyticsEnabled || !posthogKey) return;
@@ -40,6 +44,10 @@ export function initAnalytics(): void {
     api_host: env.VITE_POSTHOG_HOST,
     defaults: '2026-01-30', // pageviews, autocapture and anonymous-profile defaults
     opt_out_capturing_by_default: true,
+    // Without consent, no cookie or local storage: PostHog hashes the visitor server-side, with a
+    // salt rotated daily. `before_send` below then keeps page views only, and nothing after a
+    // refusal. Requires cookieless mode to be enabled in the PostHog project settings.
+    cookieless_mode: 'on_reject',
     // Session replay is on in the shared PostHog project for the web app only: the landing
     // page's privacy policy does not cover it.
     disable_session_recording: true,
@@ -47,6 +55,9 @@ export function initAnalytics(): void {
     // page can share one PostHog project and still be told apart reliably, with the language
     // the page was shown in (<html lang>, kept in sync by the I18nProvider).
     before_send: (event) => {
+      const consent = posthog.get_explicit_consent_status();
+      if (consent === 'denied') return null;
+      if (consent === 'pending' && event?.event !== '$pageview') return null;
       if (event) {
         event.properties = {
           ...event.properties,

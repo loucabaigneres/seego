@@ -1,0 +1,25 @@
+import type { Messages } from '../../messages';
+
+export const contact: Messages['contact'] = {
+  eyebrow: 'Contact us',
+  title: 'A question, an idea, a partnership?',
+  body: 'Write to us: we read every message and reply by e-mail.',
+  subjectLabel: 'Subject',
+  subjectPlaceholder: 'A destination idea',
+  emailLabel: 'Your e-mail',
+  emailPlaceholder: 'you@email.com',
+  messageLabel: 'Your message',
+  messagePlaceholder: 'Tell us…',
+  submit: 'Send',
+  loading: 'Sending…',
+  subjectRequired: 'Please enter a subject.',
+  invalidEmail: 'Hmm, that e-mail address doesn’t look right.',
+  messageTooShort: 'Your message is a bit short (10 characters minimum).',
+  serverError: 'Oops, the message didn’t go through. Try again in a moment.',
+  sentTitle: 'Message sent!',
+  sentBody: 'Thanks, we’ll get back to you by e-mail very soon.',
+  sendAnother: 'Send another message',
+  noticeBefore: 'Your e-mail and message are only used to reply to you. More in our ',
+  noticeLink: 'privacy policy',
+  noticeAfter: '.',
+};

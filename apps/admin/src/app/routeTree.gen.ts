@@ -9,20 +9,21 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root';
-import { Route as LoginRouteImport } from './routes/login';
 import { Route as AuthedRouteImport } from './routes/_authed';
+import { Route as LoginRouteImport } from './routes/login';
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index';
-import { Route as AuthedWaitlistRouteImport } from './routes/_authed/waitlist';
-import { Route as AuthedEmailsRouteImport } from './routes/_authed/emails';
 import { Route as AuthedAdminsRouteImport } from './routes/_authed/admins';
+import { Route as AuthedCatalogRouteImport } from './routes/_authed/catalog';
+import { Route as AuthedEmailsRouteImport } from './routes/_authed/emails';
+import { Route as AuthedWaitlistRouteImport } from './routes/_authed/waitlist';
 
+const AuthedRoute = AuthedRouteImport.update({
+  id: '/_authed',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const AuthedRoute = AuthedRouteImport.update({
-  id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any);
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
@@ -30,9 +31,14 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedRoute,
 } as any);
-const AuthedWaitlistRoute = AuthedWaitlistRouteImport.update({
-  id: '/waitlist',
-  path: '/waitlist',
+const AuthedAdminsRoute = AuthedAdminsRouteImport.update({
+  id: '/admins',
+  path: '/admins',
+  getParentRoute: () => AuthedRoute,
+} as any);
+const AuthedCatalogRoute = AuthedCatalogRouteImport.update({
+  id: '/catalog',
+  path: '/catalog',
   getParentRoute: () => AuthedRoute,
 } as any);
 const AuthedEmailsRoute = AuthedEmailsRouteImport.update({
@@ -40,9 +46,9 @@ const AuthedEmailsRoute = AuthedEmailsRouteImport.update({
   path: '/emails',
   getParentRoute: () => AuthedRoute,
 } as any);
-const AuthedAdminsRoute = AuthedAdminsRouteImport.update({
-  id: '/admins',
-  path: '/admins',
+const AuthedWaitlistRoute = AuthedWaitlistRouteImport.update({
+  id: '/waitlist',
+  path: '/waitlist',
   getParentRoute: () => AuthedRoute,
 } as any);
 
@@ -50,12 +56,14 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute;
   '/login': typeof LoginRoute;
   '/admins': typeof AuthedAdminsRoute;
+  '/catalog': typeof AuthedCatalogRoute;
   '/emails': typeof AuthedEmailsRoute;
   '/waitlist': typeof AuthedWaitlistRoute;
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute;
   '/admins': typeof AuthedAdminsRoute;
+  '/catalog': typeof AuthedCatalogRoute;
   '/emails': typeof AuthedEmailsRoute;
   '/waitlist': typeof AuthedWaitlistRoute;
   '/': typeof AuthedIndexRoute;
@@ -65,20 +73,22 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren;
   '/login': typeof LoginRoute;
   '/_authed/admins': typeof AuthedAdminsRoute;
+  '/_authed/catalog': typeof AuthedCatalogRoute;
   '/_authed/emails': typeof AuthedEmailsRoute;
   '/_authed/waitlist': typeof AuthedWaitlistRoute;
   '/_authed/': typeof AuthedIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: '/' | '/login' | '/admins' | '/emails' | '/waitlist';
+  fullPaths: '/' | '/login' | '/admins' | '/catalog' | '/emails' | '/waitlist';
   fileRoutesByTo: FileRoutesByTo;
-  to: '/login' | '/admins' | '/emails' | '/waitlist' | '/';
+  to: '/login' | '/admins' | '/catalog' | '/emails' | '/waitlist' | '/';
   id:
     | '__root__'
     | '/_authed'
     | '/login'
     | '/_authed/admins'
+    | '/_authed/catalog'
     | '/_authed/emails'
     | '/_authed/waitlist'
     | '/_authed/';
@@ -91,18 +101,18 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/login': {
-      id: '/login';
-      path: '/login';
-      fullPath: '/login';
-      preLoaderRoute: typeof LoginRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
     '/_authed': {
       id: '/_authed';
       path: '';
       fullPath: '/';
       preLoaderRoute: typeof AuthedRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/login': {
+      id: '/login';
+      path: '/login';
+      fullPath: '/login';
+      preLoaderRoute: typeof LoginRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/_authed/': {
@@ -112,11 +122,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIndexRouteImport;
       parentRoute: typeof AuthedRoute;
     };
-    '/_authed/waitlist': {
-      id: '/_authed/waitlist';
-      path: '/waitlist';
-      fullPath: '/waitlist';
-      preLoaderRoute: typeof AuthedWaitlistRouteImport;
+    '/_authed/admins': {
+      id: '/_authed/admins';
+      path: '/admins';
+      fullPath: '/admins';
+      preLoaderRoute: typeof AuthedAdminsRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
+    '/_authed/catalog': {
+      id: '/_authed/catalog';
+      path: '/catalog';
+      fullPath: '/catalog';
+      preLoaderRoute: typeof AuthedCatalogRouteImport;
       parentRoute: typeof AuthedRoute;
     };
     '/_authed/emails': {
@@ -126,11 +143,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedEmailsRouteImport;
       parentRoute: typeof AuthedRoute;
     };
-    '/_authed/admins': {
-      id: '/_authed/admins';
-      path: '/admins';
-      fullPath: '/admins';
-      preLoaderRoute: typeof AuthedAdminsRouteImport;
+    '/_authed/waitlist': {
+      id: '/_authed/waitlist';
+      path: '/waitlist';
+      fullPath: '/waitlist';
+      preLoaderRoute: typeof AuthedWaitlistRouteImport;
       parentRoute: typeof AuthedRoute;
     };
   }
@@ -138,6 +155,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedRouteChildren {
   AuthedAdminsRoute: typeof AuthedAdminsRoute;
+  AuthedCatalogRoute: typeof AuthedCatalogRoute;
   AuthedEmailsRoute: typeof AuthedEmailsRoute;
   AuthedWaitlistRoute: typeof AuthedWaitlistRoute;
   AuthedIndexRoute: typeof AuthedIndexRoute;
@@ -145,6 +163,7 @@ interface AuthedRouteChildren {
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminsRoute: AuthedAdminsRoute,
+  AuthedCatalogRoute: AuthedCatalogRoute,
   AuthedEmailsRoute: AuthedEmailsRoute,
   AuthedWaitlistRoute: AuthedWaitlistRoute,
   AuthedIndexRoute: AuthedIndexRoute,

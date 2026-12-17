@@ -52,8 +52,15 @@ export function PrivacyPolicyFr() {
         <p>
           <strong>Mesure d’audience.</strong> Si tu l’acceptes via le bandeau prévu à cet effet,
           nous mesurons l’utilisation de la page avec PostHog (pages vues, clics, informations
-          techniques sur le navigateur et l’appareil). Nous utilisons aussi Vercel Web Analytics,
-          qui fournit des statistiques de fréquentation agrégées sans déposer de cookie.
+          techniques sur le navigateur et l’appareil).
+        </p>
+        <p>
+          Tant que tu n’as pas répondu au bandeau, PostHog compte seulement les pages vues de façon
+          anonyme (avec leur provenance et des informations techniques), sans cookie ni stockage sur
+          ton appareil. Ton navigateur est reconnu le temps d’une journée à partir d’une empreinte
+          calculée par PostHog (adresse IP et navigateur, renouvelée chaque jour). Si tu refuses,
+          PostHog ne mesure plus rien. Nous utilisons aussi Vercel Web Analytics, qui fournit des
+          statistiques de fréquentation agrégées sans déposer de cookie.
         </p>
         <p>Ton adresse e-mail n’est jamais transmise aux outils de mesure d’audience.</p>
         <p>
@@ -79,6 +86,11 @@ export function PrivacyPolicyFr() {
             <>
               <strong>Mesurer et améliorer l’audience de la page</strong> avec PostHog : sur la base
               de ton consentement, que tu peux retirer à tout moment.
+            </>,
+            <>
+              <strong>Compter les pages vues de façon anonyme et sans cookie</strong>, tant que tu
+              n’as pas répondu au bandeau : intérêt légitime à connaître la fréquentation de Seego
+              et les canaux qui le font connaître. Tu peux t’y opposer en refusant.
             </>,
           ]}
         />
@@ -108,7 +120,8 @@ export function PrivacyPolicyFr() {
             </>,
             <>
               <strong>PostHog</strong> : mesure d’audience, avec un hébergement des données dans
-              l’Union européenne, uniquement si tu y as consenti.
+              l’Union européenne : mesure détaillée si tu y as consenti, comptage anonyme des pages
+              vues tant que tu n’as pas répondu, rien si tu refuses.
             </>,
           ]}
         />
@@ -135,7 +148,9 @@ export function PrivacyPolicyFr() {
       <LegalSection title="7. Cookies et stockage local">
         <p>
           Aucun cookie de mesure d’audience n’est déposé sans ton accord : tant que tu n’as pas
-          cliqué sur « Accepter », PostHog ne collecte rien. Refuser est aussi simple qu’accepter.
+          cliqué sur « Accepter », PostHog ne dépose rien sur ton appareil et se limite au comptage
+          anonyme décrit plus haut, qui s’arrête si tu refuses. Seul ton choix est alors enregistré.
+          Refuser est aussi simple qu’accepter.
         </p>
         <p>
           Le site enregistre aussi, dans le stockage de session de ton navigateur, l’adresse avec

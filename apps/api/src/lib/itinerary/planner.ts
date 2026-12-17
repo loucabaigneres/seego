@@ -12,7 +12,7 @@
  * 2. The best activities are picked, then grouped into geographic sectors
  *    around the hotel so each day is a walk in one neighbourhood.
  * 3. Days are ordered as a real route (nearest-neighbour chain from the hotel).
- * 4. Lunch and dinner are slotted into that route.
+ * 4. Lunch and dinner are slotted into that route; the hotel closes each day.
  *
  * All scores are expressed in kilometre-equivalents and lower is better, so
  * distance, budget fit and interest match can be summed on the same scale.
@@ -105,12 +105,13 @@ export function planItinerary(input: PlannerInput): PlannerOutput {
     );
 
     const midpoint = Math.ceil(route.length / 2);
+    // The hotel closes the day: it is where the night is spent.
     const plan: ItinItem[] = [
-      ...(mainHotel ? [mainHotel] : []),
       ...route.slice(0, midpoint),
       ...(lunch ? [lunch] : []),
       ...route.slice(midpoint),
       ...(dinner ? [dinner] : []),
+      ...(mainHotel ? [mainHotel] : []),
     ];
     days.push(plan);
   }

@@ -1,8 +1,8 @@
-import type { DiscoveryContentData } from '@seego/database';
 import type { TRPCRouterRecord } from '@trpc/server';
 import { TRPCError } from '@trpc/server';
 import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { loadCatalog } from '../../lib/catalog.js';
 import type { DiscoveryItem, SwipeRecord } from '../../lib/recommendation/algorithm.js';
 import { rankDestinations, recommend } from '../../lib/recommendation/algorithm.js';
 import { activity, discoveryContent, swipes, trip, tripDay } from '../../lib/tables.js';
@@ -28,27 +28,11 @@ export function regeneratedTripTitle(
 
 // ─── Catalog ────────────────────────────────────────────────────────────────────
 
-/** Maps a raw data.json entry to the algorithm's DiscoveryItem shape. */
-function toDiscoveryItem(row: DiscoveryContentData): DiscoveryItem {
-  return {
-    id: row.id,
-    locationName: row.locationName,
-    url: row.url,
-    mainMediaUrl: row.mainMediaUrl,
-    carousselUrls: row.carousselUrls,
-    description: row.description,
-    country: row.country,
-    city: row.city,
-    coordinates: row.coordinates,
-    tags: row.tags,
-  };
-}
-
 /**
  * Round-robin interleave so no city appears more than once in a row.
  * Items within each city bucket are shuffled to add variety across sessions.
  */
-function interleaveByCityRoundRobin(items: DiscoveryItem[]): DiscoveryItem[] {
+function interleaveByCityRoundRobin(items: readonly DiscoveryItem[]): DiscoveryItem[] {
   const buckets = new Map<string, DiscoveryItem[]>();
   for (const item of items) {
     const key = item.city ?? '__unknown__';
@@ -121,15 +105,9 @@ function applyMaxRunByCategory(items: DiscoveryItem[], maxRun: number): Discover
   return result;
 }
 
-/** Active catalog, sourced from database */
+/** Active catalog (kept in memory, see `loadCatalog`), shuffled again on every call. */
 export async function getCatalog(db: Context['db']): Promise<DiscoveryItem[]> {
-  const rawData = await db
-    .select()
-    .from(discoveryContent)
-    .where(eq(discoveryContent.isActive, true));
-
-  const catalog = rawData.map(toDiscoveryItem);
-  return applyMaxRunByCategory(interleaveByCityRoundRobin(catalog), 3);
+  return applyMaxRunByCategory(interleaveByCityRoundRobin(await loadCatalog(db)), 3);
 }
 
 /** A swipe sent by the client (swipes are tracked client-side, not persisted). */
