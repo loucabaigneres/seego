@@ -1,6 +1,6 @@
 import { schema } from '@seego/database';
 import { describe, expect, it } from 'vitest';
-import { recordingDb } from '../../test/recordingDb.js';
+import { recordingDb } from './recordingDb.testutil.js';
 import {
   anonymizeExpiredTrips,
   anonymizeTrips,

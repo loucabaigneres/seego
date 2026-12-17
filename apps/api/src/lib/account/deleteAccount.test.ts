@@ -2,7 +2,7 @@ import { schema } from '@seego/database';
 import { describe, expect, it } from 'vitest';
 import { ACCOUNT_DELETED_REASON, anonymizedUser } from './anonymize.js';
 import { deleteAccount, isSessionFresh } from './deleteAccount.js';
-import { recordingDb } from '../../test/recordingDb.js';
+import { recordingDb } from './recordingDb.testutil.js';
 import { planOwnedTrips } from './trips.js';
 
 describe('isSessionFresh', () => {
