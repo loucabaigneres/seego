@@ -108,9 +108,9 @@ export function PrivacyPolicy() {
             <>
               <strong>Analyser l’usage de Seego et l’améliorer</strong> (destinations les plus
               choisies, qualité des itinéraires) à partir des voyages que tu supprimes et qui
-              restent enregistrés : intérêt légitime, avec des données limitées (tes informations de
-              santé et d’alimentation sont effacées dès la suppression du voyage). Tu peux t’y
-              opposer en nous contactant, ton voyage est alors effacé.
+              restent enregistrés 24 mois, puis sont anonymisés : intérêt légitime, avec des données
+              limitées (tes informations de santé et d’alimentation sont effacées dès la suppression
+              du voyage). Tu peux t’y opposer en nous contactant, ton voyage est alors effacé.
             </>,
             <>
               <strong>Sécuriser les comptes</strong> et prévenir les abus : intérêt légitime.
@@ -190,7 +190,7 @@ export function PrivacyPolicy() {
         <LegalList
           items={[
             'Compte, préférences (réponses au questionnaire) et inspirations : tant que ton compte existe. Ils sont effacés quand tu demandes sa suppression.',
-            'Voyages que tu supprimes : ils ne sont plus visibles, ni par toi ni par les membres du groupe, mais restent enregistrés 24 mois à compter de leur suppression pour analyser l’usage de Seego (voir la section 3), puis sont effacés définitivement. Les informations de santé et d’alimentation sont effacées dès la suppression du voyage. Tant que ton compte existe, le voyage reste rattaché à lui.',
+            'Voyages que tu supprimes : ils ne sont plus visibles, ni par toi ni par les membres du groupe, mais restent enregistrés 24 mois à compter de leur suppression pour analyser l’usage de Seego (voir la section 3). Les informations de santé et d’alimentation sont effacées dès la suppression du voyage. Tant que ton compte existe, le voyage reste rattaché à lui. Au bout de 24 mois, le voyage est anonymisé : ce qui peut te relier à lui (titre, textes libres, âges, participants, documents, identifiant) est effacé et les dates sont ramenées au mois. Il ne reste que des informations générales (destination, durée, intensité, nombre de personnes, lieux visités), sans aucun lien avec toi, conservées sans limite de durée pour les statistiques.',
             'Quand tu supprimes ton compte : ton compte est anonymisé (nom, adresse e-mail, photo et informations de connexion effacés) et tes voyages conservés sont détachés de toi, sans plus aucun lien avec ton compte ni avec ton profil de mesure d’audience. Un lieu que tu as importé et ajouté à un voyage reste avec ce voyage, lui aussi sans lien avec toi.',
             'Sauvegardes de la base de données : 30 jours. Après la suppression de ton compte, tes données peuvent y rester jusqu’à 30 jours, chiffrées et utilisées seulement pour restaurer le service en cas d’incident ; si une sauvegarde est restaurée, ton compte est supprimé et anonymisé à nouveau avant la remise en service.',
             'Session de connexion : elle expire après 7 jours sans utilisation. L’adresse IP et le navigateur enregistrés avec elle sont effacés à ta déconnexion ou à la suppression de ton compte.',

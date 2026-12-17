@@ -36,6 +36,8 @@ export const trip = pgTable('trip', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  // Set once the trip, deleted for 24 months, has lost everything that could identify someone.
+  anonymizedAt: timestamp('anonymized_at', { withTimezone: true }),
   isGroup: boolean('is_group').default(false).notNull(),
   inviteCode: varchar('invite_code', { length: 12 }).unique(),
   inviteCodeExpiresAt: timestamp('invite_code_expires_at', { withTimezone: true }),

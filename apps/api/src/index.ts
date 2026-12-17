@@ -6,6 +6,7 @@ import { fastifyTRPCPlugin, FastifyTRPCPluginOptions } from '@trpc/server/adapte
 import { fromNodeHeaders } from 'better-auth/node';
 import { sql } from 'drizzle-orm';
 import Fastify from 'fastify';
+import { scheduleTripAnonymization } from './lib/account/scheduleAnonymization.js';
 import { auth, isApiOverHttps } from './lib/auth.js';
 import { db } from './lib/db.js';
 import { resolveTrustProxy } from './lib/trustProxy.js';
@@ -160,6 +161,7 @@ await server.register(fastifyTRPCPlugin, {
     // Listen on port 3000 and bind to all network interfaces for Docker compatibility
     await server.listen({ port: env.PORT, host: '0.0.0.0' });
     server.log.info(buildInfo, 'API started');
+    scheduleTripAnonymization(db);
   } catch (err) {
     server.log.error(err);
     process.exit(1);

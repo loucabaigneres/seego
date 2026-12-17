@@ -15,7 +15,8 @@
     "build": "tsc",
     "start": "node --import ./dist/instrument.js dist/index.js",
     "test": "vitest run",
-    "apply-erasures": "tsx src/scripts/apply-erasures.ts"
+    "apply-erasures": "tsx src/scripts/apply-erasures.ts",
+    "anonymize-trips": "tsx src/scripts/anonymize-trips.ts"
   },
   "keywords": [],
   "author": "",
