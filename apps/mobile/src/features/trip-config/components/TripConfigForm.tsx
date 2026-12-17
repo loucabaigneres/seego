@@ -37,6 +37,7 @@ export function TripConfigForm({ config, destination }: { config: TripConfig; de
         className="flex-1"
         contentContainerClassName="px-6 pb-6"
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
         {/* `key` restarts the entrance animation on each step. */}

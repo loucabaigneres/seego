@@ -41,7 +41,7 @@ export function PlaceDetails({ place }: { place: DiscoveryPlace }) {
             </Text>
           </View>
         ) : null}
-        <Text variant="title" role="heading" className="text-[32px] leading-[34px]">
+        <Text variant="title" role="heading" className="text-[28px] leading-[30px]">
           {place.locationName}
         </Text>
         {(categoryInfo || price) && (

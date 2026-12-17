@@ -17,7 +17,7 @@ function Stat({ value, label, onPress }: StatProps) {
   const text = value > 1 ? label.plural : label.singular;
   const content = (
     <>
-      <Text variant="title" tone="brand" className="text-[52px] leading-[52px]">
+      <Text variant="title" tone="brand" className="text-[44px] leading-[44px]">
         {value}
       </Text>
       <Text variant="caption" tone="default" className="font-sans-medium">

@@ -1,5 +1,4 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { KeyboardAvoidingView } from 'react-native';
 
 import { TripConfigForm } from '@/features/trip-config/components/TripConfigForm';
 import { useTripConfig } from '@/features/trip-config/hooks/useTripConfig';
@@ -39,13 +38,8 @@ function TripConfiguration({ tripId }: { tripId: string }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1"
-      behavior="padding"
-    >
-      <Screen contentClassName="gap-6 px-0 pb-2">
-        <TripConfigForm config={config} destination={config.destination} />
-      </Screen>
-    </KeyboardAvoidingView>
+    <Screen contentClassName="gap-6 px-0 pb-2">
+      <TripConfigForm config={config} destination={config.destination} />
+    </Screen>
   );
 }

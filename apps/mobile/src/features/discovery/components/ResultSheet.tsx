@@ -21,7 +21,7 @@ export interface ResultSheetProps {
 function NotEnoughLikes({ likeCount, onContinue }: { likeCount: number; onContinue: () => void }) {
   return (
     <View className="items-center gap-[18px] px-6 pt-2.5">
-      <Text variant="title" role="heading" className="text-center text-[32px] leading-9">
+      <Text variant="title" role="heading" className="text-center text-[28px] leading-8">
         Encore quelques swipes
       </Text>
       <Text tone="muted" className="max-w-[300px] text-center">

@@ -52,6 +52,7 @@ export { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
 export { MountainsIcon } from 'phosphor-react-native/src/icons/Mountains';
 export { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
 export { PersonSimpleHikeIcon } from 'phosphor-react-native/src/icons/PersonSimpleHike';
+export { PlayIcon } from 'phosphor-react-native/src/icons/Play';
 export { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 export { ShuffleIcon } from 'phosphor-react-native/src/icons/Shuffle';
 export { ShareNetworkIcon } from 'phosphor-react-native/src/icons/ShareNetwork';

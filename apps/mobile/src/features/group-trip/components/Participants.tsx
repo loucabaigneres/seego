@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { formatDate } from '@/domain/date';
 import { firstName } from '@/domain/group';
@@ -102,18 +102,31 @@ function ShareCodeCard({ group, ownerName }: { group: Group; ownerName: string }
         <Text variant="label" className="text-[15px] leading-5">
           Un ami veut venir ?
         </Text>
-        <Text variant="caption">
-          {expired ? (
-            `Le code a expiré : demande-en un nouveau à ${ownerName}.`
-          ) : (
-            <>
-              Partage le code{' '}
+        {expired ? (
+          <Text variant="caption">{`Le code a expiré : demande-en un nouveau à ${ownerName}.`}</Text>
+        ) : (
+          <View className="flex-row flex-wrap items-center gap-x-1">
+            <Text variant="caption">Partage le code</Text>
+            <View className="flex-row items-center gap-1.5">
               <Text className="font-serif text-[16px] tracking-[1px] text-brand" selectable>
                 {group.code}
               </Text>
-            </>
-          )}
-        </Text>
+              <Pressable
+                role="button"
+                aria-label={group.copy.isCopied ? 'Code copié' : 'Copier le code'}
+                hitSlop={12}
+                onPress={group.copy.run}
+                className="active:opacity-60"
+              >
+                {group.copy.isCopied ? (
+                  <CheckIcon size={18} color={colors.brand} />
+                ) : (
+                  <ClipboardTextIcon size={18} color={colors.brand} />
+                )}
+              </Pressable>
+            </View>
+          </View>
+        )}
       </View>
       {!expired && (
         <Button label="Partager" size="sm" icon={ShareNetworkIcon} onPress={group.share} />
@@ -221,10 +234,7 @@ export function Participants({
   );
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1"
-      behavior="padding"
-    >
+    <>
       <Screen scroll contentClassName="gap-[18px]">
         <IconButton
           label="Retour"
@@ -236,7 +246,7 @@ export function Participants({
           <Text variant="overline" tone="brand" numberOfLines={1}>
             {tripDisplayTitle(trip)}
           </Text>
-          <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
+          <Text variant="title" role="heading" className="text-[30px] leading-[32px]">
             Participants
           </Text>
         </View>
@@ -316,6 +326,6 @@ export function Participants({
         </View>
       </Screen>
       <RemoveMemberSheet removal={members.removal} tripTitle={tripDisplayTitle(trip)} />
-    </KeyboardAvoidingView>
+    </>
   );
 }
