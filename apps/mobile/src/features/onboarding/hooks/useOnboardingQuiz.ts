@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useReducer, useState } from 'react';
 
 import { useHardwareBack } from '@/hooks/useHardwareBack';
+import { track } from '@/lib/analytics';
 import { useGuestId } from '@/lib/guest-id';
 import { trpc } from '@/lib/trpc';
 
@@ -45,7 +46,12 @@ export function useOnboardingQuiz(
   const guestId = useGuestId();
   const [isFinishing, setIsFinishing] = useState(false);
 
-  const submission = useMutation(trpc.onboarding.submit.mutationOptions());
+  const submission = useMutation(
+    trpc.onboarding.submit.mutationOptions({
+      onSuccess: () => track('onboarding_completed'),
+      onError: (error) => track('onboarding_failed', { message: error.message }),
+    }),
+  );
 
   const isFirstStep = state.stepIndex === 0;
 
@@ -63,6 +69,11 @@ export function useOnboardingQuiz(
   });
 
   const goForward = () => {
+    track('onboarding_step_completed', {
+      step: state.stepIndex + 1,
+      total_steps: QUIZ_QUESTIONS.length,
+      question: String(currentQuestion(state)),
+    });
     if (!isLastStep(state)) {
       dispatch({ type: 'next' });
       return;

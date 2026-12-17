@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 
 import { authCallbackURL } from '../lib/callback-url';
@@ -42,6 +43,7 @@ export function useGoogleSignIn() {
       const { data: session } = await authClient.getSession();
       setIsPending(false);
       if (!session?.user) return;
+      track('login_completed', { method: 'google' });
       await finishSignIn();
     } catch {
       setError(authErrorMessage(null));

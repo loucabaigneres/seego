@@ -7,11 +7,12 @@ import Animated, {
 import { Pressable } from 'react-native';
 
 import { placePhotos } from '@/domain/place';
+import { track } from '@/lib/analytics';
 import { ErrorState, Text } from '@/ui';
 
 import { useDestinationResult } from '../hooks/useDestinationResult';
 import type { StartedSession } from '../hooks/useDiscoverySession';
-import { useSwipeDeck } from '../hooks/useSwipeDeck';
+import { useSwipeDeck, type SwipeCounts } from '../hooks/useSwipeDeck';
 import { DeckFinished } from './DeckFinished';
 import { DeckHeader } from './DeckHeader';
 import { ResultSheet } from './ResultSheet';
@@ -30,9 +31,13 @@ export interface SwipeSessionProps {
 /** The deck of a started session: cards chosen by the server, then the 3 destinations. */
 export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps) {
   // The result opens by itself the first time the model is sure of the destination.
-  const openResult = () => result.open();
+  const openResult = (counts: SwipeCounts) => result.openOnGoal(counts);
   const deck = useSwipeDeck(session, { onReady: openResult });
-  const result = useDestinationResult(session.sessionId);
+  const result = useDestinationResult(
+    session.sessionId,
+    { likes: deck.likeCount, skips: deck.swipeCount - deck.likeCount },
+    deck.progress.confidence,
+  );
   const { detailsOpen, topCard } = deck;
   // Open details take the whole screen: the card grows over the header and the buttons,
   // which fade out early in the same motion (the buttons are drawn above the card).
@@ -48,10 +53,21 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
   const rejectDestination = () => {
     const { selected } = result;
     if (!selected) return;
+    const rank = result.destinations.findIndex((d) => d.cityId === selected.cityId) + 1;
     deck.rejectCity(selected.cityId, selected.city, (ready) => {
-      if (ready) result.open();
+      track('discovery_destination_rejected', {
+        city: selected.city,
+        rank,
+        back_to_swipe: !ready,
+      });
+      if (ready) result.refresh();
       else result.close();
     });
+  };
+
+  const restart = () => {
+    track('discovery_restarted', { swipes: deck.swipeCount });
+    onRestart();
   };
 
   return (
@@ -79,7 +95,7 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
           likeCount={deck.likeCount}
           photos={photos}
           onShowResult={result.open}
-          onRestart={onRestart}
+          onRestart={restart}
         />
       ) : (
         <SwipeDeck
@@ -147,7 +163,7 @@ export function SwipeSession({ session, onRestart, canVeto }: SwipeSessionProps)
       <ResultSheet
         result={result}
         likeCount={deck.likeCount}
-        onRestart={onRestart}
+        onRestart={restart}
         onReject={rejectDestination}
         isRejecting={deck.isRejecting}
         rejectFailed={deck.rejectFailed}

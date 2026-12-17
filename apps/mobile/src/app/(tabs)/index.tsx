@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 
+import { ConsentSheet } from '@/features/consent/components/ConsentSheet';
 import { ChoiceCard } from '@/features/home/components/ChoiceCard';
 import { DraftResume } from '@/features/home/components/DraftResume';
 import { HomeHero } from '@/features/home/components/HomeHero';
 import { useMyTrips } from '@/features/trips/hooks/useMyTrips';
 import { tripDisplayTitle } from '@/domain/trip-summary';
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { track } from '@/lib/analytics';
 import { Reveal, Screen } from '@/ui';
 import { CompassIcon } from '@/ui/icons';
 
@@ -35,7 +37,10 @@ export default function HomeScreen() {
           title="Créer mon voyage"
           description="Tes dates, ton budget, tes envies : on vise juste du premier coup."
           cta="Créer mon voyage"
-          onPress={() => router.push('/discovery')}
+          onPress={() => {
+            track('trip_start_clicked', { mode: 'guided', source: 'hero' });
+            router.push('/discovery');
+          }}
         />
       </Reveal>
       {draft && (
@@ -48,6 +53,8 @@ export default function HomeScreen() {
           />
         </Reveal>
       )}
+
+      <ConsentSheet />
     </Screen>
   );
 }

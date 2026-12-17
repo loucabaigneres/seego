@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { track } from '@/lib/analytics';
 import { useGuestId } from '@/lib/guest-id';
 import { trpc, type RouterOutputs } from '@/lib/trpc';
 
@@ -36,7 +37,18 @@ export function useDiscoverySession(initialTripId?: string) {
   const [errors, setErrors] = useState<ConstraintsErrors>({});
   const [session, setSession] = useState<StartedSession | null>(null);
   const createTrip = useMutation(trpc.onboarding.startDirectTrip.mutationOptions());
-  const start = useMutation(trpc.discovery.start.mutationOptions({ onSuccess: setSession }));
+  const start = useMutation(
+    trpc.discovery.start.mutationOptions({
+      onSuccess: (data, { constraints }) => {
+        track('discovery_session_started', {
+          has_month: constraints.startDate !== null,
+          has_duration: constraints.durationDays !== null,
+          has_budget: constraints.budgetEur !== null,
+        });
+        setSession(data);
+      },
+    }),
+  );
   // The countries and cities that can be picked in the constraints form.
   const pickable = useQuery(trpc.discovery.destinations.queryOptions());
 

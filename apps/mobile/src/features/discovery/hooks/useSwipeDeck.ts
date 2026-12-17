@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 
+import { track } from '@/lib/analytics';
 import { trpc, type RouterOutputs } from '@/lib/trpc';
 
 import type { SwipeCardHandle } from '../components/SwipeCard';
@@ -10,11 +11,20 @@ import type { StartedSession } from './useDiscoverySession';
 
 type NextCards = RouterOutputs['discovery']['swipe'];
 
+/** How many places were liked and skipped, for the audience measurement. */
+export interface SwipeCounts {
+  likes: number;
+  skips: number;
+}
+
 /**
  * One swipe session driven by the server: each decision is recorded by `discovery.swipe`, which
  * answers with the next card chosen with it. `onReady` runs when the model becomes sure.
  */
-export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: () => void } = {}) {
+export function useSwipeDeck(
+  session: StartedSession,
+  { onReady }: { onReady?: (counts: SwipeCounts) => void } = {},
+) {
   const { sessionId } = session;
   const [deck, setDeck] = useState(session.cards);
   const [progress, setProgress] = useState(session.progress);
@@ -38,7 +48,11 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
     setDeck((current) => appendCards(current, data.cards));
     // Answers can cross on a slow network: an older progress (fewer swipes) never wins.
     setProgress((current) => (data.progress.swipes >= current.swipes ? data.progress : current));
-    if (data.progress.ready && !progress.ready) onReady?.();
+    if (data.progress.ready && !progress.ready) {
+      // The answer can come before the card is gone: its like is counted already.
+      const likes = likeCount + (leaving === 'like' || leaving === 'superlike' ? 1 : 0);
+      onReady?.({ likes, skips: data.progress.swipes - likes });
+    }
   };
   const swipe = useMutation(trpc.discovery.swipe.mutationOptions({ onSuccess: onNextCards }));
   const veto = useMutation(trpc.discovery.vetoCity.mutationOptions({ onSuccess: onNextCards }));
@@ -63,6 +77,15 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
     if (!topCard || !card || isLeaving) return;
     const direction = liked ? (superLiked ? 'superlike' : 'like') : 'skip';
 
+    track('discovery_card_swiped', {
+      liked,
+      super_liked: liked && superLiked,
+      position: swipeCount + 1,
+      likes: likeCount + (liked ? 1 : 0),
+      place_id: topCard.id,
+      city: topCard.city,
+      reason: topCard.reason,
+    });
     swipe.mutate({
       sessionId,
       placeId: topCard.id,
@@ -87,6 +110,7 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
   /** "Pas cette ville": the top card's city never comes back. */
   const vetoTopCity = () => {
     if (!topCard || isLeaving) return;
+    track('discovery_city_vetoed', { city: topCard.city, position: swipeCount + 1 });
     const rest = withoutCity(deck, topCard.cityId);
     setDeck(rest);
     veto.mutate({
@@ -155,7 +179,11 @@ export function useSwipeDeck(session: StartedSession, { onReady }: { onReady?: (
     rejectedCity,
     detailsOpen: !!topCardId && openDetailsId === topCardId,
     setDetailsOpen: (open: boolean) => {
-      if (open && topCardId) lookedAt.current.add(topCardId);
+      if (open && topCardId) {
+        lookedAt.current.add(topCardId);
+        if (openDetailsId !== topCardId)
+          track('discovery_card_detail_opened', { position: swipeCount + 1 });
+      }
       setOpenDetailsId(open ? (topCardId ?? null) : null);
     },
     toggleDetails: () => topCardRef.current?.toggleDetails(),

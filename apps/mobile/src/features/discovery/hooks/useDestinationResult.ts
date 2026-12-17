@@ -2,15 +2,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { trpc, trpcClient } from '@/lib/trpc';
 
 import { proposedDestinations } from '../lib/recommendation';
+import type { SwipeCounts } from './useSwipeDeck';
 
 /** Cache key of the "Pourquoi {ville}" texts of the result being shown. */
 const SUMMARY_KEY = 'discovery-summary';
 
-/** The 3 destinations proposed by the session, the one picked, and the trip created from it. */
-export function useDestinationResult(sessionId: string) {
+/**
+ * The 3 destinations proposed by the session, the one picked, and the trip created from it.
+ * `counts` and `confidence` only feed the audience measurement.
+ */
+export function useDestinationResult(sessionId: string, counts: SwipeCounts, confidence: number) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedCityId, setSelectedCityId] = useState<number | null>(null);
@@ -52,19 +57,38 @@ export function useDestinationResult(sessionId: string) {
   );
   const save = useMutation(
     trpc.discovery.saveDestination.mutationOptions({
-      onSuccess: (data) => generate.mutate({ tripId: data.tripId }),
+      onSuccess: (data) => {
+        const rank = destinations.findIndex((d) => d.cityId === selected?.cityId) + 1;
+        track('discovery_trip_saved', { ...counts, rank });
+        generate.mutate({ tripId: data.tripId });
+      },
     }),
   );
 
+  /** Shows the result, with the swipes made since the last opening taken into account. */
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: trpc.discovery.result.queryKey({ sessionId }) });
+    queryClient.removeQueries({ queryKey: [SUMMARY_KEY] });
+    setSelectedCityId(null);
+    setIsOpen(true);
+  };
+
+  const show = (trigger: 'goal' | 'manual', current: SwipeCounts) => {
+    track('discovery_result_viewed', {
+      ...current,
+      trigger,
+      confidence: Math.round(confidence * 100) / 100,
+    });
+    refresh();
+  };
+
   return {
     isOpen,
-    open: () => {
-      // Fresh result and texts for the swipes made since the last opening.
-      queryClient.invalidateQueries({ queryKey: trpc.discovery.result.queryKey({ sessionId }) });
-      queryClient.removeQueries({ queryKey: [SUMMARY_KEY] });
-      setSelectedCityId(null);
-      setIsOpen(true);
-    },
+    /** Opened by the user, from the header or the end of the deck. */
+    open: () => show('manual', counts),
+    /** Opened by itself once the model is sure; `current` includes the last swipe. */
+    openOnGoal: (current: SwipeCounts) => show('goal', current),
+    refresh,
     close: () => setIsOpen(false),
     result: query.data,
     destinations,

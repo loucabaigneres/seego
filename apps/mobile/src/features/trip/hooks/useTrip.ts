@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { splitTripDays, tripCoverImage } from '@/domain/trip';
+import { track } from '@/lib/analytics';
 import { trpc, type RouterOutputs } from '@/lib/trpc';
 
 import { useDaySelection } from './useDaySelection';
@@ -26,6 +27,7 @@ export function useTrip(tripId: string) {
   const generation = useMutation(
     trpc.discovery.generateItinerary.mutationOptions({
       onSuccess: () => {
+        track('itinerary_generated', { source: 'trip_page' });
         queryClient.invalidateQueries({ queryKey: trpc.discovery.getTrip.queryKey({ tripId }) });
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
       },
