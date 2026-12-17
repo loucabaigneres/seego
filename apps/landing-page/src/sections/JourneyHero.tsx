@@ -49,7 +49,7 @@ export function JourneyHero() {
       <div className="h-full px-3 pb-3 pt-[4.5rem] sm:px-4 sm:pb-4">
         <div className="relative h-full overflow-hidden text-ink">
           {/* Globe: right two-thirds on desktop, top of the frame on mobile. The mask fades its
-              top and bottom edges so the zoomed-in globe isn't cut by a hard line. */}
+              top and bottom edges so the zoomed-in globe is not cut by a hard line. */}
           <div
             ref={frameRef}
             className="absolute inset-x-0 top-8 h-[46%] sm:h-[54%] lg:inset-y-0 lg:left-[36%] lg:top-0 lg:h-full"
