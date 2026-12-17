@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { CancelScheduleDialog } from '@/features/emails/components/CancelScheduleDialog';
 import { RemoveBroadcastDialog } from '@/features/emails/components/RemoveBroadcastDialog';
 import { SendBroadcastDialog } from '@/features/emails/components/SendBroadcastDialog';
 import { useBroadcasts } from '@/features/emails/hooks/useBroadcasts';
@@ -32,8 +33,8 @@ export function BroadcastsCard({
       <CardHeader>
         <CardTitle>Campagnes</CardTitle>
         <CardDescription>
-          Broadcasts Resend. Crée un brouillon depuis un template, relis-le sur Resend, puis
-          envoie-le d’ici.
+          Les mails envoyés à toute la waitlist, ceux qui sont programmés et les brouillons prêts à
+          partir.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -50,7 +51,7 @@ export function BroadcastsCard({
           />
         ) : query.data.broadcasts.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Aucune campagne pour l’instant. Crée-en une depuis un template ci-dessus.
+            Aucune campagne pour l’instant. Crée-en une depuis un mail de l’onglet Templates.
           </p>
         ) : (
           <Table>
@@ -60,13 +61,15 @@ export function BroadcastsCard({
                 <TableHead>Statut</TableHead>
                 <TableHead>Cible</TableHead>
                 <TableHead>Créée</TableHead>
-                <TableHead>Envoyée</TableHead>
+                <TableHead>Envoi</TableHead>
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {query.data.broadcasts.map((broadcast) => {
-                const status = BROADCAST_STATUS[broadcast.status];
+                const status = broadcast.scheduledAt
+                  ? { label: 'Programmée', variant: 'outline' as const }
+                  : BROADCAST_STATUS[broadcast.status];
                 const canSend =
                   campaignsEnabled && broadcast.status === 'draft' && broadcast.targetsWaitlist;
                 return (
@@ -80,10 +83,17 @@ export function BroadcastsCard({
                     </TableCell>
                     <TableCell>{formatDateTime(broadcast.createdAt)}</TableCell>
                     <TableCell>
-                      {broadcast.sentAt ? formatDateTime(broadcast.sentAt) : '—'}
+                      {broadcast.sentAt
+                        ? formatDateTime(broadcast.sentAt)
+                        : broadcast.scheduledAt
+                          ? formatDateTime(broadcast.scheduledAt)
+                          : '—'}
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
+                        {broadcast.scheduledAt && broadcast.targetsWaitlist && (
+                          <CancelScheduleDialog broadcastId={broadcast.id} />
+                        )}
                         {canSend && (
                           <SendBroadcastDialog
                             broadcast={broadcast}

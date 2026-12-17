@@ -4,6 +4,7 @@ node_modules/
 .pnpm-store/
 .DS_Store
 .vscode/
+.idea/
 packages/database/data.json
 
 TODO.md

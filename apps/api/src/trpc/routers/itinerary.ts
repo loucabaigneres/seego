@@ -15,7 +15,8 @@ import {
 import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip } from '../../lib/tripAccess.js';
 import { publicProcedure, rateLimited } from '../init.js';
-import { getCatalog } from './discovery.js';
+import { exclusionsOf, ruledOutPlaceIds } from '../../lib/recommendation/session.js';
+import { loadCatalog } from '../../lib/catalog.js';
 
 /** `trip_day` rows outside the planning itself. */
 const LIKED_DAY_INDEX = 0;
@@ -288,9 +289,10 @@ async function rankCandidates(
     alternatives: Set<string>;
   },
 ) {
-  const [catalogPool, importedPool] = await Promise.all([
+  const [catalogPool, importedPool, ruledOut] = await Promise.all([
     fetchCityItems(db, category, tripRow.destination ?? ''),
     fetchImportedPlaces(db, tripRow.userId, category),
+    ruledOutPlaceIds(db, exclusionsOf(tripRow)),
   ]);
   const importedIds = new Set(importedPool.map((i) => i.discoveryContentId));
 
@@ -305,7 +307,11 @@ async function rankCandidates(
       .map((i) => ({ ...i, liked: alternatives.has(i.discoveryContentId ?? '') }));
 
   const importedRanked = rankReplacements(anchor, prepare(importedPool), { ...opts, limit: 50 });
-  const catalogRanked = rankReplacements(anchor, prepare(catalogPool), opts);
+  const catalogRanked = rankReplacements(
+    anchor,
+    prepare(catalogPool.filter((i) => !ruledOut.has(i.discoveryContentId ?? ''))),
+    opts,
+  );
 
   const seen = new Set<string>();
   const ranked = [...importedRanked, ...catalogRanked].filter((i) => {
@@ -390,6 +396,16 @@ function buildPool(
 }
 
 // ─── Router ───────────────────────────────────────────────────────────────────
+
+/** A shuffled copy (Fisher-Yates). */
+function shuffled<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 export const itineraryRouter = {
   getTrip: publicProcedure
@@ -507,7 +523,13 @@ export const itineraryRouter = {
             .where(eq(activity.tripDayId, likedDay.id))
         : [];
 
-      const catalog = await getCatalog(ctx.db);
+      const [catalog, ruledOut] = await Promise.all([
+        // Shuffled: places that score the same are not always picked in the same order, so a
+        // regenerated itinerary can change.
+        loadCatalog(ctx.db).then(({ cards }) => shuffled([...cards.values()])),
+        // Health answers and ages: places that do not suit a traveler are never planned.
+        ruledOutPlaceIds(ctx.db, exclusionsOf(tripRow)),
+      ]);
       const tripCity = tripRow.destination ?? '';
 
       // Single catalog pass: build catByCoords + per-category pools for this city
@@ -515,6 +537,7 @@ export const itineraryRouter = {
       const catalogByCategory = new Map<string, ItinItem[]>();
       for (const i of catalog) {
         if (i.coordinates) catByCoords.set(i.coordinates, i.tags?.category ?? null);
+        if (ruledOut.has(i.id)) continue;
         const cityMatch = i.city === tripCity || i.city?.toLowerCase() === tripCity.toLowerCase();
         if (!cityMatch || !i.tags?.category) continue;
         const coords = parseWkt(i.coordinates ?? null);
@@ -539,24 +562,27 @@ export const itineraryRouter = {
         catalogByCategory.set(i.tags.category, bucket);
       }
 
-      const liked: ItinItem[] = rawLiked.map((r) => {
-        const coords = parseWkt(r.coordinates);
-        return {
-          activityId: r.activityId,
-          discoveryContentId: r.discoveryContentId,
-          title: r.title,
-          locationName: r.locationName,
-          description: r.description,
-          coordinates: r.coordinates,
-          lat: coords?.lat ?? null,
-          lng: coords?.lng ?? null,
-          mainMediaUrl: r.mainMediaUrl,
-          category: r.dbCategory ?? catByCoords.get(r.coordinates ?? '') ?? 'activité',
-          price: r.dbPrice,
-          subcategory: Array.isArray(r.dbSubcategory) ? r.dbSubcategory : null,
-          liked: true,
-        };
-      });
+      // A place liked before the answers ruled it out (answers changed, older session).
+      const liked: ItinItem[] = rawLiked
+        .filter((r) => !ruledOut.has(r.discoveryContentId ?? ''))
+        .map((r) => {
+          const coords = parseWkt(r.coordinates);
+          return {
+            activityId: r.activityId,
+            discoveryContentId: r.discoveryContentId,
+            title: r.title,
+            locationName: r.locationName,
+            description: r.description,
+            coordinates: r.coordinates,
+            lat: coords?.lat ?? null,
+            lng: coords?.lng ?? null,
+            mainMediaUrl: r.mainMediaUrl,
+            category: r.dbCategory ?? catByCoords.get(r.coordinates ?? '') ?? 'activité',
+            price: r.dbPrice,
+            subcategory: Array.isArray(r.dbSubcategory) ? r.dbSubcategory : null,
+            liked: true,
+          };
+        });
 
       // Compute city center from liked items, fall back to catalog
       const withCoords = liked.filter((i) => i.lat != null && i.lng != null);
