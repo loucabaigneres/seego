@@ -17,9 +17,7 @@ import {
 const {
   account,
   accountErasure,
-  activity,
   discoverySessions,
-  generatedDocument,
   importedInspiration,
   legacyDiscoveryContent,
   paymentTransaction,
