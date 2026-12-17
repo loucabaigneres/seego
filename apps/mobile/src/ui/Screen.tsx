@@ -41,13 +41,13 @@ export function Screen({
   const contentClasses = cn('px-6 py-6', contentClassName);
 
   return (
-    // Android resizes the window itself (adjustResize): KAV would add the keyboard height twice.
+    // Android is edge-to-edge: adjustResize no longer shrinks the window, so KAV must lift the content.
     // On iOS a scroll screen relies on `automaticallyAdjustKeyboardInsets` instead: it scrolls the focused
     // field above the keyboard in window coordinates, where KAV is off by the sheet offset in modals.
     <KeyboardAvoidingView
       className="flex-1"
       behavior="padding"
-      enabled={Platform.OS === 'ios' && (!scroll || footer != null)}
+      enabled={Platform.OS === 'android' || !scroll || footer != null}
     >
       <SafeAreaView edges={edges} className="flex-1 bg-background">
         {scroll ? (

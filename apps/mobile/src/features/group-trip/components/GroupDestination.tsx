@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { isDestinationPending } from '@/domain/group';
@@ -28,12 +28,8 @@ export function GroupDestination({ trip, group }: GroupDestinationProps) {
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-brand">
-      {/* iOS only: Android resizes the window itself (adjustResize). */}
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior="padding"
-        enabled={Platform.OS === 'ios'}
-      >
+      {/* Android is edge-to-edge too: adjustResize no longer shrinks the window. */}
+      <KeyboardAvoidingView className="flex-1" behavior="padding">
         <View className="flex-row justify-between px-3.5 pt-2">
           <IconButton
             label="Retour"
