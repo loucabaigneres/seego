@@ -60,11 +60,8 @@ export const auth = betterAuth({
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
     },
-    // Native iOS only: the app sends the identity token from Sign in with Apple and Better Auth
-    // checks it against Apple's public keys, so no Services ID nor client secret is needed.
-    // The browser redirect flow (web, Android) would need both: it stays off for now.
     // Two flows (https://www.better-auth.com/docs/authentication/apple):
-    // - redirect (web, later Android): the browser goes to Apple, which posts back to
+    // - redirect (web, Android): the browser goes to Apple, which posts back to
     //   `<BETTER_AUTH_URL>/api/auth/callback/apple`; the code is exchanged with the Services ID
     //   (`clientId`) and the client secret;
     // - native iOS: the app sends Apple's identity token, whose audience is the bundle ID.

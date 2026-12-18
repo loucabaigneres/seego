@@ -39,7 +39,7 @@ Validated with Zod in `src/env.ts`: the process exits if a variable is missing o
 | `DATABASE_URL`, `PORT`, `NODE_ENV`         | `NODE_ENV` defaults to `development`                                                                |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`    | Secret ≥ 10 chars. In prod, `BETTER_AUTH_URL` is the front URL (proxy)                              |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Required                                                                                            |
-| `APPLE_CLIENT_ID`                          | Required, Services ID of the Apple redirect flow (web, later Android)                               |
+| `APPLE_CLIENT_ID`                          | Required, Services ID of the Apple redirect flow (web, Android)                                     |
 | `APPLE_APP_BUNDLE_IDENTIFIER`              | Required, audience of the native Sign in with Apple token                                           |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`            | Required, Sign in with Apple key that signs the client secret                                       |
 | `APPLE_PRIVATE_KEY`                        | Required, content of the `.p8` key (line breaks may be written `\n`)                                |
@@ -70,7 +70,7 @@ CORS is an allowlist hard-coded in `src/index.ts` (seego.fr domains, `*.vercel.a
 
 Configured as in the [Better Auth docs](https://www.better-auth.com/docs/authentication/apple), with two flows side by side:
 
-- **Redirect** (web, later Android): the browser goes to Apple, which posts the result (`form_post`) to `<BETTER_AUTH_URL>/api/auth/callback/apple`. The code is exchanged with the Services ID (`APPLE_CLIENT_ID`) and a client secret.
+- **Redirect** (web, Android): the browser goes to Apple, which posts the result (`form_post`) to `<BETTER_AUTH_URL>/api/auth/callback/apple`. The code is exchanged with the Services ID (`APPLE_CLIENT_ID`) and a client secret.
 - **Native iOS**: the app sends Apple's identity token, whose audience is the bundle ID. `audience` lists both the bundle ID and the Services ID, so both kinds of token are accepted.
 
 The client secret is an ES256 JWT signed at runtime with the `.p8` key (`src/lib/apple/clientSecret.ts`, valid 6 months, renewed a day before expiry): nothing to generate by hand. `https://appleid.apple.com` is a trusted origin (it posts the callback), and the Fastify bridge forwards form bodies as is.
