@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import React, { useState } from 'react';
 import { useAuthSubmit } from '../hooks/useAuthSubmit';
 import { authErrorMessage } from '../lib/errors';
-import { AppleSignIn } from './AppleSignIn';
+import { SocialSignIn } from './SocialSignIn';
 import { AuthCard } from './AuthCard';
 import { AuthField } from './AuthField';
 import { SubmitButton } from './SubmitButton';
@@ -113,7 +113,7 @@ export function RegisterForm({ redirect }: { redirect: string | undefined }) {
           />
         </form>
 
-        <AppleSignIn redirect={redirect} />
+        <SocialSignIn redirect={redirect} />
       </AuthCard>
 
       {showVerify && (
