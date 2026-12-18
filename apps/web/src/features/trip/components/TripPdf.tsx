@@ -14,6 +14,7 @@ type Activity = {
   orderIndex: number
   mainMediaUrl: string | null
   sourceUrl: string | null
+  bookingUrl?: string | null
 }
 
 type Day = {
@@ -346,7 +347,7 @@ function ActivityRow({ activity: act, position }: { activity: Activity; position
               {location}
               {location && act.sourceUrl ? ' · ' : ''}
               {act.sourceUrl && (
-                <Link style={s.link} src={act.sourceUrl}>
+                <Link style={s.link} src={act.bookingUrl || act.sourceUrl}>
                   Voir l'offre
                 </Link>
               )}
