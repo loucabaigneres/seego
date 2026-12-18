@@ -3,6 +3,9 @@ import { pluralize } from './date';
 /** Longest trip title, same as the API (`schemas/trip.ts`). */
 export const TRIP_TITLE_MAX_LENGTH = 80;
 
+/** Longest trip, so longest stay asked before the swipe, same as the API (`schemas/trip.ts`). */
+export const MAX_TRIP_DAYS = 30;
+
 /**
  * `trip_day.dayIndex` conventions shared with the API:
  * - 0  → places liked while swiping (before the itinerary exists)

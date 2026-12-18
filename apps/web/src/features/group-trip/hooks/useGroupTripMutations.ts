@@ -23,6 +23,8 @@ export function useGroupTripMutations(options: UseGroupTripMutationsOptions = {}
   const invalidateTrips = () => {
     queryClient.invalidateQueries({ queryKey: trpc.group.getMyGroupTrips.queryKey() });
     queryClient.invalidateQueries(trpc.discovery.getTrip.queryFilter());
+    // The profile's trip list and count.
+    queryClient.invalidateQueries({ queryKey: trpc.user.pathKey() });
   };
 
   const createOrConvert = useMutation(

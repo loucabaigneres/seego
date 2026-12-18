@@ -76,7 +76,11 @@ export function Button({
     >
       {loading && <Spinner tone={styles.spinner} />}
       {!loading && leading}
-      <Text variant="label" className={styles.text}>
+      <Text
+        variant="label"
+        // Wrap rather than shrink at large system text sizes, so side-by-side buttons keep one font size.
+        className={cn('shrink text-center', styles.text)}
+      >
         {label}
       </Text>
       {!loading && Icon && <Icon size={20} color={styles.icon} />}

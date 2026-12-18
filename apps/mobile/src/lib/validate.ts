@@ -3,8 +3,7 @@ import type * as z from 'zod';
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
 export type ValidationResult<T, Out> =
-  | { success: true; data: Out }
-  | { success: false; errors: FieldErrors<T> };
+  { success: true; data: Out } | { success: false; errors: FieldErrors<T> };
 
 export function validate<S extends z.ZodObject>(
   schema: S,

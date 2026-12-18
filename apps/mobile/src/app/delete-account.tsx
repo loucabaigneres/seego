@@ -1,5 +1,4 @@
 import { Redirect } from 'expo-router';
-import { KeyboardAvoidingView } from 'react-native';
 
 import { DeleteAccountForm } from '@/features/auth/components/DeleteAccountForm';
 import { SettingsHeader } from '@/features/profile/components/SettingsHeader';
@@ -19,15 +18,9 @@ export default function DeleteAccountScreen() {
   if (!isSignedIn) return <Redirect href="/profile" />;
 
   return (
-    // Same as the auth screens: lifts the confirmation field above the keyboard on iOS.
-    <KeyboardAvoidingView
-      className="flex-1"
-      behavior="padding"
-    >
-      <Screen scroll contentClassName="gap-8">
-        <SettingsHeader title="Supprimer mon compte" />
-        <DeleteAccountForm />
-      </Screen>
-    </KeyboardAvoidingView>
+    <Screen scroll contentClassName="gap-8">
+      <SettingsHeader title="Supprimer mon compte" />
+      <DeleteAccountForm />
+    </Screen>
   );
 }

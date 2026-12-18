@@ -16,15 +16,20 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { categoryMeta, cleanDescription, placePhotos } from '@/domain/place';
+import {
+  categoryMeta,
+  cleanDescription,
+  placeCategory,
+  placePhotos,
+  placeSubcategories,
+} from '@/domain/place';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { colors, radii } from '@seego/ui';
-import { cn, IconButton, PhotoScrim, Tag, Text } from '@/ui';
+import { cn, IconButton, PhotoScrim, PlaceDetails, Tag, Text } from '@/ui';
 import { ImageIcon, MapPinIcon, XIcon } from '@/ui/icons';
 
-import { placeCategory, placeSubcategories, type DiscoveryPlace } from '../lib/discovery-place';
+import type { DiscoveryPlace } from '../lib/discovery-place';
 import { dragIntent, photoTapTarget, settlesExpanded, swipeOutcome } from '../lib/swipe-gesture';
-import { PlaceDetails } from './PlaceDetails';
 
 /** The deck's size, and how far the top card grows on each side to cover the screen. */
 export interface DeckBounds {
@@ -39,8 +44,8 @@ export interface DeckBounds {
 export const NO_BOUNDS: DeckBounds = { width: 0, height: 0, top: 0, bottom: 0, left: 0, right: 0 };
 
 export interface SwipeCardHandle {
-  /** Throws the card off screen, then calls `onDone`. */
-  flyOut: (direction: 'like' | 'skip', onDone: () => void) => void;
+  /** Throws the card off screen (upwards for a super like), then calls `onDone`. */
+  flyOut: (direction: 'like' | 'skip' | 'superlike', onDone: () => void) => void;
   /** Opens the details under the photo, or closes them. */
   toggleDetails: () => void;
 }
@@ -65,6 +70,7 @@ const LIFT_SCALE = 0.04;
 
 const ACCESSIBILITY_ACTIONS = [
   { name: 'like', label: 'J’adore' },
+  { name: 'superlike', label: 'Super like' },
   { name: 'skip', label: 'Passer' },
   { name: 'details', label: 'Voir les détails' },
 ];
@@ -77,7 +83,7 @@ export interface SwipeCardProps {
   isLeaving: boolean;
   /** Horizontal drag of the top card, shared with the action buttons. */
   dragX: SharedValue<number>;
-  onDecide: (liked: boolean) => void;
+  onDecide: (liked: boolean, superLiked?: boolean) => void;
   /** Whether the details are open; owned by the deck, so it is reset when the card changes. */
   isExpanded?: boolean;
   /** Asks to open or close the details (drag, ⓘ, back button, screen reader). */
@@ -148,8 +154,16 @@ export function SwipeCard({
 
   useImperativeHandle(ref, () => ({
     flyOut: (direction, onDone) => {
-      const sign = direction === 'like' ? 1 : -1;
       opacity.set(withTiming(0, FLY_OUT_TIMING));
+      if (direction === 'superlike') {
+        translateY.set(
+          withTiming(-screenWidth * 2.5, FLY_OUT_TIMING, (finished) => {
+            if (finished) scheduleOnRN(onDone);
+          }),
+        );
+        return;
+      }
+      const sign = direction === 'like' ? 1 : -1;
       translateX.set(
         withTiming(sign * screenWidth * 1.5, FLY_OUT_TIMING, (finished) => {
           if (finished) scheduleOnRN(onDone);
@@ -299,6 +313,7 @@ export function SwipeCard({
       accessibilityActions={isTop ? ACCESSIBILITY_ACTIONS : undefined}
       onAccessibilityAction={({ nativeEvent: { actionName } }) => {
         if (actionName === 'like' || actionName === 'skip') onDecide(actionName === 'like');
+        if (actionName === 'superlike') onDecide(true, true);
         if (actionName === 'details') settleDetails(!isExpanded);
       }}
       // Motion only: on web, Reanimated's prebuilt views ignore `className`.
@@ -337,7 +352,14 @@ export function SwipeCard({
                     </Text>
                   </View>
                 ) : null}
-                <Text variant="title" tone="inverse">
+                {/* Long names shrink, then end in "…": the full name is in the details. */}
+                <Text
+                  variant="title"
+                  tone="inverse"
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
                   {place.locationName}
                 </Text>
                 {description ? (
@@ -399,12 +421,15 @@ export function SwipeCard({
             {/* Only the top card can open: the cards behind skip this content. */}
             {isTop && (
               <ScrollView
-                contentContainerClassName="px-5 pb-6"
+                // pb-10 lifts the last line clear of the fade once scrolled to the end.
+                contentContainerClassName="px-5 pb-10"
                 showsVerticalScrollIndicator={false}
               >
-                <PlaceDetails place={place} />
+                <PlaceDetails place={{ ...place, name: place.locationName }} />
               </ScrollView>
             )}
+            {/* Fades the cut at the screen's bottom edge: the list reads as going on, not broken. */}
+            {isTop && <PhotoScrim edge="bottom" color={colors.background} className="h-10" />}
           </View>
         </Animated.View>
 

@@ -43,7 +43,7 @@ export function JoinInvitation({ code }: { code: string }) {
           <Text variant="overline" tone="brand">
             Voyage de groupe
           </Text>
-          <Text variant="title" role="heading" className="text-[40px] leading-[42px]">
+          <Text variant="title" role="heading" className="text-[34px] leading-[36px]">
             Rejoindre un voyage
           </Text>
         </View>

@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import {
   Pressable,
   TextInput,
@@ -11,7 +11,7 @@ import { colors } from '@seego/ui';
 
 import { cn } from './cn';
 import { EyeIcon, EyeSlashIcon, type AppIcon } from './icons';
-import { Text } from './Text';
+import { MAX_FONT_SCALE, Text } from './Text';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'className'> {
   label: string;
@@ -40,8 +40,10 @@ export function TextField({
   secureTextEntry = false,
   onFocus,
   onBlur,
+  ref,
   ...props
 }: TextFieldProps) {
+  const inputRef = useRef<TextInputInstance>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [isRevealed, setIsRevealed] = useState(false);
   const RevealIcon = isRevealed ? EyeSlashIcon : EyeIcon;
@@ -72,7 +74,11 @@ export function TextField({
         ) : (
           labelText
         ))}
-      <View
+      {/* The whole box focuses the input: in the compact `filled` variant the input is only as wide as its value. */}
+      <Pressable
+        accessible={false}
+        disabled={!editable}
+        onPress={() => inputRef.current?.focus()}
         className={cn(
           'rounded-field',
           filled
@@ -93,6 +99,12 @@ export function TextField({
         >
           {Icon && <Icon size={20} color={isFocused ? colors.brand : colors.ink.muted} />}
           <TextInput
+            ref={(node) => {
+              inputRef.current = node;
+              if (typeof ref === 'function') ref(node);
+              else if (ref) ref.current = node;
+            }}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             aria-label={label}
             aria-invalid={!!error}
             aria-disabled={!editable}
@@ -136,7 +148,7 @@ export function TextField({
             </Pressable>
           )}
         </View>
-      </View>
+      </Pressable>
       {error && (
         <Text variant="caption" tone="brand">
           {error}

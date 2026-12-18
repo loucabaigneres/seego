@@ -25,32 +25,32 @@ const POSTCARDS: Postcard[] = [
     icon: CompassIcon,
     card: 'bg-accent',
     iconColor: colors.brand,
-    style: { left: '6%', top: 18, transform: [{ rotate: '-9deg' }] },
+    style: { left: '15%', top: 16, transform: [{ rotate: '-9deg' }] },
   },
   {
     icon: SuitcaseRollingIcon,
     card: 'bg-success',
     iconColor: colors.ink.inverse,
-    style: { left: '56%', top: 22, transform: [{ rotate: '8deg' }] },
+    style: { left: '55%', top: 20, transform: [{ rotate: '8deg' }] },
   },
   {
     icon: MapTrifoldIcon,
     card: 'border border-line bg-background',
     iconColor: colors.brand,
-    style: { left: '31%', top: 0, transform: [{ rotate: '-2deg' }] },
+    style: { left: '35%', top: 0, transform: [{ rotate: '-2deg' }] },
   },
 ];
 
 function Postcards() {
   return (
-    <View aria-hidden className="h-56">
+    <View aria-hidden className="h-44">
       {POSTCARDS.map(({ icon: Icon, card, iconColor, style }) => (
         <View
           key={card}
-          className={cn('absolute h-48 w-[38%] items-center justify-center rounded-lg', card)}
+          className={cn('absolute h-36 w-[30%] items-center justify-center rounded-lg', card)}
           style={style}
         >
-          <Icon size={40} color={iconColor} />
+          <Icon size={32} color={iconColor} />
         </View>
       ))}
     </View>
@@ -60,10 +60,10 @@ function Postcards() {
 /** A blank profile sketch: what the Profile tab fills in once signed in. */
 function ProfileSketch() {
   return (
-    <View aria-hidden className="h-56 justify-center gap-6 px-6">
+    <View aria-hidden className="h-44 justify-center gap-4 px-6">
       <View className="flex-row items-center gap-4">
-        <View className="h-20 w-20 items-center justify-center rounded-full bg-accent">
-          <UserIcon size={36} color={colors.brand} />
+        <View className="h-16 w-16 items-center justify-center rounded-full bg-accent">
+          <UserIcon size={28} color={colors.brand} />
         </View>
         <View className="flex-1 gap-2.5">
           <View className="h-4 w-3/4 rounded-full bg-line" />
@@ -71,8 +71,8 @@ function ProfileSketch() {
         </View>
       </View>
       <View className="flex-row gap-3">
-        <View className="h-20 flex-1 rounded-card bg-surface" />
-        <View className="h-20 flex-1 rounded-card bg-surface" />
+        <View className="h-16 flex-1 rounded-card bg-surface" />
+        <View className="h-16 flex-1 rounded-card bg-surface" />
       </View>
     </View>
   );
@@ -99,16 +99,16 @@ const VARIANTS = {
 export function GuestInvite({ variant }: { variant: keyof typeof VARIANTS }) {
   const { pageTitle, overline, title, body, Visual } = VARIANTS[variant];
   return (
-    <View className="flex-1 gap-8">
-      <Text variant="title" role="heading" className="text-[42px] leading-[44px]">
+    <View className="flex-1 gap-6">
+      <Text variant="title" role="heading" className="text-[28px] leading-[32px]">
         {pageTitle}
       </Text>
 
-      <View className="flex-1 justify-center gap-10">
+      <View className="flex-1 justify-center gap-8">
         <Visual />
         <View className="gap-3">
           <Text variant="overline">{overline}</Text>
-          <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
+          <Text variant="title" role="heading" className="text-[30px] leading-[32px]">
             {title}
           </Text>
           <Text tone="muted">{body}</Text>

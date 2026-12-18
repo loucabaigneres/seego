@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { resetAnalytics, track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 
 import { syncQueriesWithSession } from '../lib/query-cache';
@@ -12,6 +13,8 @@ export function useSignOut({ onSignedOut }: { onSignedOut?: () => void } = {}) {
     },
     // Even if the server call fails, the local session is gone: drop account data anyway.
     onSettled: () => {
+      track('logout');
+      resetAnalytics();
       syncQueriesWithSession('signed-out');
       onSignedOut?.();
     },

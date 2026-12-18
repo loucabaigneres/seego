@@ -43,9 +43,15 @@ par l'API. Plus besoin de proxy.
 ## Analytics (PostHog) and acquisition
 
 - `src/lib/analytics.ts` starts PostHog opted out with `cookieless_mode: 'on_reject'`: until the
-  visitor accepts the banner (`components/layout/ConsentBanner.tsx`), or after a refusal,
-  pageviews are still counted, but without any cookie or local storage. Cookieless mode must be
+  visitor answers the banner (`components/layout/ConsentBanner.tsx`), only page views are counted,
+  without any cookie or local storage; after a refusal nothing is sent (`before_send` drops the
+  rest). Cookieless mode must be
   enabled in the PostHog project settings, otherwise those events are dropped.
+- Every event is tagged `app: 'web'` in `before_send`, not with `register`: super properties are
+  lost when the visitor accepts the banner.
+- The `token` of password reset links is masked in every URL sent to PostHog
+  (`custom_personal_data_properties`) and removed for Vercel Analytics. Add any new secret URL
+  parameter to both.
 - `src/lib/attribution.ts` reads the landing URL's `utm_*`, the referring domain and the landing
   path once, in memory. On consent they are registered as `first_*` super properties (sent with
   every later event) and copied to the person on sign-in (`hooks/useAnalyticsIdentity.ts`).

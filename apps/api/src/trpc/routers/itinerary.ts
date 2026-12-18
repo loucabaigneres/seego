@@ -1,3 +1,4 @@
+import type { DiscoveryTags } from '@seego/database';
 import type { TRPCRouterRecord } from '@trpc/server';
 import { TRPCError } from '@trpc/server';
 import { and, asc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
@@ -15,7 +16,8 @@ import {
 import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip } from '../../lib/tripAccess.js';
 import { publicProcedure, rateLimited } from '../init.js';
-import { getCatalog } from './discovery.js';
+import { exclusionsOf, ruledOutPlaceIds } from '../../lib/recommendation/session.js';
+import { loadCatalog } from '../../lib/catalog.js';
 
 /** `trip_day` rows outside the planning itself. */
 const LIKED_DAY_INDEX = 0;
@@ -179,6 +181,176 @@ async function loadPlanningActivity(db: Context['db'], tripId: string, activityI
   return { ...row, category: row.category };
 }
 
+/** A day of this trip's planning (not the liked places nor the hotel alternatives). */
+async function loadPlanningDay(db: Context['db'], tripId: string, dayId: string) {
+  const [row] = await db
+    .select({ id: tripDay.id })
+    .from(tripDay)
+    .where(and(eq(tripDay.id, dayId), eq(tripDay.tripId, tripId), gt(tripDay.dayIndex, 0)));
+  if (!row) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: "Ce jour ne fait pas partie de l'itinéraire.",
+    });
+  }
+  return row;
+}
+
+type PlannedRow = { discoveryContentId: string | null; tripDayId: string; dayIndex: number };
+
+/** Every place of the trip, on every day (liked places and hotel alternatives included). */
+function loadPlanned(db: Context['db'], tripId: string): Promise<PlannedRow[]> {
+  return db
+    .select({
+      discoveryContentId: activity.discoveryContentId,
+      tripDayId: activity.tripDayId,
+      dayIndex: tripDay.dayIndex,
+    })
+    .from(activity)
+    .innerJoin(tripDay, eq(activity.tripDayId, tripDay.id))
+    .where(eq(tripDay.tripId, tripId));
+}
+
+function contentIds(rows: PlannedRow[]): Set<string> {
+  return new Set(rows.map((r) => r.discoveryContentId).filter((id): id is string => id != null));
+}
+
+/**
+ * Places that can't go to `tripDayId` again: an activity already planned on any day, a
+ * restaurant already planned that same day.
+ */
+function alreadyPlanned(planned: PlannedRow[], category: string, tripDayId: string) {
+  if (category === 'activité') return contentIds(planned.filter((r) => r.dayIndex > 0));
+  if (category === 'restaurant')
+    return contentIds(planned.filter((r) => r.tripDayId === tripDayId));
+  return new Set<string>();
+}
+
+/**
+ * A place that may join this trip's planning, or `null`. A place the owner imported (their
+ * library) fits whatever its city and although it is `isActive=false`; a catalog place must be
+ * active and in the trip's city.
+ */
+async function loadUsablePlace(
+  db: Context['db'],
+  tripRow: typeof trip.$inferSelect,
+  discoveryContentId: string,
+) {
+  const [content] = await db
+    .select({
+      id: discoveryContent.id,
+      title: discoveryContent.title,
+      locationName: discoveryContent.locationName,
+      description: discoveryContent.description,
+      coordinates: discoveryContent.coordinates,
+      city: discoveryContent.city,
+      isActive: discoveryContent.isActive,
+      ownerUserId: discoveryContent.ownerUserId,
+      category: sql<string | null>`${discoveryContent.tags}->>'category'`,
+    })
+    .from(discoveryContent)
+    .where(eq(discoveryContent.id, discoveryContentId));
+
+  const isImported = !!content && content.ownerUserId === tripRow.userId;
+  const sameCity = content?.city?.toLowerCase() === (tripRow.destination ?? '').toLowerCase();
+  if (!content || !(isImported || (content.isActive === true && sameCity))) return null;
+
+  return {
+    category: content.category,
+    /** The `activity` columns copied from the place. */
+    fields: {
+      discoveryContentId: content.id,
+      title: content.locationName ?? content.title ?? 'Lieu',
+      locationName: content.locationName,
+      description: content.description,
+      coordinates: content.coordinates,
+    },
+  };
+}
+
+/**
+ * Places of one category ranked around `anchor`, minus `excluded`: the user's imported places
+ * first (they have no coordinates, so ranking by distance would bury them), then the catalog.
+ * `suggested` marks the `alternatives`.
+ */
+async function rankCandidates(
+  db: Context['db'],
+  tripRow: typeof trip.$inferSelect,
+  {
+    category,
+    anchor,
+    fallback,
+    excluded,
+    alternatives,
+  }: {
+    category: string;
+    anchor: ItinItem;
+    fallback?: GeoPoint;
+    excluded: Set<string>;
+    alternatives: Set<string>;
+  },
+) {
+  const [catalogPool, importedPool, ruledOut] = await Promise.all([
+    fetchCityItems(db, category, tripRow.destination ?? ''),
+    fetchImportedPlaces(db, tripRow.userId, category),
+    ruledOutPlaceIds(db, exclusionsOf(tripRow)),
+  ]);
+  const importedIds = new Set(importedPool.map((i) => i.discoveryContentId));
+
+  const opts = {
+    averagePrice: (tripRow.averagePrice as AveragePrice | null) ?? null,
+    interests: Array.isArray(tripRow.interests) ? (tripRow.interests as string[]) : [],
+    fallback,
+  };
+  const prepare = (items: ItinItem[]) =>
+    items
+      .filter((i) => !excluded.has(i.discoveryContentId ?? ''))
+      .map((i) => ({ ...i, liked: alternatives.has(i.discoveryContentId ?? '') }));
+
+  const importedRanked = rankReplacements(anchor, prepare(importedPool), { ...opts, limit: 50 });
+  const catalogRanked = rankReplacements(
+    anchor,
+    prepare(catalogPool.filter((i) => !ruledOut.has(i.discoveryContentId ?? ''))),
+    opts,
+  );
+
+  const seen = new Set<string>();
+  const ranked = [...importedRanked, ...catalogRanked].filter((i) => {
+    const id = i.discoveryContentId ?? i.activityId;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+
+  return ranked.map((i) => ({
+    id: i.discoveryContentId!,
+    title: i.title,
+    locationName: i.locationName,
+    description: i.description,
+    mainMediaUrl: i.mainMediaUrl,
+    price: i.price,
+    category: i.category,
+    distanceKm: i.distanceKm,
+    /** One of the `alternatives`: a hotel kept at generation time, or a liked place. */
+    suggested: i.liked,
+    /** Place the user imported from an inspiration (vs the catalog). */
+    imported: importedIds.has(i.discoveryContentId),
+  }));
+}
+
+/** Barycentre of the coordinates given, `undefined` when none parse. */
+function centerOf(wkts: Array<string | null>): GeoPoint | undefined {
+  const points = wkts.map(parseWkt).filter((p): p is GeoPoint => p != null);
+  if (points.length === 0) return undefined;
+  return {
+    lat: points.reduce((s, p) => s + p.lat, 0) / points.length,
+    lng: points.reduce((s, p) => s + p.lng, 0) / points.length,
+  };
+}
+
+/** Categories a place added by hand may have: the hotel is shared by the whole stay. */
+const ADDABLE_CATEGORIES = ['activité', 'restaurant'] as const;
+
 /**
  * What `getTrip` sends about the trip itself, as an allowlist so a new column never leaks by
  * default. Leaves out who owns it (`isOwner` instead of the owner's id) and the travellers'
@@ -226,6 +398,16 @@ function buildPool(
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 
+/** A shuffled copy (Fisher-Yates). */
+function shuffled<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export const itineraryRouter = {
   getTrip: publicProcedure
     .input(z.object({ tripId: z.string().uuid() }))
@@ -246,6 +428,10 @@ export const itineraryRouter = {
           activityCoordinates: activity.coordinates,
           mainMediaUrl: discoveryContent.mainMediaUrl,
           sourceUrl: discoveryContent.url,
+          carousselUrls: discoveryContent.carousselUrls,
+          city: discoveryContent.city,
+          country: discoveryContent.country,
+          tags: discoveryContent.tags,
           discoveryContentId: activity.discoveryContentId,
           dbCategory: sql<string | null>`${discoveryContent.tags}->>'category'`,
         })
@@ -269,6 +455,11 @@ export const itineraryRouter = {
           orderIndex: number;
           mainMediaUrl: string | null;
           sourceUrl: string | null;
+          // Detail sheet of the planning: null for a place without a catalogue entry.
+          carousselUrls: string[] | null;
+          city: string | null;
+          country: string | null;
+          tags: DiscoveryTags | null;
           discoveryContentId: string | null;
           category: string | null;
         }>;
@@ -295,6 +486,10 @@ export const itineraryRouter = {
             orderIndex: row.activityOrderIndex ?? 0,
             mainMediaUrl: row.mainMediaUrl,
             sourceUrl: row.sourceUrl,
+            carousselUrls: row.carousselUrls,
+            city: row.city,
+            country: row.country,
+            tags: row.tags,
             discoveryContentId: row.discoveryContentId,
             category: row.dbCategory ?? null,
           });
@@ -342,7 +537,13 @@ export const itineraryRouter = {
             .where(eq(activity.tripDayId, likedDay.id))
         : [];
 
-      const catalog = await getCatalog(ctx.db);
+      const [catalog, ruledOut] = await Promise.all([
+        // Shuffled: places that score the same are not always picked in the same order, so a
+        // regenerated itinerary can change.
+        loadCatalog(ctx.db).then(({ cards }) => shuffled([...cards.values()])),
+        // Health answers and ages: places that do not suit a traveler are never planned.
+        ruledOutPlaceIds(ctx.db, exclusionsOf(tripRow)),
+      ]);
       const tripCity = tripRow.destination ?? '';
 
       // Single catalog pass: build catByCoords + per-category pools for this city
@@ -350,6 +551,7 @@ export const itineraryRouter = {
       const catalogByCategory = new Map<string, ItinItem[]>();
       for (const i of catalog) {
         if (i.coordinates) catByCoords.set(i.coordinates, i.tags?.category ?? null);
+        if (ruledOut.has(i.id)) continue;
         const cityMatch = i.city === tripCity || i.city?.toLowerCase() === tripCity.toLowerCase();
         if (!cityMatch || !i.tags?.category) continue;
         const coords = parseWkt(i.coordinates ?? null);
@@ -374,24 +576,27 @@ export const itineraryRouter = {
         catalogByCategory.set(i.tags.category, bucket);
       }
 
-      const liked: ItinItem[] = rawLiked.map((r) => {
-        const coords = parseWkt(r.coordinates);
-        return {
-          activityId: r.activityId,
-          discoveryContentId: r.discoveryContentId,
-          title: r.title,
-          locationName: r.locationName,
-          description: r.description,
-          coordinates: r.coordinates,
-          lat: coords?.lat ?? null,
-          lng: coords?.lng ?? null,
-          mainMediaUrl: r.mainMediaUrl,
-          category: r.dbCategory ?? catByCoords.get(r.coordinates ?? '') ?? 'activité',
-          price: r.dbPrice,
-          subcategory: Array.isArray(r.dbSubcategory) ? r.dbSubcategory : null,
-          liked: true,
-        };
-      });
+      // A place liked before the answers ruled it out (answers changed, older session).
+      const liked: ItinItem[] = rawLiked
+        .filter((r) => !ruledOut.has(r.discoveryContentId ?? ''))
+        .map((r) => {
+          const coords = parseWkt(r.coordinates);
+          return {
+            activityId: r.activityId,
+            discoveryContentId: r.discoveryContentId,
+            title: r.title,
+            locationName: r.locationName,
+            description: r.description,
+            coordinates: r.coordinates,
+            lat: coords?.lat ?? null,
+            lng: coords?.lng ?? null,
+            mainMediaUrl: r.mainMediaUrl,
+            category: r.dbCategory ?? catByCoords.get(r.coordinates ?? '') ?? 'activité',
+            price: r.dbPrice,
+            subcategory: Array.isArray(r.dbSubcategory) ? r.dbSubcategory : null,
+            liked: true,
+          };
+        });
 
       // Compute city center from liked items, fall back to catalog
       const withCoords = liked.filter((i) => i.lat != null && i.lng != null);
@@ -547,41 +752,10 @@ export const itineraryRouter = {
     .query(async ({ ctx, input }) => {
       const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
       const current = await loadPlanningActivity(ctx.db, input.tripId, input.activityId);
-
-      const [catalogPool, importedPool, planned] = await Promise.all([
-        fetchCityItems(ctx.db, current.category, tripRow.destination ?? ''),
-        // Toute la bibliothèque de lieux importés de l'utilisateur, même catégorie.
-        fetchImportedPlaces(ctx.db, tripRow.userId, current.category),
-        ctx.db
-          .select({
-            discoveryContentId: activity.discoveryContentId,
-            tripDayId: activity.tripDayId,
-            dayIndex: tripDay.dayIndex,
-          })
-          .from(activity)
-          .innerJoin(tripDay, eq(activity.tripDayId, tripDay.id))
-          .where(and(eq(tripDay.tripId, input.tripId), ne(tripDay.dayIndex, LIKED_DAY_INDEX))),
-      ]);
-
-      const importedIds = new Set(importedPool.map((i) => i.discoveryContentId));
-
-      const contentIds = (rows: typeof planned) =>
-        new Set(rows.map((r) => r.discoveryContentId).filter((id): id is string => id != null));
-
-      let excluded = new Set<string>();
-      let alternatives = new Set<string>();
-      if (current.category === 'activité') {
-        excluded = contentIds(planned.filter((r) => r.dayIndex > 0));
-      } else if (current.category === 'restaurant') {
-        excluded = contentIds(planned.filter((r) => r.tripDayId === current.tripDayId));
-      } else if (current.category === 'hotel') {
-        alternatives = contentIds(
-          planned.filter((r) => r.dayIndex === ALTERNATIVE_HOTELS_DAY_INDEX),
-        );
-      }
+      const planned = await loadPlanned(ctx.db, input.tripId);
 
       const coords = parseWkt(current.coordinates);
-      const currentItem: ItinItem = {
+      const anchor: ItinItem = {
         activityId: current.id,
         discoveryContentId: current.discoveryContentId,
         title: current.title,
@@ -597,47 +771,111 @@ export const itineraryRouter = {
         liked: false,
       };
 
-      const opts = {
-        averagePrice: (tripRow.averagePrice as AveragePrice | null) ?? null,
-        interests: Array.isArray(tripRow.interests) ? (tripRow.interests as string[]) : [],
+      return rankCandidates(ctx.db, tripRow, {
+        category: current.category,
+        anchor,
+        excluded: alreadyPlanned(planned, current.category, current.tripDayId),
+        alternatives:
+          current.category === 'hotel'
+            ? contentIds(planned.filter((r) => r.dayIndex === ALTERNATIVE_HOTELS_DAY_INDEX))
+            : new Set(),
+      });
+    }),
+
+  /**
+   * Proposes places to add at the end of one day of the planning, best first.
+   *
+   * Same pool and exclusions as a replacement, ranked around the day's places; the places
+   * the user liked come first.
+   */
+  getAddCandidates: publicProcedure
+    .input(
+      z.object({
+        tripId: z.string().uuid(),
+        dayId: z.string().uuid(),
+        category: z.enum(ADDABLE_CATEGORIES),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
+      const day = await loadPlanningDay(ctx.db, input.tripId, input.dayId);
+      const [planned, dayPlaces] = await Promise.all([
+        loadPlanned(ctx.db, input.tripId),
+        ctx.db
+          .select({ coordinates: activity.coordinates })
+          .from(activity)
+          .where(eq(activity.tripDayId, day.id)),
+      ]);
+
+      // No place of its own: ranked around the day's places (`fallback`).
+      const anchor: ItinItem = {
+        activityId: 'new',
+        discoveryContentId: null,
+        title: '',
+        locationName: null,
+        description: null,
+        coordinates: null,
+        lat: null,
+        lng: null,
+        mainMediaUrl: null,
+        category: input.category,
+        price: null,
+        subcategory: null,
+        liked: false,
       };
 
-      const prepare = (items: ItinItem[]) =>
-        items
-          .filter((i) => !excluded.has(i.discoveryContentId ?? ''))
-          .map((i) => ({ ...i, liked: alternatives.has(i.discoveryContentId ?? '') }));
-
-      // Les lieux importés sont des choix explicites : on les présente tous (ils n'ont pas
-      // de coordonnées, donc le classement par distance les reléguerait sinon), avant les
-      // propositions du catalogue classées par pertinence.
-      const importedRanked = rankReplacements(currentItem, prepare(importedPool), {
-        ...opts,
-        limit: 50,
+      return rankCandidates(ctx.db, tripRow, {
+        category: input.category,
+        anchor,
+        fallback: centerOf(dayPlaces.map((p) => p.coordinates)),
+        excluded: alreadyPlanned(planned, input.category, day.id),
+        alternatives: contentIds(planned.filter((r) => r.dayIndex === LIKED_DAY_INDEX)),
       });
-      const catalogRanked = rankReplacements(currentItem, prepare(catalogPool), opts);
+    }),
 
-      const seen = new Set<string>();
-      const ranked = [...importedRanked, ...catalogRanked].filter((i) => {
-        const id = i.discoveryContentId ?? i.activityId;
-        if (seen.has(id)) return false;
-        seen.add(id);
-        return true;
-      });
+  /** Adds a place (activity or restaurant) at the end of one day of the planning. */
+  addActivity: publicProcedure
+    .input(
+      z.object({
+        tripId: z.string().uuid(),
+        dayId: z.string().uuid(),
+        discoveryContentId: z.string().uuid(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      // Any member of a group trip may edit the planning, like its owner.
+      const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
+      const day = await loadPlanningDay(ctx.db, input.tripId, input.dayId);
+      const place = await loadUsablePlace(ctx.db, tripRow, input.discoveryContentId);
 
-      return ranked.map((i) => ({
-        id: i.discoveryContentId!,
-        title: i.title,
-        locationName: i.locationName,
-        description: i.description,
-        mainMediaUrl: i.mainMediaUrl,
-        price: i.price,
-        category: i.category,
-        distanceKm: i.distanceKm,
-        /** One of the hotel alternatives proposed at generation time. */
-        suggested: i.liked,
-        /** Place the user imported from an inspiration (vs the catalog). */
-        imported: importedIds.has(i.discoveryContentId),
-      }));
+      if (
+        !place ||
+        !ADDABLE_CATEGORIES.includes(place.category as (typeof ADDABLE_CATEGORIES)[number])
+      ) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Ce lieu ne peut pas être ajouté à ton itinéraire.',
+        });
+      }
+
+      const planned = await loadPlanned(ctx.db, input.tripId);
+      if (alreadyPlanned(planned, place.category!, day.id).has(input.discoveryContentId)) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Ce lieu est déjà dans ton itinéraire.',
+        });
+      }
+
+      const [last] = await ctx.db
+        .select({ orderIndex: sql<number | null>`max(${activity.orderIndex})` })
+        .from(activity)
+        .where(eq(activity.tripDayId, day.id));
+
+      await ctx.db
+        .insert(activity)
+        .values({ ...place.fields, tripDayId: day.id, orderIndex: (last?.orderIndex ?? -1) + 1 });
+
+      return { tripId: input.tripId, title: place.fields.title };
     }),
 
   /**
@@ -658,46 +896,16 @@ export const itineraryRouter = {
     .mutation(async ({ ctx, input }) => {
       const { trip: tripRow } = await getAccessibleTrip(ctx, input.tripId);
       const current = await loadPlanningActivity(ctx.db, input.tripId, input.activityId);
+      const place = await loadUsablePlace(ctx.db, tripRow, input.discoveryContentId);
 
-      const [content] = await ctx.db
-        .select({
-          id: discoveryContent.id,
-          title: discoveryContent.title,
-          locationName: discoveryContent.locationName,
-          description: discoveryContent.description,
-          coordinates: discoveryContent.coordinates,
-          city: discoveryContent.city,
-          isActive: discoveryContent.isActive,
-          ownerUserId: discoveryContent.ownerUserId,
-          category: sql<string | null>`${discoveryContent.tags}->>'category'`,
-        })
-        .from(discoveryContent)
-        .where(eq(discoveryContent.id, input.discoveryContentId));
-
-      // Un lieu importé par l'utilisateur (sa bibliothèque) est utilisable quelle que
-      // soit sa ville et bien qu'il soit `isActive=false` ; un lieu du catalogue doit
-      // être actif et situé dans la ville du voyage.
-      const isImported = !!content && content.ownerUserId === tripRow.userId;
-      const sameCity = content?.city?.toLowerCase() === (tripRow.destination ?? '').toLowerCase();
-      const usable =
-        !!content &&
-        content.category === current.category &&
-        (isImported || (content.isActive === true && sameCity));
-
-      if (!usable) {
+      if (!place || place.category !== current.category) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Ce lieu ne peut pas remplacer celui de ton itinéraire.',
         });
       }
 
-      const incoming = {
-        discoveryContentId: content.id,
-        title: content.locationName ?? content.title ?? 'Lieu',
-        locationName: content.locationName,
-        description: content.description,
-        coordinates: content.coordinates,
-      };
+      const incoming = place.fields;
 
       if (current.category !== 'hotel') {
         await ctx.db.update(activity).set(incoming).where(eq(activity.id, current.id));
@@ -747,7 +955,7 @@ export const itineraryRouter = {
             .where(
               and(
                 eq(activity.tripDayId, alternativesDayId),
-                eq(activity.discoveryContentId, content.id),
+                eq(activity.discoveryContentId, incoming.discoveryContentId),
               ),
             );
         }

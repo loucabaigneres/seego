@@ -95,8 +95,9 @@ APPLE_KEY_ID=your_key_id
 APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
 FRONTEND_URL=http://localhost:5173
 
-# AI analysis (optional to start the server, required to analyze posts). Format: "provider:model"
-AI_MODEL=mistral:mistral-medium-latest
+# AI (optional to start the server): post analysis and the "Pourquoi {ville}" texts of the swipe
+# result. Format: "provider:model"
+AI_MODEL=mistral:mistral-small-2603
 MISTRAL_API_KEY=your_mistral_api_key
 
 # Transactional emails via Resend (required: the server refuses to start without it, must start with "re_")
@@ -106,8 +107,13 @@ RESEND_API_KEY=re_your_resend_api_key
 # (event contact.updated). Without the segment ID, no contact is ever written to Resend.
 # Each contact carries its signed link to our /unsubscribe page in the Resend contact property
 # `unsubscribe_url` (must exist on the account): newsletter templates use {{{contact.unsubscribe_url}}}.
+# Same for `vote_token` (poll links), `referral_url` and `referral_summary` (referral leaderboard).
 # RESEND_WAITLIST_SEGMENT_ID=
 # RESEND_WEBHOOK_SECRET=whsec_...
+# Newsletter mascot (optional, both needed): adds "Le mot de <name>" to the newsletter editor. The
+# image must be online over https: the file is apps/landing-page/public/mascotte.png.
+# MASCOT_NAME=
+# MASCOT_IMAGE_URL=https://www.seego.fr/mascotte.png
 # Signing secret of the Tally survey webhook pointing at POST /webhooks/tally (production only):
 # e-mails left at the end of the survey become waitlist leads.
 # TALLY_SIGNING_SECRET=
@@ -252,29 +258,58 @@ Web, admin and mobile share the same rules, enforced by ESLint (`featureBoundari
 
 ### 5. Pull request labels
 
-Labels show at a glance what each PR is waiting for. Most are set by `.github/workflows/pr-labels.yml`; any label can also be changed by hand.
+Labels and a pinned comment show at a glance what each PR is waiting for. They are set by `.github/workflows/pr-labels.yml` (logic in `.github/scripts/pr-status.cjs`); any label can also be changed by hand. PRs from forks are ignored (the token cannot write).
 
 **Status** (one at a time, set automatically):
 
-| Label                           | Set when                                             | Next move |
-| ------------------------------- | ---------------------------------------------------- | --------- |
-| `statut : en cours`             | The PR is opened as a draft, or converted to draft   | Author    |
-| `statut : à review`             | The PR is opened ready, or marked "Ready for review" | Reviewer  |
-| `statut : changements demandés` | A review is submitted with "Request changes"         | Author    |
-| `statut : à re-review`          | New commits are pushed after "Request changes"       | Reviewer  |
-| `statut : prête à merger`       | A review is submitted with "Approve"                 | Merge     |
+| Label                           | Set when                                                                  | Next move |
+| ------------------------------- | ------------------------------------------------------------------------- | --------- |
+| `statut : en cours`             | The PR is opened as a draft, or converted to draft                        | Author    |
+| `statut : à review`             | The PR is opened ready, or marked "Ready for review"                      | Reviewer  |
+| `statut : commentée`            | Someone other than the author submits a "Comment" review (no verdict yet) | Author    |
+| `statut : changements demandés` | A review is submitted with "Request changes"                              | Author    |
+| `statut : à re-review`          | New commits are pushed after "Request changes" or after comments          | Reviewer  |
+| `statut : prête à merger`       | A review is submitted with "Approve"                                      | Merge     |
 
-Status labels are removed when the PR is closed or merged. To label PRs that were opened before the workflow existed (or to resync them all), run it by hand: **Actions > PR labels > Run workflow**, or `gh workflow run pr-labels.yml`. Each open PR then gets its status from its current state (draft, latest verdict of each reviewer, commits pushed after a "Request changes"), its type and its app labels.
+A "Comment" review never replaces a verdict: on a PR that is `changements demandés`, `à re-review` or `prête à merger`, the status stays. The author's own replies in threads and bot reviews are ignored. Status labels (and the alert labels below) are removed when the PR is closed or merged.
+
+To label PRs that were opened before the workflow existed (or to resync them all), run it by hand: **Actions > PR labels > Run workflow**, or `gh workflow run pr-labels.yml`. Each open PR then gets its status from its current state (draft, latest verdict of each reviewer, comments, commits pushed after them), its type, its labels, its size and its pinned comment.
 
 **Set by hand:** `bloquée` (waits for another PR, a decision or an access; stays alongside the status) and `urgent` (review first).
 
+**Alerts** (added and removed automatically, they are the workflow's own):
+
+| Label                    | Present when                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `conflits`               | The PR cannot be merged into its base. GitHub computes this lazily: if still unknown, the label is left as is |
+| `PR empilée`             | The base branch is neither `develop` nor `main` (the comment gives the parent PR when it is open)             |
+| `CI en échec`            | A check of the head commit failed (the workflow's own job is ignored)                                         |
+| `collision de migration` | Another open PR adds a migration with the same number prefix (e.g. two `0013_*.sql`): renumber before merging |
+
+**Size**, one at a time, from additions + deletions without `pnpm-lock.yaml`, `*.gen.ts` and `packages/database/drizzle/meta/`: `taille : S` (< 100), `taille : M` (< 400), `taille : L` (< 1000), `taille : XL` (>= 1000, split it?).
+
 **Set automatically from the PR, never removed by the workflow:**
 
-- Type, from the title (`feat(api): ...`) or else the branch prefix (`feat/123`): `type : feature`, `type : bug`, `type : refacto`, `type : docs`, `type : CI / outillage`.
+- Type, from the title (`feat(api): ...` or `Feat/123 - ...`) or else the branch prefix (`feat/123`): `type : feature`, `type : bug`, `type : refacto`, `type : docs`, `type : CI / outillage`.
 - Touched apps and packages: `app : api`, `app : web`, `app : mobile`, `app : admin`, `app : landing`, `pkg : database`, `pkg : ui`.
 - `migration BDD` when a Drizzle migration (`packages/database/drizzle/*.sql`) is added: review it carefully, the CD applies it on deploy.
 - `migration destructive` when a line added to a migration contains `DROP`, `TRUNCATE` or `DELETE FROM`: data can be lost, so a second person reviews it, and the merger checks that the `Backup Database` job of the CD is green before the migration runs.
 - `variables d'env` when `apps/api/src/env.ts` or an `.env.example` changes: add the variables on Render / Vercel before merging.
+
+Missing `statut : commentée`, alert and size labels are created by the workflow (with a colour and a description) on its first run.
+
+**Pinned comment.** Each PR gets one comment from the bot (found through the hidden marker `<!-- seego-pr-status -->`, edited in place, never duplicated) with: status, latest verdict of each reviewer, unresolved review threads, CI of the head commit, mergeability, base branch (and parent PR when stacked), size, migrations added, collisions with other PRs, and the Myleston card `T-123` (number taken from the branch `feat/123`, the title `Feat/123 - ...` or `feat(123): ...`). It is refreshed on every PR event, on each review or review comment, and when the `Pipeline CI` workflow completes. Resolving a thread triggers nothing (GitHub Actions has no event for it): the count catches up on the next refresh. Only the `Pipeline CI` workflow is watched: checks from other apps are read but do not trigger a refresh.
+
+**On opening:** the author is assigned when nobody is (no reviewer is requested: the team splits reviews by hand), and a title that does not match `Feat/123 - explication` is renamed from the branch (`feat/123` gives `Feat/123`, `fix/` gives `Fix/`...). A title that already matches is never touched. The explanation is the Myleston card title when the lookup below is configured, otherwise the subject of the PR's first commit without its `feat(123): ` prefix. A branch that does not look like `type/123` keeps its title.
+
+**Myleston lookup (optional).** The script finds the card with `GET https://mcp.myleston.com/kanban/cards/search?q=T-123&status=all` and keeps the result whose key is exactly `T-123`. Its title names the PR, and the pinned comment links the card (`https://myleston.com/tasks?board=<board id>&card=<card id>`) with its column. One call per card and per run; without the configuration below, or when the call fails, the title comes from the first commit and the key is printed without a link. In **Settings > Secrets and variables > Actions**, add:
+
+| Name                 | Kind     | Value                                                                                       |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `MYLESTON_API_URL`   | Variable | `https://mcp.myleston.com/kanban/cards/search?q={key}&status=all` (`{key}` becomes `T-123`) |
+| `MYLESTON_API_TOKEN` | Secret   | Myleston API key (`myl_...`) with the `kanban` scope, sent as `X-API-Key`                   |
+
+Any failure of the call (missing config, HTTP error, unexpected JSON, 10 s timeout) is logged as a warning and falls back to the first commit.
 
 ---
 

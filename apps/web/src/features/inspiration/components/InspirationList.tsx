@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useInspirationMutations } from '../hooks/useInspirationMutations';
 import { toggleInSet } from '../lib/inspiration';
 import { AddedToTripBanner } from './AddedToTripBanner';
-import { ConfirmDialog } from './ConfirmDialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { InspirationCard } from './InspirationCard';
 import { InspirationTypeFilter } from './InspirationTypeFilter';
 import { SelectionBar } from './SelectionBar';

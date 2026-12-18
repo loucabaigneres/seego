@@ -7,6 +7,7 @@ import { Share } from 'react-native';
 import { tripDisplayTitle } from '@/domain/trip-summary';
 import { WEB_URL } from '@/env';
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { track } from '@/lib/analytics';
 import { trpc, type RouterOutputs } from '@/lib/trpc';
 import { confirmDestructive } from '@/ui/confirm';
 
@@ -54,7 +55,12 @@ export function useGroupTrip(tripId: string, trip: Trip | null) {
   const fail = (message: string) => () => setError(message);
 
   const convert = useMutation(
-    trpc.group.createOrConvertGroupTrip.mutationOptions({ onSuccess: refreshTrip }),
+    trpc.group.createOrConvertGroupTrip.mutationOptions({
+      onSuccess: () => {
+        track('group_trip_created');
+        return refreshTrip();
+      },
+    }),
   );
   const regenerate = useMutation(
     trpc.group.regenerateInviteCode.mutationOptions({
@@ -74,6 +80,7 @@ export function useGroupTrip(tripId: string, trip: Trip | null) {
   const removeMember = useMutation(
     trpc.group.removeMember.mutationOptions({
       onSuccess: () => {
+        track('group_member_removed');
         setRemoving(null);
         return queryClient.invalidateQueries({ queryKey: membersKey });
       },
@@ -81,13 +88,19 @@ export function useGroupTrip(tripId: string, trip: Trip | null) {
   );
   const leave = useMutation(
     trpc.group.leaveGroupTrip.mutationOptions({
-      onSuccess: () => exitTrip(false),
+      onSuccess: () => {
+        track('group_trip_left');
+        exitTrip(false);
+      },
       onError: fail('Impossible de quitter ce voyage. Réessaie.'),
     }),
   );
   const deleteTrip = useMutation(
     trpc.group.deleteGroupTrip.mutationOptions({
-      onSuccess: () => exitTrip(true),
+      onSuccess: () => {
+        track('group_trip_deleted');
+        exitTrip(true);
+      },
       onError: fail('Impossible de supprimer ce voyage. Réessaie.'),
     }),
   );
@@ -114,6 +127,7 @@ export function useGroupTrip(tripId: string, trip: Trip | null) {
       run: () => {
         if (!code) return;
         void Clipboard.setStringAsync(code).then(() => {
+          track('group_invite_copied', { source: 'participants' });
           setIsCopied(true);
           setTimeout(() => setIsCopied(false), 2000);
         });
@@ -127,6 +141,7 @@ export function useGroupTrip(tripId: string, trip: Trip | null) {
     },
     share: () => {
       if (!code) return;
+      track('group_invite_shared');
       void Share.share({
         message: `Rejoins « ${title} » sur Seego : ${inviteUrl(WEB_URL, code)} (code ${code}, valable 24 h)`,
       });

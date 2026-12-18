@@ -1,4 +1,4 @@
-import { userOnboarding } from '@seego/database';
+import { discoverySessions, userOnboarding } from '@seego/database';
 import { TRPCError } from '@trpc/server';
 import { and, count, desc, eq, gt, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import {
   deleteAccount,
   isSessionFresh,
 } from '../../lib/account/deleteAccount.js';
+import { softDeleteTrips } from '../../lib/account/trips.js';
 import { revokeAppleAccess } from '../../lib/apple/revoke.js';
 import { findAppleAccount } from '../../lib/apple/storedToken.js';
 import { activity, discoveryContent, swipes, trip, tripDay, user } from '../../lib/tables.js';
@@ -83,6 +84,7 @@ export const userRouter = createTRPCRouter({
         title: trip.title,
         destination: trip.destination,
         status: trip.status,
+        isGroup: trip.isGroup,
         createdAt: trip.createdAt,
         startDate: trip.startDate,
         durationDays: trip.durationDays,
@@ -186,19 +188,15 @@ export const userRouter = createTRPCRouter({
   deleteTrip: protectedProcedure
     .input(z.object({ tripId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const [deletedTrip] = await ctx.db
-        .update(trip)
-        .set({ deletedAt: new Date(), updatedAt: new Date() })
-        .where(
-          and(
-            eq(trip.id, input.tripId),
-            eq(trip.userId, ctx.user.id),
-            // A group trip has members: only group.deleteGroupTrip may remove it.
-            eq(trip.isGroup, false),
-            isNull(trip.deletedAt),
-          ),
-        )
-        .returning({ id: trip.id });
+      const [deletedTrip] = await softDeleteTrips(
+        ctx.db,
+        and(
+          eq(trip.id, input.tripId),
+          eq(trip.userId, ctx.user.id),
+          // A group trip has members: only group.deleteGroupTrip may remove it.
+          eq(trip.isGroup, false),
+        ),
+      );
 
       if (!deletedTrip) {
         throw new TRPCError({
@@ -238,7 +236,8 @@ export const userRouter = createTRPCRouter({
       return { success: true, trip: updatedTrip };
     }),
 
-  // Moves everything created anonymously on this device (trips, onboarding answers, swipes)
+  // Moves everything created anonymously on this device (trips, onboarding answers, swipes,
+  // swipe sessions)
   // to the logged-in account. Trip status is left untouched.
   claimGuestTrips: protectedProcedure
     // Only real guest ids, so a client cannot pass another user's id and take their trips.
@@ -278,6 +277,10 @@ export const userRouter = createTRPCRouter({
             ),
           );
         await tx.update(swipes).set({ userId }).where(eq(swipes.userId, input.guestId));
+        await tx
+          .update(discoverySessions)
+          .set({ userId })
+          .where(eq(discoverySessions.userId, input.guestId));
 
         return { claimedTripsCount: claimedTripIds.length };
       });

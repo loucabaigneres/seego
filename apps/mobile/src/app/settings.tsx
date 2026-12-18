@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
 import { openLegalPage, type LEGAL_PATHS } from '@/features/auth/lib/legal-links';
+import { ConsentSetting } from '@/features/consent/components/ConsentSetting';
 import { AccountEmail } from '@/features/profile/components/AccountEmail';
 import { EditNameForm } from '@/features/profile/components/EditNameForm';
 import { SettingsHeader } from '@/features/profile/components/SettingsHeader';
@@ -39,6 +40,7 @@ export default function SettingsScreen() {
       <SettingsHeader />
       <EditNameForm currentName={profile?.user?.name} />
       <AccountEmail email={profile?.user?.email} />
+      <ConsentSetting />
       <View className="mt-auto gap-2.5">
         <Button
           label="Se déconnecter"

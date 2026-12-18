@@ -3,7 +3,7 @@ import { BROWSER_USER_AGENT, FETCH_TIMEOUT_MS } from './http.js';
 /** Taille maximale d'une image d'aperçu relayée vers l'IA. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-/** Formats acceptés par Mistral (et Gemini) : un autre format (HEIC, AVIF...) ferait échouer tout l'appel. */
+/** Formats acceptés par Mistral : un autre format (HEIC, AVIF...) ferait échouer tout l'appel. */
 const SUPPORTED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /**

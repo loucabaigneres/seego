@@ -2,10 +2,31 @@ interface DeckEndProps {
   canShowResult: boolean
   onShowResult: () => void
   onRestart: () => void
+  onEditCriteria: () => void
 }
 
-/** Shown once every card of the feed has been swiped. */
-export function DeckEnd({ canShowResult, onShowResult, onRestart }: DeckEndProps) {
+/**
+ * Shown once the deck is over: every card swiped, or every swipe allowed without one like (the
+ * API deals no more cards then).
+ */
+export function DeckEnd({ canShowResult, onShowResult, onRestart, onEditCriteria }: DeckEndProps) {
+  if (!canShowResult) {
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-card border border-brand/15 bg-surface px-8 text-center">
+        <p className="text-lg font-bold text-ink">Rien ne t'a plu ?</p>
+        <p className="text-sm text-ink-muted">
+          Change tes dates, ton budget ou ta destination pour découvrir d'autres lieux.
+        </p>
+        <button
+          type="button"
+          onClick={onEditCriteria}
+          className="mt-2 rounded-full bg-brand px-6 py-3 text-sm font-semibold text-accent shadow-lg shadow-brand/25 transition active:scale-95"
+        >
+          Changer mes critères
+        </button>
+      </div>
+    )
+  }
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-card border border-brand/15 bg-surface px-8 text-center">
       <span className="text-5xl" aria-hidden>🗺️</span>

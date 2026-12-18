@@ -11,6 +11,9 @@ const envSchema = z.object({
   // Sentry is optional: without a DSN (local dev) errors are not reported.
   EXPO_PUBLIC_SENTRY_DSN: z.url().optional(),
   EXPO_PUBLIC_SENTRY_ENVIRONMENT: z.string().default('development'),
+
+  // PostHog is optional: without a key (local dev, staging builds) nothing is ever measured.
+  EXPO_PUBLIC_POSTHOG_KEY: z.string().optional(),
 });
 
 // Expo only inlines EXPO_PUBLIC_* variables that are referenced literally,
@@ -20,6 +23,7 @@ const parsedEnv = envSchema.safeParse({
   EXPO_PUBLIC_WEB_URL: process.env.EXPO_PUBLIC_WEB_URL,
   EXPO_PUBLIC_SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN,
   EXPO_PUBLIC_SENTRY_ENVIRONMENT: process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT,
+  EXPO_PUBLIC_POSTHOG_KEY: process.env.EXPO_PUBLIC_POSTHOG_KEY,
 });
 
 if (!parsedEnv.success) {
@@ -46,3 +50,6 @@ export const WEB_URL = env.EXPO_PUBLIC_WEB_URL;
 /** Sentry project of the mobile app (`undefined` DSN: error tracking off). */
 export const SENTRY_DSN = env.EXPO_PUBLIC_SENTRY_DSN;
 export const SENTRY_ENVIRONMENT = env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
+
+/** PostHog project key, public by design (`undefined`: audience measurement off). */
+export const POSTHOG_KEY = env.EXPO_PUBLIC_POSTHOG_KEY;

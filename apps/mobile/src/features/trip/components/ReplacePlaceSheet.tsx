@@ -18,15 +18,15 @@ import {
   Text,
   type Segment,
 } from '@/ui';
-import {
-  CheckCircleIcon,
-  CompassIcon,
-  HeartIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
-} from '@/ui/icons';
+import { CheckCircleIcon, CompassIcon, HeartIcon, MagnifyingGlassIcon, PlusIcon } from '@/ui/icons';
 
-import type { CandidateSource, ReplacementCandidate, ReplacePlace } from '../hooks/useReplacePlace';
+import type {
+  AddCategory,
+  CandidateSource,
+  PlaceTarget,
+  ReplacementCandidate,
+  ReplacePlace,
+} from '../hooks/useReplacePlace';
 import { stepLabel } from '../lib/steps';
 import { CategoryIcon } from './category-icons';
 
@@ -35,28 +35,58 @@ const SOURCES: readonly Segment<CandidateSource>[] = [
   { value: 'mine', label: 'Mes adresses' },
 ];
 
-/** Places that can replace one of the planning: pick one, then confirm. */
+const CATEGORIES: readonly Segment<AddCategory>[] = [
+  { value: 'activité', label: 'Activité' },
+  { value: 'restaurant', label: 'Restaurant' },
+];
+
+/** Overline, title and subtitle of the sheet. */
+function heading(target: PlaceTarget | null) {
+  if (target?.kind === 'add') {
+    return {
+      overline: `Ajouter au jour ${target.day.dayIndex}`,
+      title: 'Une nouvelle idée ?',
+      subtitle: 'Le lieu s’ajoute à la fin de la journée.',
+    };
+  }
+  return {
+    overline: `Remplacer l’étape ${stepLabel(target?.step ?? 1)}`,
+    title: 'Une autre idée ?',
+    subtitle: `À la place de ${target?.place.title ?? ''}`,
+  };
+}
+
+/** Places that can replace one of the planning, or be added to a day: pick one, then confirm. */
 export function ReplacePlaceSheet({ replace }: { replace: ReplacePlace }) {
   // Keeps the title while the closing animation plays.
-  const [place, setPlace] = useState(replace.place);
-  if (replace.place && replace.place !== place) setPlace(replace.place);
+  const [target, setTarget] = useState(replace.target);
+  if (replace.target && replace.target !== target) setTarget(replace.target);
   const { candidates, selected } = replace;
+  const isAdding = target?.kind === 'add';
+  const text = heading(target);
 
   return (
     // Fixed height: the sheet keeps its size from the spinner to the list instead of jumping.
-    <Sheet visible={replace.place !== null} onClose={replace.close} className="h-[85%] px-0">
+    <Sheet visible={replace.target !== null} onClose={replace.close} className="h-[85%] px-0">
       <View className="gap-4 px-6 pb-3">
         <View className="gap-1">
           <Text variant="overline" tone="brand">
-            Remplacer l’étape {stepLabel(replace.step)}
+            {text.overline}
           </Text>
           <Text variant="title" role="heading">
-            Une autre idée ?
+            {text.title}
           </Text>
           <Text variant="caption" numberOfLines={1}>
-            À la place de {place?.title}
+            {text.subtitle}
           </Text>
         </View>
+        {isAdding && (
+          <SegmentedControl
+            segments={CATEGORIES}
+            value={replace.category}
+            onChange={replace.setCategory}
+          />
+        )}
         <SearchField
           value={replace.query}
           onChangeText={replace.setQuery}
@@ -98,8 +128,12 @@ export function ReplacePlaceSheet({ replace }: { replace: ReplacePlace }) {
           ) : (
             <EmptyState
               icon={CompassIcon}
-              title="Aucune autre proposition"
-              description="On n’a pas d’autre lieu de ce type pour cette destination."
+              title={isAdding ? 'Aucune proposition' : 'Aucune autre proposition'}
+              description={
+                isAdding
+                  ? 'On n’a plus de lieu de ce type à te proposer pour cette destination.'
+                  : 'On n’a pas d’autre lieu de ce type pour cette destination.'
+              }
             />
           )
         ) : (
@@ -114,7 +148,8 @@ export function ReplacePlaceSheet({ replace }: { replace: ReplacePlace }) {
                 key={candidate.id}
                 candidate={candidate}
                 selected={candidate.id === selected?.id}
-                disabled={replace.isReplacing}
+                disabled={replace.isSaving}
+                distanceFrom={isAdding ? 'de ta journée' : 'du lieu actuel'}
                 onPress={() => replace.select(candidate.id)}
               />
             ))}
@@ -125,8 +160,14 @@ export function ReplacePlaceSheet({ replace }: { replace: ReplacePlace }) {
       <View className="gap-2 px-6 pt-3">
         {replace.errorMessage && <Notice message={replace.errorMessage} />}
         <Button
-          label={selected ? `Remplacer par ${selected.title}` : 'Choisis un lieu'}
-          loading={replace.isReplacing}
+          label={
+            !selected
+              ? 'Choisis un lieu'
+              : isAdding
+                ? `Ajouter ${selected.title}`
+                : `Remplacer par ${selected.title}`
+          }
+          loading={replace.isSaving}
           disabled={!selected}
           onPress={replace.confirm}
         />
@@ -139,16 +180,24 @@ interface CandidateOptionProps {
   candidate: ReplacementCandidate;
   selected: boolean;
   disabled: boolean;
+  /** "du lieu actuel": what the distance is measured from. */
+  distanceFrom: string;
   onPress: () => void;
 }
 
-function CandidateOption({ candidate, selected, disabled, onPress }: CandidateOptionProps) {
+function CandidateOption({
+  candidate,
+  selected,
+  disabled,
+  distanceFrom,
+  onPress,
+}: CandidateOptionProps) {
   const meta = categoryMeta(candidate.category);
   const details = [
     candidate.suggested && 'Suggéré',
     meta.label,
     candidate.price,
-    candidate.distanceKm != null && `à ${formatDistance(candidate.distanceKm)} du lieu actuel`,
+    candidate.distanceKm != null && `à ${formatDistance(candidate.distanceKm)} ${distanceFrom}`,
   ].filter(Boolean);
 
   return (

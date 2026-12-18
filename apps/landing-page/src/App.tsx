@@ -74,7 +74,7 @@ function Header() {
 }
 
 /**
- * Seego landing page: smooth scroll, opening promise, scroll-lit manifesto, a pinned 3D journey,
+ * Seego landing page: smooth scroll, opening promise, scroll-lit manifesto, an interactive 3D globe,
  * sideways rail, web app, departures board, survey, plane window and boarding pass.
  */
 function Home() {
