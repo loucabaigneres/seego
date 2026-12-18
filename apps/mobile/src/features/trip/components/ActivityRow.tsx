@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import * as WebBrowser from 'expo-web-browser';
 import { Pressable, View } from 'react-native';
 
 import { categoryMeta, cleanDescription } from '@/domain/place';
@@ -9,6 +8,7 @@ import { ArrowSquareOutIcon, MapPinIcon, PencilSimpleIcon } from '@/ui/icons';
 
 import type { TripActivity } from '../hooks/useTrip';
 import { CategoryIcon } from './category-icons';
+import { openBookingLink } from '@/lib/booking';
 
 export interface ActivityRowProps {
   activity: TripActivity;
@@ -83,7 +83,12 @@ export function ActivityRow({ activity, onEdit, onOpen }: ActivityRowProps) {
             {sourceUrl && (
               <Pressable
                 role="link"
-                onPress={() => WebBrowser.openBrowserAsync(sourceUrl)}
+                onPress={() =>
+                  openBookingLink(
+                    { url: sourceUrl, bookingUrl: activity.bookingUrl },
+                    'activity_row',
+                  )
+                }
                 hitSlop={8}
                 className="flex-row items-center gap-1 py-1 active:opacity-80"
               >

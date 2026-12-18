@@ -10,6 +10,8 @@ export interface DiscoveryItem {
   id: string;
   locationName: string | null;
   url: string;
+  /** Link to open to book: the partner link when there is one, else `url`. */
+  bookingUrl: string;
   mainMediaUrl: string;
   carousselUrls: string[] | null;
   description: string | null;
@@ -216,6 +218,7 @@ export async function readModelCatalogue(db: Database): Promise<ModelCatalogue> 
         id: discoveryContent.id,
         locationName: discoveryContent.locationName,
         url: discoveryContent.url,
+        bookingUrl: discoveryContent.bookingUrl,
         mainMediaUrl: discoveryContent.mainMediaUrl,
         carousselUrls: discoveryContent.carousselUrls,
         description: discoveryContent.description,
