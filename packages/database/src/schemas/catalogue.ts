@@ -173,6 +173,13 @@ export const places = pgTable(
     // Source et état
     source: text('source'), // booking, getyourguide, yelp, michelin, import…
     sourceUrl: text('source_url').notNull().unique(),
+    // Identifiant du lieu dans le dashboard de données : clé des imports et synchros (upsert).
+    // `null` pour les lieux qui n'en viennent pas (importés par un utilisateur).
+    externalId: text('external_id').unique(),
+    // Lien de réservation partenaire (ex. Booking via CJ Affiliate), qui rémunère Seego.
+    // À ouvrir à la place de `source_url` quand il existe ; `source_url` reste l'adresse
+    // du lieu (identité, dédoublonnage) et n'est jamais remplacée par ce lien.
+    affiliateUrl: text('affiliate_url'),
     qualityScore: smallint('quality_score'), // 0 à 100
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

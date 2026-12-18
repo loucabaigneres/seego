@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { View, type ViewStyle } from 'react-native';
 
 import { colors } from '@seego/ui';
-import { PrivacyPolicyLink } from '@/features/profile/components/PrivacyPolicyLink';
+import { LegalLinks } from '@/features/profile/components/LegalLinks';
 import { Button, cn, Text } from '@/ui';
 import {
   CompassIcon,
@@ -122,7 +122,7 @@ export function GuestInvite({ variant }: { variant: keyof typeof VARIANTS }) {
           variant="outline"
           onPress={() => router.push('/auth/sign-up')}
         />
-        <PrivacyPolicyLink />
+        <LegalLinks />
       </View>
     </View>
   );
