@@ -113,6 +113,13 @@
       "when": 1797536589801,
       "tag": "0015_trip_anonymized_at",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797605910704,
+      "tag": "0016_places_external_id",
+      "breakpoints": true
     }
   ]
 }
