@@ -1,5 +1,5 @@
 import { LEGAL } from '@/config/legal';
-import { LegalLayout, LegalSection, MailLink, PrivacyLink } from './LegalLayout';
+import { LegalLayout, LegalSection, MailLink, PrivacyLink, TermsLink } from './LegalLayout';
 
 export function LegalNotice() {
   return (
@@ -66,6 +66,16 @@ export function LegalNotice() {
           tarifs et disponibilités des lieux peuvent changer. Pense à les vérifier avant de
           partir. {LEGAL.siteName} s’efforce de fournir des informations exactes, mais ne peut
           garantir l’absence d’erreur.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Liens partenaires">
+        <p>
+          Certains liens de réservation proposés dans l’application sont des liens partenaires
+          (affiliation, par exemple avec Booking.com via CJ Affiliate) : une réservation faite
+          après un clic sur l’un d’eux peut rapporter une commission à {LEGAL.siteName}, sans
+          surcoût pour toi. Ces commissions n’influencent pas les lieux proposés ni leur ordre. Le
+          détail figure dans les <TermsLink>conditions générales d’utilisation</TermsLink>.
         </p>
       </LegalSection>
 

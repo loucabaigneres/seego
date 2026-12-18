@@ -219,6 +219,14 @@ export function PrivacyPolicy() {
           Refuser est aussi simple qu’accepter.
         </p>
         <p>
+          Quand tu ouvres un lien de réservation, tu quittes {LEGAL.siteName} pour un site tiers.
+          Ce site et, pour un lien partenaire, sa plateforme d’affiliation (par exemple CJ
+          Affiliate pour Booking.com) peuvent déposer leurs propres cookies, notamment pour savoir
+          que tu viens de {LEGAL.siteName}, selon leur propre politique de confidentialité. Nous ne
+          leur transmettons aucune donnée te concernant et ne recevons pas ton identité en retour :
+          seulement le montant des commissions.
+        </p>
+        <p>
           Dans l’application mobile, il n’y a pas de cookie : si tu acceptes la mesure d’audience,
           PostHog enregistre un identifiant dans le stockage de l’application. Ton choix se modifie
           à tout moment depuis l’onglet Profil, ou dans les Paramètres si tu es connecté.

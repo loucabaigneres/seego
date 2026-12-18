@@ -29,7 +29,9 @@ export function TermsOfUse() {
           l’export de ton itinéraire en PDF.
         </p>
         <p>
-          Le service est gratuit. Il est développé dans le cadre d’un projet étudiant et peut
+          Le service est gratuit pour toi. Certains liens de réservation sont des liens partenaires,
+          qui peuvent rapporter une commission à {LEGAL.siteName} (voir la section 8). Le service est
+          développé dans le cadre d’un projet étudiant et peut
           évoluer, être interrompu ou s’arrêter, notamment pour maintenance. Nous ferons notre
           possible pour te prévenir à l’avance d’un arrêt définitif.
         </p>
@@ -112,7 +114,23 @@ export function TermsOfUse() {
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Responsabilité">
+      <LegalSection title="8. Liens de réservation et liens partenaires">
+        <p>
+          Les fiches des lieux (hôtels, activités, restaurants) peuvent proposer un lien pour
+          réserver sur un site tiers, par exemple Booking.com. Certains de ces liens sont des liens
+          partenaires (affiliation) : si tu réserves après avoir cliqué dessus, {LEGAL.siteName}{' '}
+          peut percevoir une commission de la part du site concerné ou de sa plateforme
+          d’affiliation. Cela ne change rien au prix que tu paies.
+        </p>
+        <p>
+          Ces commissions n’influencent ni le choix des lieux qui te sont proposés, ni leur ordre :
+          les suggestions dépendent de tes réponses, de tes swipes et des caractéristiques des
+          lieux. La réservation se fait directement sur le site tiers, selon ses propres conditions
+          et sa politique de confidentialité ; {LEGAL.siteName} n’intervient pas dans la vente.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="9. Responsabilité">
         <p>
           {LEGAL.siteName} s’efforce d’assurer un service disponible et fiable, sans pouvoir le
           garantir. Dans les limites permises par la loi, {LEGAL.siteName} ne peut être tenu
@@ -122,7 +140,7 @@ export function TermsOfUse() {
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Propriété intellectuelle">
+      <LegalSection title="10. Propriété intellectuelle">
         <p>
           Le nom {LEGAL.siteName}, le logo, l’interface et les textes du service appartiennent à
           leurs auteurs. Les photos proviennent notamment d’Unsplash et les fonds de carte
@@ -133,14 +151,14 @@ export function TermsOfUse() {
         </p>
       </LegalSection>
 
-      <LegalSection title="10. Données personnelles">
+      <LegalSection title="11. Données personnelles">
         <p>
           Le traitement de tes données est décrit dans notre{' '}
           <PrivacyLink>politique de confidentialité</PrivacyLink>.
         </p>
       </LegalSection>
 
-      <LegalSection title="11. Suppression du compte">
+      <LegalSection title="12. Suppression du compte">
         <p>
           Tu peux supprimer ton compte à tout moment, depuis les Paramètres de l’application mobile
           ou ton espace sur le site. Ton profil, tes préférences et tes inspirations sont alors
@@ -152,7 +170,7 @@ export function TermsOfUse() {
         </p>
       </LegalSection>
 
-      <LegalSection title="12. Modification des CGU">
+      <LegalSection title="13. Modification des CGU">
         <p>
           Nous pouvons modifier ces CGU, par exemple quand le service évolue. La date de version
           figure en haut de cette page. En cas de changement important, nous te prévenons par
@@ -162,7 +180,7 @@ export function TermsOfUse() {
         </p>
       </LegalSection>
 
-      <LegalSection title="13. Droit applicable et litiges">
+      <LegalSection title="14. Droit applicable et litiges">
         <p>
           Les présentes CGU sont régies par le droit français. En cas de difficulté, écris-nous
           d’abord à <MailLink email={LEGAL.contactEmail} /> pour trouver une solution amiable. À
