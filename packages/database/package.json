@@ -26,7 +26,8 @@
     "db:studio": "drizzle-kit studio",
     "db:migrate": "tsx src/migrate.ts",
     "db:promote-admin": "tsx src/promote-admin.ts",
-    "db:reset-catalogue": "tsx src/reset-catalogue.ts"
+    "db:reset-catalogue": "tsx src/reset-catalogue.ts",
+    "db:import-catalogue": "tsx src/import-catalogue.ts"
   },
   "keywords": [],
   "author": "",
