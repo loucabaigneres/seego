@@ -84,6 +84,29 @@ export function offerHost(url: string | null | undefined): string | null {
   }
 }
 
+/** A place that can be booked: its own address and, when there is one, its partner link. */
+export interface Bookable {
+  url: string | null;
+  bookingUrl?: string | null;
+}
+
+/**
+ * The page to open to book a place: the partner link (affiliation, e.g. Booking via CJ) when
+ * there is one, else the place's own page. `partner` tells a paid link apart, `host` is the
+ * place's own site, the one shown ("booking.com"), never the tracking host.
+ */
+export function bookingTarget(
+  place: Bookable,
+): { href: string; partner: boolean; host: string | null } | null {
+  const href = place.bookingUrl || place.url;
+  if (!href) return null;
+  return {
+    href,
+    partner: !!place.bookingUrl && place.bookingUrl !== place.url,
+    host: offerHost(place.url),
+  };
+}
+
 const COUNTRY_FLAGS: Record<string, string> = {
   France: '🇫🇷',
   Italie: '🇮🇹',
