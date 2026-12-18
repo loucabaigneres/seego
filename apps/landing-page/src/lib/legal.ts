@@ -1,7 +1,8 @@
 /**
  * Publisher details shown on the legal pages (mentions légales / politique de confidentialité).
- * Seego is a student project of IIM Digital School, not a registered company: as a
- * non-professional publisher it may give the school's address (LCEN art. 6).
+ * Seego is published by an individual entrepreneur (micro-entreprise) who holds the affiliate
+ * account receiving the app's partner-link commissions: as a professional publisher, the full
+ * identity, address and phone number are required (LCEN art. 6).
  * Texts that differ by language are given as { fr, en }.
  * `lastUpdated` is an ISO date, formatted in the visitor's language by LegalLayout.
  * Keep in sync with apps/web/src/config/legal.ts (same publisher).
@@ -11,24 +12,25 @@ export const LEGAL = {
   siteUrl: 'https://www.seego.fr',
   appUrl: 'https://app.seego.fr',
   publisher: {
-    fr: 'L’équipe Seego, projet étudiant de l’IIM Digital School',
-    en: 'The Seego team, a student project at IIM Digital School',
+    fr: 'Noah Sfez',
+    en: 'Noah Sfez',
   },
   legalForm: {
-    fr: 'Projet étudiant sans personnalité juridique, non commercial',
-    en: 'Non-commercial student project without legal personality',
+    fr: 'Entrepreneur individuel (micro-entreprise)',
+    en: 'Sole proprietor (French micro-entreprise)',
   },
-  address: 'Pôle Léonard de Vinci, 12 avenue Léonard de Vinci, 92400 Courbevoie, France',
+  address: '96 rue Charles Laffitte, 92200 Neuilly-sur-Seine, France',
+  phone: '06 99 51 05 91',
   registration: {
-    fr: 'Non immatriculé (pas de numéro SIREN)',
-    en: 'Not registered (no SIREN number)',
+    fr: 'SIREN 993 417 898',
+    en: 'SIREN 993 417 898',
   },
   publicationDirector: {
-    fr: 'L’équipe Seego, joignable à contact@seego.fr',
-    en: 'The Seego team, reachable at contact@seego.fr',
+    fr: 'Noah Sfez, joignable à contact@seego.fr',
+    en: 'Noah Sfez, reachable at contact@seego.fr',
   },
   contactEmail: 'contact@seego.fr',
-  lastUpdated: '2026-12-12',
+  lastUpdated: '2026-12-18',
 } as const;
 
 export const ROUTES = {
