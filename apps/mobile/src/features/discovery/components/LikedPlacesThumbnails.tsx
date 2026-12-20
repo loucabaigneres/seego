@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/ui';
 
 import type { Destination } from '../lib/recommendation';
+import { openBookingLink } from '@/lib/booking';
 
 /** Thumbnails shown before the rest is summed up in a "+N" tile. */
 const MAX_THUMBNAILS = 4;
@@ -23,7 +23,7 @@ export function LikedPlacesThumbnails({ places }: { places: Destination['likedHe
           key={place.id}
           role="link"
           aria-label={place.locationName ?? undefined}
-          onPress={() => WebBrowser.openBrowserAsync(place.url)}
+          onPress={() => openBookingLink(place, 'discovery_result')}
           className="size-[58px] overflow-hidden rounded-xl bg-ink active:opacity-80"
         >
           <Image source={place.mainMediaUrl} style={{ flex: 1 }} contentFit="cover" />

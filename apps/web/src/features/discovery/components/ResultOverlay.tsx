@@ -4,6 +4,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { COUNTRY_FLAGS, relaxedSentence, undecidedSentence } from '../lib/recommendation'
 import type { Destination, DestinationResult, LikedPlace, SaveState, SummaryState } from '../types'
 import { ResultState } from './ResultState'
+import { bookingLinkProps } from '@/lib/booking'
 
 interface ResultOverlayProps {
   query: {
@@ -293,9 +294,7 @@ function PlaceStrip({ title, places }: { title: string; places: LikedPlace[] }) 
         {places.map((place) => (
           <li key={place.id} className="w-36 shrink-0 snap-start">
             <a
-              href={place.url}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...bookingLinkProps(place, 'discovery_result')}
               className="group block overflow-hidden rounded-card border border-brand/15 bg-surface transition hover:border-brand"
             >
               <div className="h-24 overflow-hidden bg-surface">

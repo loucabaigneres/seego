@@ -6,6 +6,9 @@ import { useSyncExternalStore } from 'react';
 
 export type ConsentStatus = 'pending' | 'granted' | 'denied';
 
+/** Where a booking link was clicked. */
+export type BookingLinkSource = 'place_sheet' | 'discovery_result' | 'activity_row' | 'trip_map';
+
 /** Tracking only exists in production builds that were given a PostHog key. */
 export const analyticsEnabled = import.meta.env.PROD && !!env.VITE_POSTHOG_KEY;
 
@@ -58,6 +61,8 @@ export interface AnalyticsEvents {
   activity_replaced: Record<string, never>;
   activity_added: Record<string, never>;
   activity_moved: Record<string, never>;
+  /** "Voir l'offre": `partner` when the link is a paid (affiliate) one, `host` the place's site. */
+  booking_link_clicked: { source: BookingLinkSource; partner: boolean; host: string | null };
   trip_pdf_downloaded: Record<string, never>;
   trip_save_clicked: { is_logged_in: boolean };
   trip_saved_to_account: Record<string, never>;

@@ -243,6 +243,7 @@ export const discoveryRouter = {
           locationName: item.locationName,
           mainMediaUrl: item.mainMediaUrl,
           url: item.url,
+          bookingUrl: item.bookingUrl,
         });
         // Hero: the city's own photo, else the photo of its best known activity.
         const famous = [...city.places]

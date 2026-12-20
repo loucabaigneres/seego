@@ -14,6 +14,7 @@ export interface PdfActivity {
   orderIndex: number;
   mainMediaUrl: string | null;
   sourceUrl: string | null;
+  bookingUrl?: string | null;
 }
 
 export interface PdfDay {
@@ -81,7 +82,7 @@ function activityHtml(activity: PdfActivity, position: number): string {
   const meta = categoryMeta(activity.category);
   const description = cleanDescription(activity.description);
   const image = safeUrl(activity.mainMediaUrl);
-  const link = safeUrl(activity.sourceUrl);
+  const link = safeUrl(activity.bookingUrl || activity.sourceUrl);
   const location =
     activity.locationName && activity.locationName !== activity.title
       ? activity.locationName

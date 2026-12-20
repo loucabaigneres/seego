@@ -428,6 +428,7 @@ export const itineraryRouter = {
           activityCoordinates: activity.coordinates,
           mainMediaUrl: discoveryContent.mainMediaUrl,
           sourceUrl: discoveryContent.url,
+          bookingUrl: discoveryContent.bookingUrl,
           carousselUrls: discoveryContent.carousselUrls,
           city: discoveryContent.city,
           country: discoveryContent.country,
@@ -455,6 +456,8 @@ export const itineraryRouter = {
           orderIndex: number;
           mainMediaUrl: string | null;
           sourceUrl: string | null;
+          // Link to open to book: the partner link when there is one, else `sourceUrl`.
+          bookingUrl: string | null;
           // Detail sheet of the planning: null for a place without a catalogue entry.
           carousselUrls: string[] | null;
           city: string | null;
@@ -486,6 +489,7 @@ export const itineraryRouter = {
             orderIndex: row.activityOrderIndex ?? 0,
             mainMediaUrl: row.mainMediaUrl,
             sourceUrl: row.sourceUrl,
+            bookingUrl: row.bookingUrl,
             carousselUrls: row.carousselUrls,
             city: row.city,
             country: row.country,

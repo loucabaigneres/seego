@@ -11,6 +11,9 @@ export type ConsentStatus = 'loading' | 'pending' | ConsentChoice;
 
 type SignInMethod = 'email' | 'google' | 'apple';
 
+/** Where a booking link was clicked. */
+export type BookingLinkSource = 'place_sheet' | 'discovery_result' | 'activity_row' | 'trip_map';
+
 /**
  * Every custom event the mobile app sends. Names and properties are the same as the web app's
  * (`apps/web/src/lib/analytics.ts`) for the same action, so funnels can compare both; the
@@ -60,6 +63,8 @@ export interface AnalyticsEvents {
   activity_replaced: Record<string, never>;
   activity_added: Record<string, never>;
   activity_moved: Record<string, never>;
+  /** "Voir l'offre": `partner` when the link is a paid (affiliate) one, `host` the place's site. */
+  booking_link_clicked: { source: BookingLinkSource; partner: boolean; host: string | null };
   trip_pdf_downloaded: { action: 'download' | 'share' };
   trip_save_clicked: { is_logged_in: boolean };
   trip_saved_to_account: Record<string, never>;

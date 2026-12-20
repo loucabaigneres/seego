@@ -2,6 +2,7 @@ import type React from 'react'
 import { PinIcon } from './PinIcon'
 import { categoryMeta, cleanDesc } from '../lib/tripUtils'
 import type { Activity } from '../types'
+import { bookingLinkProps } from '@/lib/booking'
 
 export function ActivityRow({
   activity,
@@ -83,9 +84,10 @@ export function ActivityRow({
 
         {activity.sourceUrl && (
           <a
-            href={activity.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...bookingLinkProps(
+              { url: activity.sourceUrl, bookingUrl: activity.bookingUrl },
+              'activity_row',
+            )}
             className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
           >
             Voir l'offre
