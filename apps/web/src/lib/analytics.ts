@@ -66,8 +66,8 @@ export interface AnalyticsEvents {
   signup_completed: { method: 'email' };
   email_verified: Record<string, never>;
   login_completed: { method: 'email' };
-  /** Apple then takes over the page: the sign-in itself shows up as `$identify`. */
-  social_login_clicked: { method: 'apple' };
+  /** The provider then takes over the page: the sign-in itself shows up as `$identify`. */
+  social_login_clicked: { method: 'apple' | 'google' };
   logout: Record<string, never>;
   password_reset_requested: Record<string, never>;
   password_reset_completed: Record<string, never>;

@@ -11,10 +11,11 @@ import { finishSignIn } from '../lib/navigation';
 const CALLBACK_PATH = '/profile';
 
 /**
- * Google through the browser (redirect flow): works in Expo Go, no native SDK.
- * Native opens an auth session and resolves once it closes; web leaves the page for Google.
+ * Sign-in through the browser (redirect flow), no native SDK: Google everywhere, Apple on Android
+ * (iOS has the native sheet, see `useAppleSignIn`).
+ * Native opens an auth session and resolves once it closes; web leaves the page for the provider.
  */
-export function useGoogleSignIn() {
+export function useRedirectSignIn(provider: 'apple' | 'google') {
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,20 +31,20 @@ export function useGoogleSignIn() {
         Platform.OS,
         isWeb ? window.location.origin : undefined,
       );
-      const result = await authClient.signIn.social({ provider: 'google', callbackURL });
+      const result = await authClient.signIn.social({ provider, callbackURL });
       if (result.error) {
         setError(authErrorMessage(result.error));
         setIsPending(false);
         return;
       }
-      // The browser is on its way to Google: stay in the loading state until the page unloads.
+      // The browser is on its way to the provider: stay in the loading state until the page unloads.
       if (isWeb) return;
 
       // The plugin does not report a cancelled session: the stored session tells.
       const { data: session } = await authClient.getSession();
       setIsPending(false);
       if (!session?.user) return;
-      track('login_completed', { method: 'google' });
+      track('login_completed', { method: provider });
       await finishSignIn();
     } catch {
       setError(authErrorMessage(null));

@@ -85,7 +85,7 @@ BETTER_AUTH_URL=http://localhost:3000
 GOOGLE_CLIENT_ID=found_in_your_google_cloud_console
 GOOGLE_CLIENT_SECRET=found_in_your_google_cloud_console
 # Sign in with Apple (all required, see "Sign in with Apple" in apps/api/README.md)
-# Services ID (redirect flow: web, later Android)
+# Services ID (redirect flow: web, Android)
 APPLE_CLIENT_ID=your_services_id
 # iOS bundle ID (`ios.bundleIdentifier` in apps/mobile/app.json): audience of native tokens
 APPLE_APP_BUNDLE_IDENTIFIER=fr.seego.app

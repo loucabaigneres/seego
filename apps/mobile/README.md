@@ -44,9 +44,12 @@ The app signs in through the API's Better Auth with the `@better-auth/expo` plug
 lives in SecureStore.
 
 - **Email / password** (with OTP e-mail verification) works on every target, including a LAN IP.
-- **Sign in with Apple**: iOS only, native sheet (`expo-apple-authentication`). The identity token
-  is sent to the API, which checks it with `APPLE_APP_BUNDLE_IDENTIFIER`. The button is hidden
-  where Apple sign-in is unavailable.
+- **Sign in with Apple**:
+  - **iOS**: native sheet (`expo-apple-authentication`). The identity token is sent to the API,
+    which checks it with `APPLE_APP_BUNDLE_IDENTIFIER`. The button is hidden where Apple sign-in is
+    unavailable.
+  - **Android**: browser redirect flow, like Google. Apple only accepts the registered HTTPS
+    callbacks, so it does not work against a local API: test it with a `preview` build (staging).
 - **Google** uses the browser redirect flow, so Google must reach the API's callback
   (`<BETTER_AUTH_URL>/api/auth/callback/google`, listed in the Google Cloud Console). Google
   refuses private IPs, so:
