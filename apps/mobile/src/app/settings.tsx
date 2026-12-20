@@ -54,12 +54,16 @@ export default function SettingsScreen() {
           onPress={() => router.push('/delete-account')}
         />
       </View>
-      <View className="flex-row items-center justify-center gap-2">
+      <View className="flex-row flex-wrap items-center justify-center gap-2">
         <LegalLink label="CGU" page="terms" />
         <Text variant="caption" aria-hidden>
           ·
         </Text>
         <LegalLink label="Politique de confidentialité" page="privacy" />
+        <Text variant="caption" aria-hidden>
+          ·
+        </Text>
+        <LegalLink label="Mentions légales" page="legalNotice" />
       </View>
     </Screen>
   );

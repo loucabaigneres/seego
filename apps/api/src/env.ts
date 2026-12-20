@@ -26,7 +26,7 @@ const envSchema = z.object({
 
   // Sign in with Apple. No defaults: a missing value must stop the API, not fail every Apple
   // sign-in silently. See "Sign in with Apple" in apps/api/README.md.
-  // Services ID: client of the redirect flow (web, later Android).
+  // Services ID: client of the redirect flow (web, Android).
   APPLE_CLIENT_ID: z.string().min(1),
   // iOS bundle ID: audience of the identity tokens the native app sends.
   APPLE_APP_BUNDLE_IDENTIFIER: z.string().min(1),

@@ -1,4 +1,5 @@
 import {
+  bookingTarget,
   categoryMeta,
   cleanDescription,
   countryFlag,
@@ -133,5 +134,35 @@ describe('placeSubcategories', () => {
   it('returns an empty list when the tag is missing or not a list', () => {
     expect(placeSubcategories({ tags: null })).toEqual([]);
     expect(placeSubcategories({ tags: { subcategory: 'plage' } })).toEqual([]);
+  });
+});
+
+describe('bookingTarget', () => {
+  const booking = 'https://www.booking.com/hotel/it/lunetta.fr.html';
+  const affiliate = `https://www.dpbolvw.net/click-1-2?url=${encodeURIComponent(booking)}`;
+
+  it('opens the partner link and shows the place’s own site', () => {
+    expect(bookingTarget({ url: booking, bookingUrl: affiliate })).toEqual({
+      href: affiliate,
+      partner: true,
+      host: 'booking.com',
+    });
+  });
+
+  it('opens the place’s page when the booking link is the same or missing', () => {
+    expect(bookingTarget({ url: booking, bookingUrl: booking })).toEqual({
+      href: booking,
+      partner: false,
+      host: 'booking.com',
+    });
+    expect(bookingTarget({ url: booking })).toEqual({
+      href: booking,
+      partner: false,
+      host: 'booking.com',
+    });
+  });
+
+  it('has nothing to open without any link', () => {
+    expect(bookingTarget({ url: null, bookingUrl: null })).toBeNull();
   });
 });

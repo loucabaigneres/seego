@@ -2,12 +2,15 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useEntrance } from '@/hooks/useEntrance'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { CATEGORY_LABELS, category, cleanDesc, hostnameOf, photosOf, subcategories } from '@/lib/place'
+import { bookingLinkProps } from '@/lib/booking'
 
 /** A swipe deck place, or a planned one (fewer fields without a catalogue entry). */
 export interface PlaceInfo {
   name: string | null
   description: string | null
   url: string | null
+  /** Partner link to open instead of `url` when there is one. */
+  bookingUrl?: string | null
   city: string | null
   country: string | null
   tags: { [key: string]: unknown } | null
@@ -226,9 +229,7 @@ export function PlaceDetailSheet({ place: item, onClose, footer }: PlaceDetailSh
 
             {item.url && (
               <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...bookingLinkProps(item, 'place_sheet')}
                 className="flex items-center justify-between gap-3 rounded-card border border-brand/15 bg-surface px-4 py-3.5 transition hover:border-brand"
               >
                 <span className="min-w-0">

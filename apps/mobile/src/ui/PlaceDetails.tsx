@@ -1,4 +1,3 @@
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -16,12 +15,15 @@ import { colors } from '@seego/ui';
 import { ArrowSquareOutIcon, MapPinIcon } from './icons';
 import { Tag } from './Tag';
 import { Text } from './Text';
+import { openBookingLink } from '@/lib/booking';
 
 /** What the details need: a swipe deck place, or a planned one (fewer fields without a catalogue entry). */
 export type PlaceInfo = Tagged & {
   name: string | null;
   description: string | null;
   url: string | null;
+  /** Partner link to open instead of `url` when there is one. */
+  bookingUrl?: string | null;
   city: string | null;
   country: string | null;
 };
@@ -89,7 +91,7 @@ export function PlaceDetails({ place }: { place: PlaceInfo }) {
       {place.url ? (
         <Pressable
           role="link"
-          onPress={() => place.url && WebBrowser.openBrowserAsync(place.url)}
+          onPress={() => openBookingLink(place, 'place_sheet')}
           hitSlop={8}
           className="flex-row items-center gap-1.5 self-start active:opacity-80"
         >

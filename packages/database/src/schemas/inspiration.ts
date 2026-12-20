@@ -98,6 +98,9 @@ export const discoveryContent = pgView('discovery_content', {
   coordinates: text('coordinates'),
   tags: jsonb('tags').$type<DiscoveryTags>(),
   isActive: boolean('is_active'),
+  // Lien à ouvrir pour réserver : le lien partenaire (`places.affiliate_url`) s'il existe, sinon
+  // `url`. `url` reste l'adresse du lieu, pour afficher son site (« Voir sur booking.com »).
+  bookingUrl: text('booking_url').notNull(),
 }).as(sql`
 SELECT
   p."id",
@@ -154,7 +157,8 @@ SELECT
            ELSE '{}'::jsonb
          END
   END AS "tags",
-  p."is_active"
+  p."is_active",
+  coalesce(p."affiliate_url", p."source_url") AS "booking_url"
 FROM "places" p
 LEFT JOIN "cities" c ON c."id" = p."city_id"
 LEFT JOIN "place_details" pd ON pd."place_id" = p."id"

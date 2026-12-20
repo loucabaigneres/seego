@@ -10,6 +10,6 @@ export const Route = createFileRoute('/login')({
 })
 
 function LoginPage() {
-  const { redirect, error } = Route.useSearch()
-  return <LoginForm redirect={redirect} socialError={error} />
+  const { redirect, error, provider } = Route.useSearch()
+  return <LoginForm redirect={redirect} socialError={error} socialProvider={provider} />
 }

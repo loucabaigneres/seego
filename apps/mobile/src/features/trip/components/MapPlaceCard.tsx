@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import * as WebBrowser from 'expo-web-browser';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +11,7 @@ import type { TripActivity } from '../hooks/useTrip';
 import type { TripPin } from '../lib/map-pins';
 import { stepLabel } from '../lib/steps';
 import { CategoryIcon } from './category-icons';
+import { openBookingLink } from '@/lib/booking';
 
 export interface MapPlaceCardProps {
   /** `repeated`: planned on several days (the hotel), so no single day or step is given. */
@@ -69,7 +69,9 @@ export function MapPlaceCard({ pin, onClose }: MapPlaceCardProps) {
         {sourceUrl && (
           <Pressable
             role="link"
-            onPress={() => WebBrowser.openBrowserAsync(sourceUrl)}
+            onPress={() =>
+              openBookingLink({ url: sourceUrl, bookingUrl: activity.bookingUrl }, 'trip_map')
+            }
             hitSlop={8}
             className="flex-row items-center gap-1 self-start py-1 active:opacity-80"
           >
