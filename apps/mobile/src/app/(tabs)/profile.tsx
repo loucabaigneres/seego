@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { RefreshControl, View } from 'react-native';
 
 import { CreatorEntry } from '@/features/creator/components/CreatorEntry';
+import { ConsentSetting } from '@/features/consent/components/ConsentSetting';
 import { InspirationList } from '@/features/inspirations/components/InspirationList';
+import { useMyInspirations } from '@/features/inspirations/hooks/useMyInspirations';
 import { GuestInvite } from '@/features/profile/components/GuestInvite';
 import { ProfileHeader } from '@/features/profile/components/ProfileHeader';
 import { ProfileSkeleton } from '@/features/profile/components/ProfileSkeleton';
@@ -16,6 +18,8 @@ import { GearSixIcon, PlusIcon } from '@/ui/icons';
 export default function ProfileScreen() {
   const { isSessionPending, isSignedIn, profile, isLoading, hasFailed, retry } = useProfile();
   const { isRefreshing, refresh } = useProfileRefresh();
+  // Empty list: its own "Importer" button sits under the illustration instead.
+  const { inspirations } = useMyInspirations({ enabled: isSignedIn });
 
   if (isSessionPending || isLoading) {
     return (
@@ -27,8 +31,9 @@ export default function ProfileScreen() {
 
   if (!isSignedIn) {
     return (
-      <Screen edges={['top']}>
-        <GuestInvite />
+      <Screen scroll edges={['top']} contentClassName="gap-4">
+        <GuestInvite variant="profile" />
+        <ConsentSetting />
       </Screen>
     );
   }
@@ -69,13 +74,14 @@ export default function ProfileScreen() {
           <Text variant="section" role="heading">
             Mes inspirations
           </Text>
-          <Button
-            label="Importer"
-            variant="outline"
-            size="sm"
-            icon={PlusIcon}
-            onPress={() => router.push('/inspiration/import')}
-          />
+          {inspirations.length > 0 && (
+            <Button
+              label="Importer"
+              size="sm"
+              icon={PlusIcon}
+              onPress={() => router.push('/inspiration/import')}
+            />
+          )}
         </View>
         <InspirationList />
       </View>

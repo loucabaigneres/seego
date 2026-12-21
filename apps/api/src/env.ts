@@ -7,11 +7,11 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number(),
 
-  // Number of reverse proxies in front of the API (Render's load balancer in production).
-  // Fastify reads the client IP that many hops from the right of X-Forwarded-For (see
-  // lib/trustProxy.ts); the rate limits are keyed on it. Defaults to 1 in production,
-  // 0 (no proxy) otherwise.
-  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
+  // Optional override of the reverse proxies trusted to set X-Forwarded-For (the rate limits are
+  // keyed on the resulting client IP): "false" or a comma-separated list of addresses / CIDR
+  // ranges. Unset = Render (10.0.0.0/8) + the one Cloudflare edge before it in production, loopback otherwise
+  // (see lib/trustProxy.ts). Leave it unset unless the network in front of the API changes.
+  TRUST_PROXY: z.string().optional(),
 
   // Database configuration
   DATABASE_URL: z.url(),
@@ -26,7 +26,7 @@ const envSchema = z.object({
 
   // Sign in with Apple. No defaults: a missing value must stop the API, not fail every Apple
   // sign-in silently. See "Sign in with Apple" in apps/api/README.md.
-  // Services ID: client of the redirect flow (web, later Android).
+  // Services ID: client of the redirect flow (web, Android).
   APPLE_CLIENT_ID: z.string().min(1),
   // iOS bundle ID: audience of the identity tokens the native app sends.
   APPLE_APP_BUNDLE_IDENTIFIER: z.string().min(1),
@@ -42,18 +42,21 @@ const envSchema = z.object({
   AI_MODEL: z
     .string()
     .regex(
-      /^(google|mistral):.+$/,
-      'AI_MODEL must follow the "provider:model" format (e.g., "google:gemini-flash-lite-latest")',
+      /^mistral:.+$/,
+      'AI_MODEL must be a Mistral model, "mistral:model" (e.g., "mistral:mistral-small-2603")',
     )
-    .default('google:gemini-flash-lite-latest'),
-  GEMINI_API_KEY: z.string().min(1).optional(),
-  // MISTRAL_API_KEY: z.string().min(1).optional(),
+    .default('mistral:mistral-small-2603'),
+  MISTRAL_API_KEY: z.string().min(1).optional(),
 
   RESEND_API_KEY: z.string().startsWith('re_', 'RESEND_API_KEY must start with "re_"'),
   // Newsletter audience. Set only in production: when absent, waitlist leads are never pushed
   // to Resend contacts (staging and local addresses must stay out of the real audience) and
   // the admin campaign tools are disabled.
   RESEND_WAITLIST_SEGMENT_ID: z.uuid().optional(),
+  // Newsletter mascot: shown in every newsletter ("Le mot de <name>") when both are set.
+  // The image must be public over https (e.g. https://www.seego.fr/mascotte.png), square.
+  MASCOT_NAME: z.string().trim().min(1).max(40).optional(),
+  MASCOT_IMAGE_URL: z.url().startsWith('https://').optional(),
   // Signing secret of the Resend webhook pointing at POST /webhooks/resend (contact opt-outs).
   RESEND_WEBHOOK_SECRET: z
     .string()

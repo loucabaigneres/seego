@@ -1,24 +1,14 @@
 import { z } from 'zod';
+import {
+  AGE_TOO_HIGH,
+  DIETARY_OPTIONS,
+  MAX_TRAVELER_AGE,
+  MAX_TRAVELERS,
+  MAX_TRIP_DAYS,
+  MEDICAL_OPTIONS,
+} from '@/config/travelers';
 
-export const DIETARY_OPTIONS = [
-  { id: 'vegetarian', label: 'Végétarien' },
-  { id: 'vegan', label: 'Végan' },
-  { id: 'gluten_free', label: 'Sans gluten' },
-  { id: 'halal', label: 'Halal' },
-  { id: 'kosher', label: 'Casher' },
-] as const;
-
-export const MEDICAL_OPTIONS = [
-  { id: 'reduced_mobility', label: 'Mobilité réduite' },
-  { id: 'pregnancy', label: 'Grossesse' },
-  { id: 'asthma', label: 'Asthme / Problèmes respiratoires' },
-  { id: 'vertigo', label: 'Vertige sévère' },
-] as const;
-
-/** Most travelers a trip can have (same cap as the mobile app). */
-export const MAX_TRAVELERS = 12;
-/** Longest trip the planner can build (it clamps to 14 days). */
-export const MAX_TRIP_DAYS = 14;
+const AGE_ERROR = 'Indique l’âge de chaque voyageur';
 
 const toUtc = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -44,7 +34,15 @@ export const tripFormSchema = z
       .number()
       .min(1, 'Au moins un voyageur requis')
       .max(MAX_TRAVELERS, `${MAX_TRAVELERS} voyageurs maximum`),
-    ages: z.array(z.object({ value: z.number() })),
+    ages: z.array(
+      z.object({
+        value: z
+          .number({ error: AGE_ERROR })
+          .int(AGE_ERROR)
+          .min(0, AGE_ERROR)
+          .max(MAX_TRAVELER_AGE, AGE_TOO_HIGH),
+      }),
+    ),
     intensity: z.enum(['chill', 'balanced', 'intense']),
     averagePrice: z.enum(['budget', 'mid', 'premium']),
     dietaryOptions: z.array(z.string()).default([]),

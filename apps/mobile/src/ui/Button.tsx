@@ -23,6 +23,9 @@ const VARIANTS = {
   ghost: { container: '', text: 'text-brand underline', icon: colors.brand, spinner: 'brand' },
   // Secondary actions listed in a sheet: no underline, they don't read as links.
   text: { container: '', text: 'text-brand', icon: colors.brand, spinner: 'brand' },
+  // "Continuer avec Apple" where Apple's native button does not exist: black and white are
+  // required by its guidelines, not a palette slip.
+  apple: { container: 'bg-black', text: 'text-white', icon: colors.ink.inverse, spinner: 'inverse' },
   // On a vino background: main action on cream, secondary ones on pesca.
   onBrand: { container: 'bg-background', text: 'text-brand', icon: colors.brand, spinner: 'brand' },
   onBrandSoft: { container: 'bg-accent', text: 'text-brand', icon: colors.brand, spinner: 'brand' },
@@ -76,7 +79,11 @@ export function Button({
     >
       {loading && <Spinner tone={styles.spinner} />}
       {!loading && leading}
-      <Text variant="label" className={styles.text}>
+      <Text
+        variant="label"
+        // Wrap rather than shrink at large system text sizes, so side-by-side buttons keep one font size.
+        className={cn('shrink text-center', styles.text)}
+      >
         {label}
       </Text>
       {!loading && Icon && <Icon size={20} color={styles.icon} />}

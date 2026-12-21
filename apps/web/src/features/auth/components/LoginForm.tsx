@@ -3,20 +3,23 @@ import { authClient } from '@/lib/auth-client';
 import { Link } from '@tanstack/react-router';
 import React, { useState } from 'react';
 import { useAuthSubmit } from '../hooks/useAuthSubmit';
-import { socialErrorMessage } from '../lib/redirect';
-import { AppleSignIn } from './AppleSignIn';
+import { authErrorMessage } from '../lib/errors';
+import { socialErrorMessage, type SocialProvider } from '../lib/social';
 import { AuthCard } from './AuthCard';
 import { AuthField } from './AuthField';
+import { SocialSignIn } from './SocialSignIn';
 import { SubmitButton } from './SubmitButton';
 import { VerifyEmailModal } from './VerifyEmailModal';
 
 export function LoginForm({
   redirect,
   socialError,
+  socialProvider,
 }: {
   redirect: string | undefined;
-  /** `error` search param set by the API after a failed Apple sign-in. */
+  /** `error` search param set by the API after a failed social sign-in. */
   socialError?: string;
+  socialProvider?: SocialProvider;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,7 +40,7 @@ export function LoginForm({
           setShowVerify(true);
           stopLoading();
         } else {
-          fail(ctx.error.message);
+          fail(authErrorMessage(ctx.error));
         }
       },
     });
@@ -47,7 +50,7 @@ export function LoginForm({
     const result = await authClient.signIn.email({ email, password });
     if (result.error) {
       setShowVerify(false);
-      setError(result.error.message ?? 'Email confirmé, mais connexion impossible. Réessaie.');
+      setError(authErrorMessage(result.error, 'Email confirmé, mais connexion impossible. Réessaie.'));
       return;
     }
     goNext();
@@ -58,7 +61,7 @@ export function LoginForm({
       <AuthCard
         title="Connexion"
         subtitle="Connecte-toi pour retrouver et enregistrer tes voyages."
-        error={error ?? socialErrorMessage(socialError)}
+        error={error ?? socialErrorMessage(socialError, socialProvider)}
         footer={
           <>
             Pas encore de compte ?{' '}
@@ -93,7 +96,7 @@ export function LoginForm({
           <SubmitButton loading={loading} label="Se connecter" loadingLabel="Connexion en cours…" />
         </form>
 
-        <AppleSignIn redirect={redirect} />
+        <SocialSignIn redirect={redirect} />
       </AuthCard>
 
       {showVerify && (

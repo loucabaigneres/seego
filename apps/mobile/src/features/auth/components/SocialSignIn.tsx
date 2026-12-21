@@ -1,12 +1,12 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { radii } from '@seego/ui';
-import { Button, GoogleLogo, Notice, Text } from '@/ui';
+import { AppleLogo, Button, GoogleLogo, Notice, Text } from '@/ui';
 
 import { useAppleSignIn } from '../hooks/useAppleSignIn';
-import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
+import { useRedirectSignIn } from '../hooks/useRedirectSignIn';
 import { openLegalPage } from '../lib/legal-links';
 
 /** Same height as our `md` buttons (min-h-14). */
@@ -15,8 +15,11 @@ const BUTTON_HEIGHT = 56;
 type Provider = 'apple' | 'google';
 
 export function SocialSignIn() {
-  const apple = useAppleSignIn();
-  const google = useGoogleSignIn();
+  // Apple: native sheet on iOS, browser on Android. Both hooks always run, only one is used.
+  const appleNative = useAppleSignIn();
+  const appleRedirect = useRedirectSignIn('apple');
+  const apple = Platform.OS === 'android' ? appleRedirect : appleNative;
+  const google = useRedirectSignIn('google');
   // Each hook keeps its own error: show only the one of the provider tried last.
   const [lastTried, setLastTried] = useState<Provider | null>(null);
   const isPending = apple.isPending || google.isPending;
@@ -33,7 +36,7 @@ export function SocialSignIn() {
   return (
     <View className="gap-5">
       <View className="gap-3">
-        {apple.isAvailable && (
+        {appleNative.isAvailable && (
           // Apple's own button, as its guidelines require. It has no loading state:
           // it fades and stops taking taps while a sign-in runs.
           <View
@@ -49,6 +52,17 @@ export function SocialSignIn() {
               onPress={() => signInWith('apple')}
             />
           </View>
+        )}
+
+        {Platform.OS === 'android' && (
+          <Button
+            label="Continuer avec Apple"
+            variant="apple"
+            leading={<AppleLogo />}
+            loading={apple.isPending}
+            disabled={google.isPending}
+            onPress={() => signInWith('apple')}
+          />
         )}
 
         <Button

@@ -50,7 +50,7 @@ export function ImportResult({ result, onAddToTrip, onImportAnother }: ImportRes
 
       <View>
         <View className="flex-row items-baseline justify-between pb-1">
-          <Text variant="section" role="heading" className="text-[28px] leading-[30px]">
+          <Text variant="section" role="heading" className="text-[24px] leading-[26px]">
             Lieux détectés
           </Text>
           {places.length > 0 && <Text variant="caption">{pluralize(places.length, 'lieu', 'lieux')}</Text>}

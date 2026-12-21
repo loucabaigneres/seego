@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { splitTripDays, tripCoverImage } from '@/domain/trip';
+import { track } from '@/lib/analytics';
 import { trpc, type RouterOutputs } from '@/lib/trpc';
 
 import { useDaySelection } from './useDaySelection';
 import { useItineraryView } from './useItineraryView';
 import { usePlanningDraft } from './usePlanningDraft';
+import { usePlaceActions } from './usePlaceActions';
+import { usePlaceDetails } from './usePlaceDetails';
+import { useQuickMove } from './useQuickMove';
 import { useReplacePlace } from './useReplacePlace';
 import { useTripPdf } from './useTripPdf';
 import { useTripRename } from './useTripRename';
@@ -17,7 +21,7 @@ export type Trip = RouterOutputs['discovery']['getTrip']['trip'];
 
 /**
  * A trip and its days, the day on screen, the generation of its itinerary when it has none yet,
- * and its manual edits (planning draft, replacing a place).
+ * and its manual edits (planning draft, replacing, adding or moving a place).
  */
 export function useTrip(tripId: string) {
   const queryClient = useQueryClient();
@@ -26,6 +30,7 @@ export function useTrip(tripId: string) {
   const generation = useMutation(
     trpc.discovery.generateItinerary.mutationOptions({
       onSuccess: () => {
+        track('itinerary_generated', { source: 'trip_page' });
         queryClient.invalidateQueries({ queryKey: trpc.discovery.getTrip.queryKey({ tripId }) });
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
       },
@@ -35,6 +40,14 @@ export function useTrip(tripId: string) {
   const days = splitTripDays(query.data?.days ?? []);
   const edit = usePlanningDraft(tripId, days.itinerary);
   const replace = useReplacePlace(tripId);
+  const quickMove = useQuickMove(tripId, days.itinerary);
+  const placeActions = usePlaceActions(days.itinerary, {
+    replace: ({ activity, step }) => replace.open(activity, step),
+    move: ({ day, activity }) => quickMove.open(day, activity),
+  });
+  const placeDetails = usePlaceDetails(({ day, activity, step }) =>
+    placeActions.open(day, activity, step),
+  );
   // While editing, the picker and the timeline show the draft.
   const selection = useDaySelection(edit.draft ?? days.itinerary);
   const itineraryView = useItineraryView(selection.scrollToPicker);
@@ -71,6 +84,9 @@ export function useTrip(tripId: string) {
       },
     },
     replace,
+    quickMove,
+    placeActions,
+    placeDetails,
     isGenerated: query.data?.isGenerated ?? false,
     generate: {
       run: () => generation.mutate({ tripId }),

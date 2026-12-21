@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { View, type TextInputInstance } from 'react-native';
 
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { Button, Notice, TextField } from '@/ui';
 import { EnvelopeIcon, LockSimpleIcon, UserCircleIcon } from '@/ui/icons';
@@ -20,7 +21,10 @@ export function SignUpForm() {
     // The CGU checkbox is checked by the form only: Better Auth gets the account fields.
     request: ({ name, email, password }) => authClient.signUp.email({ name, email, password }),
     // No session yet: the API has e-mailed a code that must be confirmed before signing in.
-    onSuccess: ({ email, password }) => verification.open({ email, password }),
+    onSuccess: ({ email, password }) => {
+      track('signup_completed', { method: 'email' });
+      verification.open({ email, password });
+    },
   });
   const verification = useEmailVerification({ onSignInFailed: form.setFormError });
 

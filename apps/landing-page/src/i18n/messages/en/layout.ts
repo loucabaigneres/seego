@@ -22,6 +22,7 @@ export const sections: Messages['sections'] = {
   decollage: 'Take-off',
   faq: 'FAQ',
   embarquement: 'Boarding',
+  contact: 'Contact',
 };
 
 export const sectionNav: Messages['sectionNav'] = { label: 'Page sections' };

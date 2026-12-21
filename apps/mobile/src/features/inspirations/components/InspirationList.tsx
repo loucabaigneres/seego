@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { colors } from '@seego/ui';
-import { Button, EmptyState, ErrorState, Notice, Skeleton, Tag, Text } from '@/ui';
-import { ArrowRightIcon, MagnifyingGlassIcon, PlusIcon } from '@/ui/icons';
+import { Button, cn, EmptyState, ErrorState, Notice, Skeleton, Text } from '@/ui';
+import { MagnifyingGlassIcon, MapPinIcon, PlayIcon, PlusIcon } from '@/ui/icons';
 
 import { useDeleteInspiration } from '../hooks/useDeleteInspiration';
 import { useMyInspirations } from '../hooks/useMyInspirations';
@@ -14,30 +14,50 @@ import { InspirationCard } from './InspirationCard';
 import { InspirationFilterBar } from './InspirationFilterBar';
 import { InspirationFilterSheet } from './InspirationFilterSheet';
 
-/** No inspiration yet: a video in, places out, and the way to import the first one. */
+/** Place tags popping out of the video, the front one last. */
+const PLACE_TAGS = [
+  { card: 'bg-surface', style: { left: '47%', top: 76, transform: [{ rotate: '-3deg' }] } },
+  { card: 'bg-accent', style: { left: '52%', top: 22, transform: [{ rotate: '5deg' }] } },
+] as const;
+
+/** A video with the places it holds popping out: what importing a link does. */
+function VideoToPlaces() {
+  return (
+    <View aria-hidden className="h-32">
+      <View
+        className="absolute h-32 w-[78px] items-center justify-center rounded-xl bg-brand"
+        style={{ left: '30%', transform: [{ rotate: '-6deg' }] }}
+      >
+        <PlayIcon size={28} weight="fill" color={colors.accent} />
+      </View>
+      {PLACE_TAGS.map(({ card, style }) => (
+        <View
+          key={card}
+          className={cn('absolute h-9 flex-row items-center gap-2 rounded-full px-3', card)}
+          style={style}
+        >
+          <MapPinIcon size={16} weight="fill" color={colors.brand} />
+          <View className="h-2 w-14 rounded-full bg-line-strong" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** No inspiration yet: what importing does, and the button to import a first one. */
 function NoInspirations() {
   return (
-    <View className="gap-4 rounded-card border border-line px-5 py-[22px]">
-      <View aria-hidden className="flex-row items-center gap-2">
-        <Tag label="TikTok" capitalize={false} className="bg-brand" textClassName="text-accent" />
-        <Tag label="Instagram" capitalize={false} />
-        <ArrowRightIcon size={20} color={colors.line.strong} />
-        <Tag label="3 lieux" capitalize={false} className="bg-accent" textClassName="text-brand" />
-      </View>
-      <View className="gap-1.5">
-        <Text variant="title" role="heading" className="text-[26px] leading-[30px]">
+    <View className="gap-5 pt-2">
+      <VideoToPlaces />
+      <View className="items-center gap-1">
+        <Text variant="label" className="text-[15px] leading-5">
           Pas encore d’inspiration
         </Text>
-        <Text tone="muted" className="text-[15px] leading-[22px]">
-          Importe un TikTok ou un Reel : on repère les lieux pour tes prochains voyages. Tu peux
-          aussi le partager à Seego depuis l’app.
+        <Text variant="caption" className="max-w-[300px] text-center">
+          Colle le lien d’un TikTok ou d’un Reel, on repère les lieux pour toi.
         </Text>
       </View>
-      <Button
-        label="Importer une inspiration"
-        icon={PlusIcon}
-        onPress={() => router.push('/inspiration/import')}
-      />
+      <Button label="Importer" icon={PlusIcon} onPress={() => router.push('/inspiration/import')} />
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { TRIP_TITLE_MAX_LENGTH } from '@/domain/trip';
 import { tripDisplayTitle, tripPickerDetails } from '@/domain/trip-summary';
@@ -179,79 +179,74 @@ export function CreateGroupTrip() {
   );
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1"
-      behavior="padding"
-    >
-      <Screen scroll contentClassName="gap-6" footer={footer}>
-        <IconButton
-          label="Retour"
-          icon={ArrowLeftIcon}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/trips'))}
-          className="-ml-2.5"
+    <Screen scroll contentClassName="gap-6" footer={footer}>
+      <IconButton
+        label="Retour"
+        icon={ArrowLeftIcon}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/trips'))}
+        className="-ml-2.5"
+      />
+      <View className="gap-2">
+        <Text variant="overline" tone="brand">
+          Voyage de groupe
+        </Text>
+        <Text variant="title" role="heading" className="text-[32px] leading-[34px]">
+          Partir à plusieurs
+        </Text>
+        <Text tone="muted">Crée un voyage commun : tes amis le rejoignent avec un code.</Text>
+      </View>
+
+      <View role="radiogroup" aria-label="Point de départ" className="flex-row gap-2">
+        <ModeCard
+          icon={SparkleIcon}
+          title="Partir de zéro"
+          description="Le groupe choisit la destination ensemble."
+          selected={mode === 'scratch'}
+          onPress={() => setMode('scratch')}
         />
-        <View className="gap-2">
-          <Text variant="overline" tone="brand">
-            Voyage de groupe
-          </Text>
-          <Text variant="title" role="heading" className="text-[38px] leading-10">
-            Partir à plusieurs
-          </Text>
-          <Text tone="muted">Crée un voyage commun : tes amis le rejoignent avec un code.</Text>
-        </View>
+        <ModeCard
+          icon={SuitcaseRollingIcon}
+          title="Un voyage existant"
+          description="Ouvre un de tes voyages à tes amis."
+          selected={mode === 'existing'}
+          onPress={() => setMode('existing')}
+        />
+      </View>
 
-        <View role="radiogroup" aria-label="Point de départ" className="flex-row gap-2">
-          <ModeCard
-            icon={SparkleIcon}
-            title="Partir de zéro"
-            description="Le groupe choisit la destination ensemble."
-            selected={mode === 'scratch'}
-            onPress={() => setMode('scratch')}
+      {mode === 'scratch' ? (
+        <View className="gap-5">
+          <TextField
+            label="Nom du voyage"
+            placeholder="Ex. Les 30 ans de Sam"
+            value={title}
+            onChangeText={setTitle}
+            maxLength={TRIP_TITLE_MAX_LENGTH}
+            counter={
+              title.length > TRIP_TITLE_MAX_LENGTH - 20
+                ? `${title.length} / ${TRIP_TITLE_MAX_LENGTH}`
+                : undefined
+            }
+            editable={!isCreating}
+            returnKeyType="next"
           />
-          <ModeCard
-            icon={SuitcaseRollingIcon}
-            title="Un voyage existant"
-            description="Ouvre un de tes voyages à tes amis."
-            selected={mode === 'existing'}
-            onPress={() => setMode('existing')}
+          <TextField
+            label="Destination · facultatif"
+            placeholder="À définir ensemble"
+            icon={MapPinIcon}
+            value={destination}
+            onChangeText={setDestination}
+            editable={!isCreating}
+            returnKeyType="go"
+            onSubmitEditing={submit}
           />
         </View>
-
-        {mode === 'scratch' ? (
-          <View className="gap-5">
-            <TextField
-              label="Nom du voyage"
-              placeholder="Ex. Les 30 ans de Sam"
-              value={title}
-              onChangeText={setTitle}
-              maxLength={TRIP_TITLE_MAX_LENGTH}
-              counter={
-                title.length > TRIP_TITLE_MAX_LENGTH - 20
-                  ? `${title.length} / ${TRIP_TITLE_MAX_LENGTH}`
-                  : undefined
-              }
-              editable={!isCreating}
-              returnKeyType="next"
-            />
-            <TextField
-              label="Destination · facultatif"
-              placeholder="À définir ensemble"
-              icon={MapPinIcon}
-              value={destination}
-              onChangeText={setDestination}
-              editable={!isCreating}
-              returnKeyType="go"
-              onSubmitEditing={submit}
-            />
-          </View>
-        ) : (
-          <SoloTripPicker
-            selectedId={tripId}
-            onSelect={setTripId}
-            onStartFromScratch={() => setMode('scratch')}
-          />
-        )}
-      </Screen>
-    </KeyboardAvoidingView>
+      ) : (
+        <SoloTripPicker
+          selectedId={tripId}
+          onSelect={setTripId}
+          onStartFromScratch={() => setMode('scratch')}
+        />
+      )}
+    </Screen>
   );
 }

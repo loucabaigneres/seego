@@ -16,7 +16,7 @@ vi.mock('../../env.js', () => ({
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
     FRONTEND_URL: 'http://localhost:5173',
-    AI_MODEL: 'google:gemini-flash-lite-latest',
+    AI_MODEL: 'mistral:mistral-small-2603',
     RESEND_API_KEY: 're_test',
   },
 }));
@@ -96,6 +96,14 @@ describe('admin.admins', () => {
     ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
+  });
+});
+
+describe('admin.catalog', () => {
+  it('reserves every procedure to admins', async () => {
+    const traveler = callerAs('traveler').admin.catalog;
+    await expect(traveler.status()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(traveler.refresh()).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });
 

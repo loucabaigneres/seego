@@ -4,6 +4,7 @@ import { colors } from '@seego/ui';
 import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { CAT_EMOJI, CAT_LABEL, catStyle } from '../lib/categories';
+import { bookingLinkProps } from '@/lib/booking';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -82,6 +83,7 @@ type Activity = {
   category:     string | null
   mainMediaUrl: string | null
   sourceUrl:    string | null
+  bookingUrl?:  string | null
 }
 
 type Day = {
@@ -283,9 +285,10 @@ export function TripMap({ days, selectedDay, selectedCategory, heightClass = 'h-
               {/* CTA */}
               {activePin.activity.sourceUrl && (
                 <a
-                  href={activePin.activity.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...bookingLinkProps(
+                    { url: activePin.activity.sourceUrl, bookingUrl: activePin.activity.bookingUrl },
+                    'trip_map',
+                  )}
                   className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
                 >
                   Voir l'offre

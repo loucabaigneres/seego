@@ -2,6 +2,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
+import { track } from '@/lib/analytics';
+
 import { buildTripHtml, pdfFileName, type TripPdfInput } from '../pdf/buildTripHtml';
 import { downloadTripPdf, shareTripPdf } from '../pdf/exportTripPdf';
 
@@ -30,6 +32,7 @@ export function useTripPdf(input: TripPdfInput | null) {
   const exporting = useMutation({
     mutationFn: ({ action, pdf }: { action: PdfAction; pdf: TripPdfInput }) =>
       EXPORTS[action](buildTripHtml(pdf), pdfFileName(pdf.trip.destination)),
+    onSuccess: (_data, { action }) => track('trip_pdf_downloaded', { action }),
   });
 
   const start = (action: PdfAction) => {

@@ -56,13 +56,16 @@ describe('tripConfigReducer', () => {
     expect(fixed.errors.startDate).toBeUndefined();
   });
 
-  it('rejects ages above 120', () => {
-    const blocked = reduce(withDate, { type: 'setAge', index: 0, value: '130' }, { type: 'next' });
+  it('accepts any age typed, with no upper limit, and asks for a missing one', () => {
+    const blocked = reduce(withDate, { type: 'setAge', index: 0, value: '' }, { type: 'next' });
     expect(blocked.stepIndex).toBe(0);
     expect(blocked.errors.ages).toBeDefined();
+
+    const oldest = reduce(withDate, { type: 'setAge', index: 0, value: '112' }, { type: 'next' });
+    expect(oldest.errors.ages).toBeUndefined();
   });
 
-  it('rejects a return before the departure or more than 14 days after it', () => {
+  it('rejects a return before the departure or more than 30 days after it', () => {
     const before = reduce(
       withDate,
       { type: 'set', field: 'endDate', value: '2026-11-02' },
@@ -73,14 +76,14 @@ describe('tripConfigReducer', () => {
 
     const tooLong = reduce(
       withDate,
-      { type: 'set', field: 'endDate', value: '2026-11-17' },
+      { type: 'set', field: 'endDate', value: '2026-12-03' },
       { type: 'next' },
     );
-    expect(tooLong.errors.endDate).toBe('Un voyage dure 14 jours maximum.');
+    expect(tooLong.errors.endDate).toBe('Un voyage dure 30 jours maximum.');
 
     const longest = reduce(
       withDate,
-      { type: 'set', field: 'endDate', value: '2026-11-16' },
+      { type: 'set', field: 'endDate', value: '2026-12-02' },
       { type: 'next' },
     );
     expect(longest.stepIndex).toBe(1);
@@ -93,7 +96,7 @@ describe('tripConfigReducer', () => {
     const afterReturn = reduce(withDate, { type: 'set', field: 'startDate', value: '2026-11-10' });
     expect(afterReturn.values.endDate).toBeNull();
 
-    const tooEarly = reduce(withDate, { type: 'set', field: 'startDate', value: '2026-10-20' });
+    const tooEarly = reduce(withDate, { type: 'set', field: 'startDate', value: '2026-10-01' });
     expect(tooEarly.values.endDate).toBeNull();
   });
 
@@ -148,5 +151,36 @@ describe('toSubmitInput', () => {
       dietaryRestrictions: 'vegetarian, halal, Allergie aux arachides',
       medicalConditions: '',
     });
+  });
+});
+
+describe('prefill', () => {
+  const trip = { startDate: '2027-05-14', durationDays: 4, averagePrice: 'premium' };
+
+  it('fills the dates and the budget typed before the swipe', () => {
+    const { values } = reduce(initialTripConfigState, { type: 'prefill', trip });
+    expect(values).toMatchObject({
+      startDate: '2027-05-14',
+      endDate: '2027-05-17',
+      averagePrice: 'premium',
+    });
+  });
+
+  it('only fills once, never over the answers given since', () => {
+    const state = reduce(
+      initialTripConfigState,
+      { type: 'prefill', trip },
+      { type: 'set', field: 'averagePrice', value: 'budget' },
+      { type: 'prefill', trip },
+    );
+    expect(state.values.averagePrice).toBe('budget');
+  });
+
+  it('leaves the fields the trip does not know', () => {
+    const { values } = reduce(initialTripConfigState, {
+      type: 'prefill',
+      trip: { startDate: null, durationDays: 4, averagePrice: null },
+    });
+    expect(values).toMatchObject({ startDate: null, endDate: null, averagePrice: 'mid' });
   });
 });

@@ -1,11 +1,15 @@
 import {
+  bookingTarget,
   categoryMeta,
   cleanDescription,
   countryFlag,
   formatDistance,
   offerHost,
   parseWktPoint,
+  placeCategory,
   placePhotos,
+  placePrice,
+  placeSubcategories,
 } from './place';
 
 describe('offerHost', () => {
@@ -93,5 +97,72 @@ describe('formatDistance', () => {
   it('shows metres under 1 km and French decimals above', () => {
     expect(formatDistance(0.85)).toBe('850 m');
     expect(formatDistance(1.24)).toBe('1,2 km');
+  });
+});
+
+describe('placePrice', () => {
+  it('reads the price tag', () => {
+    expect(placePrice({ tags: { price: ' €€ ' } })).toBe('€€');
+  });
+
+  it('returns null when the tag is missing, blank or not a string', () => {
+    expect(placePrice({ tags: null })).toBeNull();
+    expect(placePrice({ tags: { price: '  ' } })).toBeNull();
+    expect(placePrice({ tags: { price: 3 } })).toBeNull();
+  });
+});
+
+describe('placeCategory', () => {
+  it('reads the category tag', () => {
+    expect(placeCategory({ tags: { category: 'restaurant' } })).toBe('restaurant');
+  });
+
+  it('returns null when the tag is missing, empty or not a string', () => {
+    expect(placeCategory({ tags: null })).toBeNull();
+    expect(placeCategory({ tags: { category: '' } })).toBeNull();
+    expect(placeCategory({ tags: { category: 42 } })).toBeNull();
+  });
+});
+
+describe('placeSubcategories', () => {
+  it('keeps only the non-empty strings', () => {
+    expect(
+      placeSubcategories({ tags: { subcategory: ['plage', 3, '', 'coucher de soleil'] } }),
+    ).toEqual(['plage', 'coucher de soleil']);
+  });
+
+  it('returns an empty list when the tag is missing or not a list', () => {
+    expect(placeSubcategories({ tags: null })).toEqual([]);
+    expect(placeSubcategories({ tags: { subcategory: 'plage' } })).toEqual([]);
+  });
+});
+
+describe('bookingTarget', () => {
+  const booking = 'https://www.booking.com/hotel/it/lunetta.fr.html';
+  const affiliate = `https://www.dpbolvw.net/click-1-2?url=${encodeURIComponent(booking)}`;
+
+  it('opens the partner link and shows the place’s own site', () => {
+    expect(bookingTarget({ url: booking, bookingUrl: affiliate })).toEqual({
+      href: affiliate,
+      partner: true,
+      host: 'booking.com',
+    });
+  });
+
+  it('opens the place’s page when the booking link is the same or missing', () => {
+    expect(bookingTarget({ url: booking, bookingUrl: booking })).toEqual({
+      href: booking,
+      partner: false,
+      host: 'booking.com',
+    });
+    expect(bookingTarget({ url: booking })).toEqual({
+      href: booking,
+      partner: false,
+      host: 'booking.com',
+    });
+  });
+
+  it('has nothing to open without any link', () => {
+    expect(bookingTarget({ url: null, bookingUrl: null })).toBeNull();
   });
 });

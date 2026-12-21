@@ -124,7 +124,12 @@ export function BoardingPass({ joinedEmail, onJoined }: BoardingPassProps) {
             </p>
 
             <div className="relative z-20 mt-7">
-              <WaitlistForm joinedEmail={joinedEmail} onJoined={onJoined} position="footer" />
+              <WaitlistForm
+                joinedEmail={joinedEmail}
+                onJoined={onJoined}
+                position="footer"
+                tone="dark"
+              />
             </div>
           </div>
         </div>

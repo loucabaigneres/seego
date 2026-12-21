@@ -20,6 +20,7 @@ export const Route = createFileRoute('/_authed')({
 const NAV_LINKS = [
   { to: '/waitlist', label: 'Waitlist' },
   { to: '/emails', label: 'Emails' },
+  { to: '/catalog', label: 'Catalogue' },
   { to: '/admins', label: 'Administrateurs' },
   { to: '/creators', label: 'Créateurs' },
 ] as const;

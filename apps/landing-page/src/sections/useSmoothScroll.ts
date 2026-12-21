@@ -33,12 +33,34 @@ export function useSmoothScroll() {
 
     // Higher lerp = catches up faster (less floaty); the multiplier covers more ground per wheel notch.
     const lenis = new Lenis({
-      autoRaf: true,
+      // Driven below instead of `autoRaf`, which keeps a 60 fps loop alive even on a still page.
+      autoRaf: false,
       lerp: 0.12,
       wheelMultiplier: 1.2,
       touchMultiplier: 1.25,
     });
     lenisRef.current = lenis;
+
+    // The loop only runs while the page is scrolling (or just got an input that will scroll it).
+    let frame = 0;
+    let wakeAt = 0;
+    const tick = (time: number) => {
+      lenis.raf(time);
+      frame = lenis.isScrolling || time - wakeAt < 150 ? requestAnimationFrame(tick) : 0;
+    };
+    const wake = () => {
+      wakeAt = performance.now();
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+    const inputs = [
+      'wheel',
+      'touchstart',
+      'touchmove',
+      'keydown',
+      'pointerdown',
+      'resize',
+    ] as const;
+    inputs.forEach((type) => window.addEventListener(type, wake, { passive: true }));
 
     // In-page links (side dots, logo, CTAs). Lenis' own `anchors` option scrolls without
     // cancelling the browser's jump, so both fought and links landed in the wrong place.
@@ -55,11 +77,14 @@ export function useSmoothScroll() {
       lenis.scrollTo(Math.max(0, top - (target.hasAttribute('data-pinned') ? 0 : HEADER)), {
         duration: 1.4,
       });
+      wake();
     };
     document.addEventListener('click', onClick);
 
     return () => {
       document.removeEventListener('click', onClick);
+      inputs.forEach((type) => window.removeEventListener(type, wake));
+      cancelAnimationFrame(frame);
       lenis.destroy();
       lenisRef.current = null;
       root.style.scrollBehavior = previous;

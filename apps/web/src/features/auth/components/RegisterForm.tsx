@@ -4,7 +4,8 @@ import { authClient } from '@/lib/auth-client';
 import { Link } from '@tanstack/react-router';
 import React, { useState } from 'react';
 import { useAuthSubmit } from '../hooks/useAuthSubmit';
-import { AppleSignIn } from './AppleSignIn';
+import { authErrorMessage } from '../lib/errors';
+import { SocialSignIn } from './SocialSignIn';
 import { AuthCard } from './AuthCard';
 import { AuthField } from './AuthField';
 import { SubmitButton } from './SubmitButton';
@@ -43,7 +44,7 @@ export function RegisterForm({ redirect }: { redirect: string | undefined }) {
     const result = await authClient.signIn.email({ email, password });
     if (result.error) {
       setShowVerify(false);
-      setError(result.error.message ?? 'Email confirmé, mais connexion impossible. Connecte-toi.');
+      setError(authErrorMessage(result.error, 'Email confirmé, mais connexion impossible. Connecte-toi.'));
       return;
     }
     goNext();
@@ -112,7 +113,7 @@ export function RegisterForm({ redirect }: { redirect: string | undefined }) {
           />
         </form>
 
-        <AppleSignIn redirect={redirect} />
+        <SocialSignIn redirect={redirect} />
       </AuthCard>
 
       {showVerify && (

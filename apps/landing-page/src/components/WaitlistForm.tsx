@@ -15,6 +15,8 @@ type WaitlistFormProps = {
   position: string;
   /** 'start' aligns the form left on desktop; 'center' keeps it centered. */
   align?: 'center' | 'start';
+  /** 'dark' when the form sits on a dark surface (the boarding pass): text and errors flip. */
+  tone?: 'light' | 'dark';
 };
 
 export function WaitlistForm({
@@ -22,6 +24,7 @@ export function WaitlistForm({
   onJoined,
   position,
   align = 'center',
+  tone = 'light',
 }: WaitlistFormProps) {
   const { t } = useI18n();
   const [email, setEmail] = useState('');
@@ -126,12 +129,12 @@ export function WaitlistForm({
       </div>
 
       <p
-        className={`mt-2.5 text-[11px] leading-snug text-ink-muted ${align === 'start' ? 'text-center lg:text-left' : 'text-center'}`}
+        className={`mt-2.5 text-[11px] leading-snug ${tone === 'dark' ? 'text-ink-inverse/80' : 'text-ink-muted'} ${align === 'start' ? 'text-center lg:text-left' : 'text-center'}`}
       >
         {t.waitlist.consentBefore}
         <a
           href={ROUTES.privacy}
-          className="font-semibold text-ink underline decoration-accent/50 underline-offset-2 hover:decoration-accent"
+          className={`font-semibold underline underline-offset-2 ${tone === 'dark' ? 'text-ink-inverse decoration-ink-inverse/50 hover:decoration-ink-inverse' : 'text-ink decoration-accent/50 hover:decoration-accent'}`}
         >
           {t.waitlist.consentLink}
         </a>
@@ -139,7 +142,10 @@ export function WaitlistForm({
       </p>
 
       {error && (
-        <p className="mt-2.5 text-xs font-semibold text-brand" role="alert">
+        <p
+          className={`mt-2.5 text-xs font-semibold ${tone === 'dark' ? 'text-cta' : 'text-brand'}`}
+          role="alert"
+        >
           {error}
         </p>
       )}

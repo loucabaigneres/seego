@@ -1,17 +1,27 @@
 import { useState } from 'react'
 import { ActivityRow } from './ActivityRow'
 import { EditControls, type DayEditControls } from './EditControls'
+import { MoveToDayMenu } from './MoveToDayMenu'
 import type { Activity, Day } from '../types'
 import { formatDate } from '../lib/tripUtils'
 
 export function DayCard({
   day,
   onReplace,
+  move,
+  onAdd,
+  onOpen,
   edit,
 }: {
   day: Day
+  /** Opens the detail sheet of a place; omitted while editing. */
+  onOpen?: (activity: Activity) => void
   /** Opens the replacement pop-up; omitted while editing. */
   onReplace?: (activity: Activity) => void
+  /** "Déplacer vers…" outside edit mode: every itinerary day (this one is left out here). */
+  move?: { days: Day[]; onMove: (activityId: string, targetDayId: string) => void }
+  /** "Ajouter un lieu" at the end of the day; omitted while editing. */
+  onAdd?: () => void
   /** Present in edit mode only. */
   edit?: DayEditControls
 }) {
@@ -20,10 +30,12 @@ export function DayCard({
   const activities = day.activities.filter((a) => a.category === 'activité')
   const restaurants = day.activities.filter((a) => a.category === 'restaurant')
 
-  // The planner emits each day as a real route (hotel → matin → déjeuner →
-  // après-midi → dîner), so `orderIndex` is the order to display. A draft is
+  // The planner emits each day as a real route (matin → déjeuner →
+  // après-midi → dîner → hôtel), so `orderIndex` is the order to display. A draft is
   // already in its edited order.
   const ordered = edit ? day.activities : [...day.activities].sort((a, b) => a.orderIndex - b.orderIndex)
+
+  const moveTargets = move?.days.filter((d) => d.id !== day.id) ?? []
 
   const summary = [
     activities.length > 0 && `${activities.length} activité${activities.length > 1 ? 's' : ''}`,
@@ -75,6 +87,7 @@ export function DayCard({
               key={act.id}
               activity={act}
               index={idx}
+              onOpen={onOpen && (() => onOpen(act))}
               action={
                 edit ? (
                   <EditControls
@@ -85,7 +98,9 @@ export function DayCard({
                     isLast={idx === ordered.length - 1}
                     controls={edit}
                   />
-                ) : onReplace ? (
+                ) : onReplace || move ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                  {onReplace && (
                   <button
                     type="button"
                     onClick={() => onReplace(act)}
@@ -96,6 +111,11 @@ export function DayCard({
                     </svg>
                     Changer
                   </button>
+                  )}
+                  {move && act.category !== 'hotel' && moveTargets.length > 0 && (
+                    <MoveToDayMenu targets={moveTargets} onPick={(dayId) => move.onMove(act.id, dayId)} />
+                  )}
+                  </div>
                 ) : undefined
               }
             />
@@ -104,6 +124,20 @@ export function DayCard({
             <p className="py-4 text-xs text-ink-muted">
               Aucune activité ce jour.
             </p>
+          )}
+          {onAdd && (
+            <div className="py-3">
+              <button
+                type="button"
+                onClick={onAdd}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand/40 px-3 py-1 text-xs font-semibold text-ink-secondary transition hover:border-brand hover:text-brand active:scale-95"
+              >
+                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
+                </svg>
+                Ajouter un lieu
+              </button>
+            </div>
           )}
         </div>
       )}

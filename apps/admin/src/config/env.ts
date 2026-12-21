@@ -1,7 +1,9 @@
 import * as z from 'zod';
 
 const envSchema = z.object({
-  VITE_API_URL: z.url(),
+  // Paths are appended to it (`/trpc`, `/sentry-tunnel`): a trailing slash set in Vercel would
+  // produce `//trpc` and 404s, so it is stripped.
+  VITE_API_URL: z.url().transform((url) => url.replace(/\/+$/, '')),
 
   // Sentry is optional: without a DSN (local dev, previews) errors are not reported.
   VITE_SENTRY_DSN: z.url().optional(),

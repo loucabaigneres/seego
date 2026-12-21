@@ -3,7 +3,8 @@ import { env } from '../env.js';
 import type { db as appDb } from './db.js';
 import { resend } from './email.js';
 import { waitlistLeads } from './tables.js';
-import { buildUnsubscribeUrl } from './unsubscribe.js';
+import { loadLeaderboard, referralCodeOf, referralSummary, referralUrl } from './referral.js';
+import { buildUnsubscribeUrl, createVoteToken } from './unsubscribe.js';
 
 /**
  * Newsletter audience kept in Resend.
@@ -28,6 +29,33 @@ export const isNewsletterSyncEnabled = () => newsletterSegmentId !== null;
  * The property must exist on the Resend account (created once, string, fallback seego.fr).
  */
 export const UNSUBSCRIBE_URL_PROPERTY = 'unsubscribe_url';
+
+/**
+ * Every contact property written by the API, all strings. Each must exist on the Resend account
+ * (created once, with a fallback): templates read them as `{{{contact.<key>}}}`.
+ * - `vote_token`: signs the poll links (`/vote/<poll>/<answer>?t=…`);
+ * - `referral_url`: the member's personal link to the web app;
+ * - `referral_summary`: one sentence with their rank in the referral leaderboard.
+ */
+export const CONTACT_PROPERTIES = [
+  UNSUBSCRIBE_URL_PROPERTY,
+  'vote_token',
+  'referral_url',
+  'referral_summary',
+] as const;
+export type ContactProperties = Record<(typeof CONTACT_PROPERTIES)[number], string>;
+
+export function contactProperties(
+  email: string,
+  referral: { code: string; rank: number | null; referrals: number } | null,
+): ContactProperties {
+  return {
+    [UNSUBSCRIBE_URL_PROPERTY]: buildUnsubscribeUrl(email),
+    vote_token: createVoteToken(email),
+    referral_url: referral ? referralUrl(referral.code) : env.FRONTEND_URL,
+    referral_summary: referralSummary(referral ?? { rank: null, referrals: 0 }),
+  };
+}
 
 /** A Resend API call that failed (`code` is Resend's error name, e.g. `not_found`). */
 export class ResendApiError extends Error {
@@ -60,12 +88,16 @@ export async function resendCall<T>(fn: () => Promise<ResendResult<T>>): Promise
   }
 }
 
-/** Adds (or re-subscribes) a lead in the Resend audience. Best effort: never throws. */
-export async function upsertNewsletterContact(email: string) {
+/**
+ * Adds (or re-subscribes) a lead in the Resend audience. Best effort: never throws.
+ * A new lead has no referral yet; its rank is refreshed by the next full sync.
+ */
+export async function upsertNewsletterContact(db: Database, email: string) {
   if (!newsletterSegmentId) return;
   const segmentId = newsletterSegmentId;
   try {
-    const properties = { [UNSUBSCRIBE_URL_PROPERTY]: buildUnsubscribeUrl(email) };
+    const code = await referralCodeOf(db, email);
+    const properties = contactProperties(email, code ? { code, rank: null, referrals: 0 } : null);
     const { error } = await resend.contacts.create({
       email,
       unsubscribed: false,
@@ -132,16 +164,20 @@ export async function listResendContacts(segmentId?: string) {
 
 const csvCell = (value: string) => `"${value.replace(/"/g, '""')}"`;
 
-/** CSV for a Resend contact import: one row per lead, with its opt-out state and unsubscribe link. */
+/** CSV for a Resend contact import: one row per lead, with its opt-out state and properties. */
 export function buildContactsCsv(
   leads: { email: string; unsubscribedAt: Date | null }[],
-  unsubscribeUrlFor: (email: string) => string,
+  propertiesFor: (email: string) => ContactProperties,
 ) {
-  const rows = leads.map(
-    (lead) =>
-      `${csvCell(lead.email)},${lead.unsubscribedAt ? 'true' : 'false'},${csvCell(unsubscribeUrlFor(lead.email))}`,
-  );
-  return [`email,unsubscribed,${UNSUBSCRIBE_URL_PROPERTY}`, ...rows].join('\n');
+  const rows = leads.map((lead) => {
+    const properties = propertiesFor(lead.email);
+    return [
+      csvCell(lead.email),
+      lead.unsubscribedAt ? 'true' : 'false',
+      ...CONTACT_PROPERTIES.map((key) => csvCell(properties[key])),
+    ].join(',');
+  });
+  return [['email', 'unsubscribed', ...CONTACT_PROPERTIES].join(','), ...rows].join('\n');
 }
 
 /**
@@ -150,7 +186,8 @@ export function buildContactsCsv(
  * 1. Opt-outs recorded on Resend win: they are copied to the DB first, so a missed webhook
  *    can never turn into a re-subscription.
  * 2. Every lead is upserted through one contact import (CSV), with its opt-out state and its
- *    signed unsubscribe link (`unsubscribe_url` property).
+ *    properties (`CONTACT_PROPERTIES`: unsubscribe link, vote token, referral link and rank),
+ *    so each sync also refreshes the leaderboard shown in the e-mails.
  *
  * The import runs asynchronously on Resend's side; its status is read with `contacts.imports.get`.
  */
@@ -181,16 +218,24 @@ export async function syncWaitlistToResend(db: Database) {
     .select({ email: waitlistLeads.email, unsubscribedAt: waitlistLeads.unsubscribedAt })
     .from(waitlistLeads);
   if (leads.length === 0) return { importId: null, total: 0, reconciled };
+  const leaderboard = new Map((await loadLeaderboard(db)).map((entry) => [entry.email, entry]));
+  const propertiesFor = (email: string) => {
+    const entry = leaderboard.get(email);
+    return contactProperties(
+      email,
+      entry ? { code: entry.referralCode, rank: entry.rank, referrals: entry.referrals } : null,
+    );
+  };
 
   const { id } = await resendCall(() =>
     resend.contacts.imports.create({
-      file: new Blob([buildContactsCsv(leads, buildUnsubscribeUrl)], { type: 'text/csv' }),
+      file: new Blob([buildContactsCsv(leads, propertiesFor)], { type: 'text/csv' }),
       columnMap: {
         email: 'email',
         unsubscribed: 'unsubscribed',
-        properties: {
-          [UNSUBSCRIBE_URL_PROPERTY]: { column: UNSUBSCRIBE_URL_PROPERTY, type: 'string' },
-        },
+        properties: Object.fromEntries(
+          CONTACT_PROPERTIES.map((key) => [key, { column: key, type: 'string' as const }]),
+        ),
       },
       onConflict: 'upsert',
       segments: [{ id: segmentId }],

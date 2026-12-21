@@ -1,5 +1,6 @@
 import { Text } from 'react-native';
 
+import { MAX_FONT_SCALE } from './Text';
 import { cn } from './cn';
 
 export function Wordmark({
@@ -11,10 +12,11 @@ export function Wordmark({
 }) {
   return (
     <Text
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
       role="heading"
       aria-label="Seego"
       className={cn(
-        'font-display text-section',
+        'font-display text-section android:pb-0.5',
         inverse ? 'text-ink-inverse' : 'text-brand',
         className,
       )}

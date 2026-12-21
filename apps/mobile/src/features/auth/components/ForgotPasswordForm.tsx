@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { WEB_URL } from '@/env';
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { Button, Notice, TextField } from '@/ui';
 import { EnvelopeIcon } from '@/ui/icons';
@@ -23,6 +24,7 @@ export function ForgotPasswordForm() {
     request: ({ email }) =>
       authClient.requestPasswordReset({ email, redirectTo: `${WEB_URL}/reset-password` }),
     onSuccess: () => {
+      track('password_reset_requested');
       setIsSent(true);
       cooldown.start();
     },

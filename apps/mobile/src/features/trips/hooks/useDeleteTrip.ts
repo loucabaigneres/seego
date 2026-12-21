@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 import type { TripListItem } from '../lib/merge-trips';
@@ -13,6 +14,7 @@ export function useDeleteTrip() {
   const mutation = useMutation(
     trpc.user.deleteTrip.mutationOptions({
       onSuccess: (_data, { tripId }) => {
+        track('trip_deleted');
         setPending(null);
         queryClient.removeQueries({ queryKey: trpc.discovery.getTrip.queryKey({ tripId }) });
         // The list and the profile's trip count.

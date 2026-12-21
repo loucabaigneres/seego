@@ -12,7 +12,7 @@ vi.mock('../env.js', () => ({
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
     FRONTEND_URL: 'http://localhost:5173',
-    AI_MODEL: 'google:gemini-flash-lite-latest',
+    AI_MODEL: 'mistral:mistral-small-2603',
     RESEND_API_KEY: 're_test',
   },
 }));
@@ -105,8 +105,6 @@ const form = {
 const mutations = {
   submitTripConfiguration: (c: ReturnType<typeof callerWith>) =>
     c.submitTripConfiguration({ ...form, tripId: TRIP_ID }),
-  saveTrip: (c: ReturnType<typeof callerWith>) =>
-    c.discovery.saveTrip({ tripId: TRIP_ID, swipes: [] }),
   generateItinerary: (c: ReturnType<typeof callerWith>) =>
     c.discovery.generateItinerary({ tripId: TRIP_ID }),
   replaceActivity: (c: ReturnType<typeof callerWith>) =>
@@ -115,12 +113,14 @@ const mutations = {
       activityId: DAY_ID,
       discoveryContentId: DAY_ID,
     }),
+  addActivity: (c: ReturnType<typeof callerWith>) =>
+    c.discovery.addActivity({ tripId: TRIP_ID, dayId: DAY_ID, discoveryContentId: DAY_ID }),
   updatePlanning: (c: ReturnType<typeof callerWith>) =>
     c.discovery.updatePlanning({ tripId: TRIP_ID, days: [{ dayId: DAY_ID, activityIds: [] }] }),
 };
 
 /** The mutations a member of a group trip may run, like its owner. */
-const sharedWithMembers = ['saveTrip', 'generateItinerary', 'replaceActivity', 'updatePlanning'];
+const sharedWithMembers = ['generateItinerary', 'replaceActivity', 'addActivity', 'updatePlanning'];
 
 describe.each(Object.entries(mutations))('%s', (name, run) => {
   it('refuses another user, another guest and an anonymous caller, before any write', async () => {
@@ -156,16 +156,5 @@ describe.each(Object.entries(mutations))('%s', (name, run) => {
       await expect(result).rejects.toMatchObject({ code: 'NOT_FOUND' });
       expect(pastAccess).not.toHaveBeenCalled();
     }
-  });
-});
-
-describe('saveTrip', () => {
-  it('rejects a trip id that is not a UUID instead of querying with it', async () => {
-    const { db, pastAccess } = makeDb();
-    await expect(
-      callerWith(db, { userId: OWNER }).discovery.saveTrip({ tripId: 'abc', swipes: [] }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-    expect(db.query.trip.findFirst).not.toHaveBeenCalled();
-    expect(pastAccess).not.toHaveBeenCalled();
   });
 });
