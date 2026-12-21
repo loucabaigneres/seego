@@ -4,6 +4,7 @@ node_modules/
 .pnpm-store/
 .DS_Store
 .vscode/
+.idea/
 packages/database/data.json
 
 TODO.md
@@ -12,3 +13,5 @@ TODO.md
 graphify-out/
 # Claude superpowers working docs (specs/plans), kept local
 docs/superpowers/
+# Exports du dashboard de données (données brutes, jamais commités)
+packages/database/imports/

@@ -1,10 +1,9 @@
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { formatDate } from '@/domain/date';
 import { firstName } from '@/domain/group';
 import { tripDisplayTitle } from '@/domain/trip-summary';
-import { WEB_URL } from '@/env';
 import { colors } from '@seego/ui';
 import {
   Avatar,
@@ -25,7 +24,6 @@ import {
   CheckIcon,
   ClipboardTextIcon,
   InfoIcon,
-  LinkSimpleIcon,
   MapPinIcon,
   ShareNetworkIcon,
   SignOutIcon,
@@ -34,15 +32,13 @@ import {
 } from '@/ui/icons';
 
 import type { GroupMember, useGroupTrip } from '../hooks/useGroupTrip';
-import { inviteUrl } from '../lib/invite';
 import { RemoveMemberSheet } from './RemoveMemberSheet';
 
 type Group = ReturnType<typeof useGroupTrip>;
 
-/** Organizer: the code in large, its link, share it or make a new one. */
+/** Organizer: the code in large, share it or make a new one. */
 function InviteBlock({ group }: { group: Group }) {
   const { expired, hoursLeft } = group.status;
-  const link = group.code ? inviteUrl(WEB_URL, group.code).replace(/^https?:\/\//, '') : '';
 
   return (
     <View aria-label="Inviter des amis" className="gap-3 rounded-card bg-brand p-[18px]">
@@ -72,14 +68,6 @@ function InviteBlock({ group }: { group: Group }) {
           />
         )}
       </View>
-      {!expired && link !== '' && (
-        <View className="h-10 flex-row items-center gap-2 rounded-xl bg-ink-inverse/10 px-3">
-          <LinkSimpleIcon size={20} color={colors.accent} />
-          <Text variant="caption" tone="inverse" numberOfLines={1} className="flex-1 opacity-80">
-            {link}
-          </Text>
-        </View>
-      )}
       <View className="flex-row gap-2">
         {!expired && (
           <Button
@@ -114,18 +102,31 @@ function ShareCodeCard({ group, ownerName }: { group: Group; ownerName: string }
         <Text variant="label" className="text-[15px] leading-5">
           Un ami veut venir ?
         </Text>
-        <Text variant="caption">
-          {expired ? (
-            `Le code a expiré : demande-en un nouveau à ${ownerName}.`
-          ) : (
-            <>
-              Partage le code{' '}
+        {expired ? (
+          <Text variant="caption">{`Le code a expiré : demande-en un nouveau à ${ownerName}.`}</Text>
+        ) : (
+          <View className="flex-row flex-wrap items-center gap-x-1">
+            <Text variant="caption">Partage le code</Text>
+            <View className="flex-row items-center gap-1.5">
               <Text className="font-serif text-[16px] tracking-[1px] text-brand" selectable>
                 {group.code}
               </Text>
-            </>
-          )}
-        </Text>
+              <Pressable
+                role="button"
+                aria-label={group.copy.isCopied ? 'Code copié' : 'Copier le code'}
+                hitSlop={12}
+                onPress={group.copy.run}
+                className="active:opacity-60"
+              >
+                {group.copy.isCopied ? (
+                  <CheckIcon size={18} color={colors.brand} />
+                ) : (
+                  <ClipboardTextIcon size={18} color={colors.brand} />
+                )}
+              </Pressable>
+            </View>
+          </View>
+        )}
       </View>
       {!expired && (
         <Button label="Partager" size="sm" icon={ShareNetworkIcon} onPress={group.share} />
@@ -233,10 +234,7 @@ export function Participants({
   );
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1"
-      behavior="padding"
-    >
+    <>
       <Screen scroll contentClassName="gap-[18px]">
         <IconButton
           label="Retour"
@@ -248,7 +246,7 @@ export function Participants({
           <Text variant="overline" tone="brand" numberOfLines={1}>
             {tripDisplayTitle(trip)}
           </Text>
-          <Text variant="title" role="heading" className="text-[36px] leading-[38px]">
+          <Text variant="title" role="heading" className="text-[30px] leading-[32px]">
             Participants
           </Text>
         </View>
@@ -328,6 +326,6 @@ export function Participants({
         </View>
       </Screen>
       <RemoveMemberSheet removal={members.removal} tripTitle={tripDisplayTitle(trip)} />
-    </KeyboardAvoidingView>
+    </>
   );
 }

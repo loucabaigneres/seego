@@ -1,6 +1,6 @@
 {
-  "id": "7c16ea1c-1bf0-4d58-b0c5-d7a675e544b5",
-  "prevId": "f20e67a1-1f78-40e0-bb9b-81b32cd94915",
+  "id": "73b11773-03fa-4397-918e-5fd03cd13961",
+  "prevId": "affd147a-4b01-4e94-bc32-ad76232c2538",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -21,14 +21,6 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
-        },
-        "role": {
-          "name": "role",
-          "type": "managed_role",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'admin'"
         },
         "target_user_id": {
           "name": "target_user_id",
@@ -1393,8 +1385,85 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.creator_application": {
-      "name": "creator_application",
+    "public.city_profiles": {
+      "name": "city_profiles",
+      "schema": "",
+      "columns": {
+        "city_id": {
+          "name": "city_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "settings": {
+          "name": "settings",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "temp_high_c": {
+          "name": "temp_high_c",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_months": {
+          "name": "season_months",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "daily_cost_eur": {
+          "name": "daily_cost_eur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "travel_hours": {
+          "name": "travel_hours",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "photo_url": {
+          "name": "photo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "city_profiles_city_id_cities_id_fk": {
+          "name": "city_profiles_city_id_cities_id_fk",
+          "tableFrom": "city_profiles",
+          "tableTo": "cities",
+          "columnsFrom": [
+            "city_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.discovery_sessions": {
+      "name": "discovery_sessions",
       "schema": "",
       "columns": {
         "id": {
@@ -1404,55 +1473,55 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "trip_id": {
+          "name": "trip_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "user_id": {
           "name": "user_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "handle": {
-          "name": "handle",
-          "type": "varchar(30)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "social_links": {
-          "name": "social_links",
+        "constraints": {
+          "name": "constraints",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
-        "message": {
-          "name": "message",
-          "type": "varchar(1000)",
+        "quiz": {
+          "name": "quiz",
+          "type": "jsonb",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "status": {
-          "name": "status",
-          "type": "creator_application_status",
-          "typeSchema": "public",
+        "vetoed_city_ids": {
+          "name": "vetoed_city_ids",
+          "type": "integer[]",
           "primaryKey": false,
           "notNull": true,
-          "default": "'pending'"
+          "default": "'{}'::integer[]"
         },
-        "rejection_reason": {
-          "name": "rejection_reason",
-          "type": "varchar(500)",
+        "chosen_city_id": {
+          "name": "chosen_city_id",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
-        "decided_by_user_id": {
-          "name": "decided_by_user_id",
+        "summaries": {
+          "name": "summaries",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "algo_version": {
+          "name": "algo_version",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -1460,30 +1529,35 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "creator_application_one_pending_idx": {
-          "name": "creator_application_one_pending_idx",
+        "discovery_sessions_trip": {
+          "name": "discovery_sessions_trip",
           "columns": [
             {
-              "expression": "user_id",
+              "expression": "trip_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
-          "where": "status = 'pending'",
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "creator_application_created_at_idx": {
-          "name": "creator_application_created_at_idx",
+        "discovery_sessions_user": {
+          "name": "discovery_sessions_user",
           "columns": [
             {
-              "expression": "created_at",
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1496,12 +1570,12 @@
         }
       },
       "foreignKeys": {
-        "creator_application_user_id_user_id_fk": {
-          "name": "creator_application_user_id_user_id_fk",
-          "tableFrom": "creator_application",
-          "tableTo": "user",
+        "discovery_sessions_trip_id_trip_id_fk": {
+          "name": "discovery_sessions_trip_id_trip_id_fk",
+          "tableFrom": "discovery_sessions",
+          "tableTo": "trip",
           "columnsFrom": [
-            "user_id"
+            "trip_id"
           ],
           "columnsTo": [
             "id"
@@ -1509,12 +1583,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "creator_application_decided_by_user_id_user_id_fk": {
-          "name": "creator_application_decided_by_user_id_user_id_fk",
-          "tableFrom": "creator_application",
-          "tableTo": "user",
+        "discovery_sessions_chosen_city_id_cities_id_fk": {
+          "name": "discovery_sessions_chosen_city_id_cities_id_fk",
+          "tableFrom": "discovery_sessions",
+          "tableTo": "cities",
           "columnsFrom": [
-            "decided_by_user_id"
+            "chosen_city_id"
           ],
           "columnsTo": [
             "id"
@@ -1529,658 +1603,19 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.creator_profile": {
-      "name": "creator_profile",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "handle": {
-          "name": "handle",
-          "type": "varchar(30)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bio": {
-          "name": "bio",
-          "type": "varchar(300)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "avatar_url": {
-          "name": "avatar_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "social_links": {
-          "name": "social_links",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "creator_profile_user_id_user_id_fk": {
-          "name": "creator_profile_user_id_user_id_fk",
-          "tableFrom": "creator_profile",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "creator_profile_handle_unique": {
-          "name": "creator_profile_handle_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "handle"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.creator_trip": {
-      "name": "creator_trip",
+    "public.discovery_swipes": {
+      "name": "discovery_swipes",
       "schema": "",
       "columns": {
         "id": {
           "name": "id",
-          "type": "uuid",
+          "type": "bigserial",
           "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "creator_id": {
-          "name": "creator_id",
-          "type": "text",
-          "primaryKey": false,
           "notNull": true
         },
-        "title": {
-          "name": "title",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "country": {
-          "name": "country",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "region": {
-          "name": "region",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration_days": {
-          "name": "duration_days",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "budget_per_person_cents": {
-          "name": "budget_per_person_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "best_period": {
-          "name": "best_period",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "transports": {
-          "name": "transports",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "features": {
-          "name": "features",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "features_note": {
-          "name": "features_note",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "short_description": {
-          "name": "short_description",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "price_cents": {
-          "name": "price_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "creator_trip_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "draft_step": {
-          "name": "draft_step",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "first_published_at": {
-          "name": "first_published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unpublished_at": {
-          "name": "unpublished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "creator_trip_creator_idx": {
-          "name": "creator_trip_creator_idx",
-          "columns": [
-            {
-              "expression": "creator_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"creator_trip\".\"deleted_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "creator_trip_published_idx": {
-          "name": "creator_trip_published_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "published_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"creator_trip\".\"deleted_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "creator_trip_creator_id_creator_profile_user_id_fk": {
-          "name": "creator_trip_creator_id_creator_profile_user_id_fk",
-          "tableFrom": "creator_trip",
-          "tableTo": "creator_profile",
-          "columnsFrom": [
-            "creator_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "creator_trip_duration_check": {
-          "name": "creator_trip_duration_check",
-          "value": "\"creator_trip\".\"duration_days\" BETWEEN 1 AND 30"
-        },
-        "creator_trip_draft_step_check": {
-          "name": "creator_trip_draft_step_check",
-          "value": "\"creator_trip\".\"draft_step\" BETWEEN 1 AND 5"
-        },
-        "creator_trip_budget_check": {
-          "name": "creator_trip_budget_check",
-          "value": "\"creator_trip\".\"budget_per_person_cents\" >= 0"
-        },
-        "creator_trip_price_check": {
-          "name": "creator_trip_price_check",
-          "value": "\"creator_trip\".\"price_cents\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.creator_trip_day": {
-      "name": "creator_trip_day",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
+        "session_id": {
+          "name": "session_id",
           "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "trip_id": {
-          "name": "trip_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day_number": {
-          "name": "day_number",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "varchar(80)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_free": {
-          "name": "is_free",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "creator_trip_day_trip_id_creator_trip_id_fk": {
-          "name": "creator_trip_day_trip_id_creator_trip_id_fk",
-          "tableFrom": "creator_trip_day",
-          "tableTo": "creator_trip",
-          "columnsFrom": [
-            "trip_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "creator_trip_day_number_unique": {
-          "name": "creator_trip_day_number_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "trip_id",
-            "day_number"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "creator_trip_day_number_check": {
-          "name": "creator_trip_day_number_check",
-          "value": "\"creator_trip_day\".\"day_number\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.creator_trip_link": {
-      "name": "creator_trip_link",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "stop_id": {
-          "name": "stop_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "creator_trip_link_type",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_affiliate": {
-          "name": "is_affiliate",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "creator_trip_link_stop_idx": {
-          "name": "creator_trip_link_stop_idx",
-          "columns": [
-            {
-              "expression": "stop_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "creator_trip_link_stop_id_creator_trip_stop_id_fk": {
-          "name": "creator_trip_link_stop_id_creator_trip_stop_id_fk",
-          "tableFrom": "creator_trip_link",
-          "tableTo": "creator_trip_stop",
-          "columnsFrom": [
-            "stop_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.creator_trip_media": {
-      "name": "creator_trip_media",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "trip_id": {
-          "name": "trip_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "object_key": {
-          "name": "object_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'r2'"
-        },
-        "type": {
-          "name": "type",
-          "type": "creator_media_type",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "is_cover": {
-          "name": "is_cover",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "duration_ms": {
-          "name": "duration_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "size_bytes": {
-          "name": "size_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "creator_media_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "creator_trip_media_trip_idx": {
-          "name": "creator_trip_media_trip_idx",
-          "columns": [
-            {
-              "expression": "trip_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "creator_trip_media_one_cover_idx": {
-          "name": "creator_trip_media_one_cover_idx",
-          "columns": [
-            {
-              "expression": "trip_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"creator_trip_media\".\"is_cover\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "creator_trip_media_trip_id_creator_trip_id_fk": {
-          "name": "creator_trip_media_trip_id_creator_trip_id_fk",
-          "tableFrom": "creator_trip_media",
-          "tableTo": "creator_trip",
-          "columnsFrom": [
-            "trip_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "creator_trip_media_object_key_unique": {
-          "name": "creator_trip_media_object_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "object_key"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.creator_trip_stop": {
-      "name": "creator_trip_stop",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "day_id": {
-          "name": "day_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "creator_trip_stop_type",
-          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -2190,68 +1625,66 @@
           "primaryKey": false,
           "notNull": true
         },
-        "start_time": {
-          "name": "start_time",
-          "type": "time",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration_min": {
-          "name": "duration_min",
+        "city_id": {
+          "name": "city_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "price_cents": {
-          "name": "price_cents",
-          "type": "integer",
+        "liked": {
+          "name": "liked",
+          "type": "boolean",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "tip": {
-          "name": "tip",
-          "type": "varchar(1000)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "features": {
-          "name": "features",
-          "type": "text[]",
+        "super_liked": {
+          "name": "super_liked",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{}'::text[]"
+          "default": false
         },
-        "photo_media_id": {
-          "name": "photo_media_id",
-          "type": "uuid",
+        "view_duration_ms": {
+          "name": "view_duration_ms",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "detail_opened": {
+          "name": "detail_opened",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
-      "indexes": {
-        "creator_trip_stop_place_idx": {
-          "name": "creator_trip_stop_place_idx",
-          "columns": [
-            {
-              "expression": "place_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "creator_trip_stop_day_id_creator_trip_day_id_fk": {
-          "name": "creator_trip_stop_day_id_creator_trip_day_id_fk",
-          "tableFrom": "creator_trip_stop",
-          "tableTo": "creator_trip_day",
+        "discovery_swipes_session_id_discovery_sessions_id_fk": {
+          "name": "discovery_swipes_session_id_discovery_sessions_id_fk",
+          "tableFrom": "discovery_swipes",
+          "tableTo": "discovery_sessions",
           "columnsFrom": [
-            "day_id"
+            "session_id"
           ],
           "columnsTo": [
             "id"
@@ -2259,9 +1692,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "creator_trip_stop_place_id_places_id_fk": {
-          "name": "creator_trip_stop_place_id_places_id_fk",
-          "tableFrom": "creator_trip_stop",
+        "discovery_swipes_place_id_places_id_fk": {
+          "name": "discovery_swipes_place_id_places_id_fk",
+          "tableFrom": "discovery_swipes",
           "tableTo": "places",
           "columnsFrom": [
             "place_id"
@@ -2269,39 +1702,47 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "creator_trip_stop_photo_media_id_creator_trip_media_id_fk": {
-          "name": "creator_trip_stop_photo_media_id_creator_trip_media_id_fk",
-          "tableFrom": "creator_trip_stop",
-          "tableTo": "creator_trip_media",
+        "discovery_swipes_city_id_cities_id_fk": {
+          "name": "discovery_swipes_city_id_cities_id_fk",
+          "tableFrom": "discovery_swipes",
+          "tableTo": "cities",
           "columnsFrom": [
-            "photo_media_id"
+            "city_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "creator_trip_stop_position_unique": {
-          "name": "creator_trip_stop_position_unique",
+        "discovery_swipes_session_place": {
+          "name": "discovery_swipes_session_place",
           "nullsNotDistinct": false,
           "columns": [
-            "day_id",
+            "session_id",
+            "place_id"
+          ]
+        },
+        "discovery_swipes_session_position": {
+          "name": "discovery_swipes_session_position",
+          "nullsNotDistinct": false,
+          "columns": [
+            "session_id",
             "position"
           ]
         }
       },
       "policies": {},
       "checkConstraints": {
-        "creator_trip_stop_price_check": {
-          "name": "creator_trip_stop_price_check",
-          "value": "\"creator_trip_stop\".\"price_cents\" >= 0"
+        "discovery_swipes_super_like_is_like": {
+          "name": "discovery_swipes_super_like_is_like",
+          "value": "NOT \"discovery_swipes\".\"super_liked\" OR \"discovery_swipes\".\"liked\""
         }
       },
       "isRLSEnabled": false
@@ -2647,6 +2088,239 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.newsletter_broadcasts": {
+      "name": "newsletter_broadcasts",
+      "schema": "",
+      "columns": {
+        "broadcast_id": {
+          "name": "broadcast_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "template_id": {
+          "name": "template_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.newsletter_polls": {
+      "name": "newsletter_polls",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "question": {
+          "name": "question",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "options": {
+          "name": "options",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.newsletter_votes": {
+      "name": "newsletter_votes",
+      "schema": "",
+      "columns": {
+        "poll_id": {
+          "name": "poll_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "option_key": {
+          "name": "option_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voted_at": {
+          "name": "voted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "newsletter_votes_poll_id_newsletter_polls_id_fk": {
+          "name": "newsletter_votes_poll_id_newsletter_polls_id_fk",
+          "tableFrom": "newsletter_votes",
+          "tableTo": "newsletter_polls",
+          "columnsFrom": [
+            "poll_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "newsletter_votes_poll_id_email_pk": {
+          "name": "newsletter_votes_poll_id_email_pk",
+          "columns": [
+            "poll_id",
+            "email"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.waitlist_referrals": {
+      "name": "waitlist_referrals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "referrer_lead_id": {
+          "name": "referrer_lead_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "referred_user_id": {
+          "name": "referred_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "waitlist_referrals_referrer_idx": {
+          "name": "waitlist_referrals_referrer_idx",
+          "columns": [
+            {
+              "expression": "referrer_lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "waitlist_referrals_referrer_lead_id_waitlist_leads_id_fk": {
+          "name": "waitlist_referrals_referrer_lead_id_waitlist_leads_id_fk",
+          "tableFrom": "waitlist_referrals",
+          "tableTo": "waitlist_leads",
+          "columnsFrom": [
+            "referrer_lead_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "waitlist_referrals_referred_user_id_user_id_fk": {
+          "name": "waitlist_referrals_referred_user_id_user_id_fk",
+          "tableFrom": "waitlist_referrals",
+          "tableTo": "user",
+          "columnsFrom": [
+            "referred_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "waitlist_referrals_referred_user_id_unique": {
+          "name": "waitlist_referrals_referred_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "referred_user_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -3400,6 +3074,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "referral_code": {
+          "name": "referral_code",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "substr(md5(random()::text), 1, 8)"
         }
       },
       "indexes": {
@@ -3458,6 +3139,13 @@
           "columns": [
             "email"
           ]
+        },
+        "waitlist_leads_referral_code_unique": {
+          "name": "waitlist_leads_referral_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "referral_code"
+          ]
         }
       },
       "policies": {},
@@ -3483,74 +3171,12 @@
         "premium"
       ]
     },
-    "public.creator_application_status": {
-      "name": "creator_application_status",
-      "schema": "public",
-      "values": [
-        "pending",
-        "approved",
-        "rejected"
-      ]
-    },
-    "public.creator_media_status": {
-      "name": "creator_media_status",
-      "schema": "public",
-      "values": [
-        "pending",
-        "ready"
-      ]
-    },
-    "public.creator_media_type": {
-      "name": "creator_media_type",
-      "schema": "public",
-      "values": [
-        "photo",
-        "video"
-      ]
-    },
-    "public.creator_trip_link_type": {
-      "name": "creator_trip_link_type",
-      "schema": "public",
-      "values": [
-        "google_maps",
-        "booking",
-        "reservation",
-        "website"
-      ]
-    },
-    "public.creator_trip_status": {
-      "name": "creator_trip_status",
-      "schema": "public",
-      "values": [
-        "draft",
-        "published",
-        "unpublished"
-      ]
-    },
-    "public.creator_trip_stop_type": {
-      "name": "creator_trip_stop_type",
-      "schema": "public",
-      "values": [
-        "restaurant",
-        "hotel",
-        "activity",
-        "other"
-      ]
-    },
     "public.document_type": {
       "name": "document_type",
       "schema": "public",
       "values": [
         "free_summary",
         "premium_guide"
-      ]
-    },
-    "public.managed_role": {
-      "name": "managed_role",
-      "schema": "public",
-      "values": [
-        "admin",
-        "creator"
       ]
     },
     "public.payment_status": {
@@ -3696,9 +3322,10 @@
           "notNull": false
         }
       },
+      "definition": "\nSELECT\n  p.\"id\",\n  p.\"source_url\" AS \"url\",\n  p.\"owner_user_id\",\n  coalesce(p.\"main_photo\", '') AS \"main_media_url\",\n  CASE\n    WHEN cardinality(p.\"photos\") = 0 AND x.legacy->'caroussel_urls' = 'null'::jsonb THEN NULL\n    ELSE p.\"photos\"\n  END AS \"caroussel_urls\",\n  CASE\n    WHEN x.legacy IS NOT NULL AND p.\"name\" = coalesce(\n      nullif(x.legacy->>'location_name', ''), nullif(x.legacy->>'title', ''), 'Lieu sans nom'\n    ) THEN x.legacy->>'location_name'\n    ELSE p.\"name\"\n  END AS \"location_name\",\n  CASE\n    WHEN x.legacy IS NOT NULL THEN x.legacy->>'title'\n    WHEN p.\"owner_user_id\" IS NOT NULL THEN p.\"name\"\n  END AS \"title\",\n  p.\"short_description\" AS \"description\",\n  coalesce(c.\"country\", pd.\"details\"->'location'->>'country') AS \"country\",\n  coalesce(c.\"name\", pd.\"details\"->'location'->>'city') AS \"city\",\n  CASE\n    -- Coordonnées d'origine illisibles, jamais corrigées : on rend le texte d'origine\n    WHEN x.legacy->>'coordinates' IS NOT NULL AND x.point IS NULL\n      AND p.\"lat\" IS NULL AND p.\"lng\" IS NULL THEN x.legacy->>'coordinates'\n    -- Coordonnées inchangées : même texte qu'avant (zéros finaux compris)\n    WHEN x.point IS NOT NULL AND x.point[1]::double precision = p.\"lng\"\n      AND x.point[2]::double precision = p.\"lat\" THEN x.legacy->>'coordinates'\n    WHEN p.\"lat\" IS NOT NULL AND p.\"lng\" IS NOT NULL THEN format('POINT(%s %s)', p.\"lng\", p.\"lat\")\n  END AS \"coordinates\",\n  CASE\n    WHEN pd.\"source_tags\" IS NOT NULL AND jsonb_typeof(pd.\"source_tags\") <> 'object' THEN pd.\"source_tags\"\n    WHEN pd.\"source_tags\" IS NULL AND p.\"category\" = 'other' AND p.\"price_level\" IS NULL\n      AND NOT x.labelled THEN NULL\n    ELSE coalesce(pd.\"source_tags\", '{}'::jsonb)\n      || CASE\n           WHEN p.\"category\" = 'other' THEN '{}'::jsonb\n           ELSE jsonb_build_object(\n             'category', CASE p.\"category\" WHEN 'activity' THEN 'activité' ELSE p.\"category\" END\n           )\n         END\n      || CASE\n           WHEN p.\"price_level\" IS NULL THEN '{}'::jsonb\n           ELSE jsonb_build_object('price', repeat('€', p.\"price_level\"))\n         END\n      -- Une fois étiqueté par l'IA, un lieu expose ses valeurs de vocabulary\n      || CASE\n           WHEN x.labelled THEN jsonb_build_object('subcategory', to_jsonb(\n             p.\"themes\" || p.\"cuisines\" || p.\"ambiance\" || p.\"amenities\"\n             || array_remove(ARRAY[p.\"hotel_style\"], NULL)\n           ))\n           ELSE '{}'::jsonb\n         END\n  END AS \"tags\",\n  p.\"is_active\"\nFROM \"places\" p\nLEFT JOIN \"cities\" c ON c.\"id\" = p.\"city_id\"\nLEFT JOIN \"place_details\" pd ON pd.\"place_id\" = p.\"id\"\nCROSS JOIN LATERAL (\n  SELECT\n    pd.\"details\"->'legacy' AS legacy,\n    regexp_match(\n      pd.\"details\"->'legacy'->>'coordinates',\n      '^\\s*POINT\\s*\\(\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)\\s+(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)\\s*\\)\\s*$',\n      'i'\n    ) AS point,\n    (cardinality(p.\"themes\") + cardinality(p.\"cuisines\") + cardinality(p.\"ambiance\")\n      + cardinality(p.\"amenities\") > 0 OR p.\"hotel_style\" IS NOT NULL) AS labelled\n) x\n",
       "name": "discovery_content",
       "schema": "public",
-      "isExisting": true,
+      "isExisting": false,
       "materialized": false
     }
   },

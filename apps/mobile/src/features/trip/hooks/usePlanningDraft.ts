@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 import { confirmDestructive } from '@/ui/confirm';
 
@@ -40,6 +41,7 @@ export function usePlanningDraft(tripId: string, itinerary: TripDay[]) {
   const mutation = useMutation(
     trpc.discovery.updatePlanning.mutationOptions({
       onSuccess: async () => {
+        track('itinerary_edited');
         queryClient.invalidateQueries({ queryKey: trpc.user.getTrips.queryKey() });
         // Awaited so the page does not flash the old order between the draft and the new data.
         await queryClient.invalidateQueries({

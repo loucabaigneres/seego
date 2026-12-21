@@ -2,7 +2,9 @@ import * as z from 'zod';
 
 // Define strict schema for environment variables
 const envSchema = z.object({
-  VITE_API_URL: z.url(),
+  // Paths are appended to it (`/trpc`, `/sentry-tunnel`): a trailing slash set in Vercel would
+  // produce `//trpc` and 404s, so it is stripped.
+  VITE_API_URL: z.url().transform((url) => url.replace(/\/+$/, '')),
   // PostHog is optional: without a key (local dev, previews without secrets) tracking is simply off.
   VITE_POSTHOG_KEY: z.string().optional(),
   // Same-origin reverse proxy (rewrites in vercel.json) so ad blockers don't drop the events;

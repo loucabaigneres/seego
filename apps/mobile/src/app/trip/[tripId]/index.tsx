@@ -14,6 +14,8 @@ import { GenerateItineraryCard } from '@/features/trip/components/GenerateItiner
 import { ItineraryToolbar } from '@/features/trip/components/ItineraryToolbar';
 import { MoveToDaySheet } from '@/features/trip/components/MoveToDaySheet';
 import { PdfActionsSheet } from '@/features/trip/components/PdfActionsSheet';
+import { PlaceActionsSheet } from '@/features/trip/components/PlaceActionsSheet';
+import { PlaceDetailsSheet } from '@/features/trip/components/PlaceDetailsSheet';
 import { PlanningEditHeader } from '@/features/trip/components/PlanningEditHeader';
 import { RenameTripSheet } from '@/features/trip/components/RenameTripSheet';
 import { ReplacePlaceSheet } from '@/features/trip/components/ReplacePlaceSheet';
@@ -45,6 +47,9 @@ function TripPage({ tripId }: { tripId: string }) {
     itineraryView,
     edit,
     replace,
+    quickMove,
+    placeActions,
+    placeDetails,
     isGenerated,
     generate,
   } = useTrip(tripId);
@@ -87,6 +92,8 @@ function TripPage({ tripId }: { tripId: string }) {
         onScroll={selection.onScroll}
         // The map takes the drags; switching back to the itinerary gives them to the page again.
         scrollEnabled={!showMap}
+        // The map runs under the home indicator, down to the bottom of the screen.
+        edges={showMap ? ['top'] : undefined}
         footer={
           edit.isEditing && (
             <EditPlanningBar
@@ -119,6 +126,7 @@ function TripPage({ tripId }: { tripId: string }) {
         <View onLayout={selection.onHeroLayout} className="gap-4">
           {pdf.errorMessage && <Notice message={pdf.errorMessage} />}
           {pdf.savedMessage && <Notice tone="success" message={pdf.savedMessage} />}
+          {quickMove.errorMessage && <Notice message={quickMove.errorMessage} />}
           {/* Before generation, saving comes after the planning, under "Générer". */}
           {isGenerated && !edit.isEditing && <SaveTripCard save={save} />}
           {!edit.isEditing && <GroupTripCard group={group} />}
@@ -126,6 +134,9 @@ function TripPage({ tripId }: { tripId: string }) {
 
         {isGenerated && (
           <ItineraryToolbar
+            // Leaving edit mode while scrolled changes the height above the sticky toolbar, and iOS
+            // then keeps it stuck mid-screen: a new key makes the ScrollView measure it again.
+            key={edit.isEditing ? 'editing' : 'viewing'}
             days={edit.draft ?? days.itinerary}
             stepCounts={edit.isEditing}
             selectedId={selection.selectedId}
@@ -162,7 +173,17 @@ function TripPage({ tripId }: { tripId: string }) {
                         }
                       : undefined
                   }
-                  onReplace={edit.isEditing ? undefined : replace.open}
+                  onEditPlace={
+                    edit.isEditing
+                      ? undefined
+                      : (activity, step) => placeActions.open(day, activity, step)
+                  }
+                  onOpenPlace={
+                    edit.isEditing
+                      ? undefined
+                      : (activity, step) => placeDetails.open(day, activity, step)
+                  }
+                  onAdd={edit.isEditing ? undefined : () => replace.openAdd(day)}
                   // Edits cover the whole planning: one "Modifier", on the first day shown.
                   onEdit={!edit.isEditing && index === 0 ? edit.start : undefined}
                 />
@@ -183,6 +204,8 @@ function TripPage({ tripId }: { tripId: string }) {
         )}
       </Screen>
 
+      <PlaceDetailsSheet details={placeDetails} />
+      <PlaceActionsSheet actions={placeActions} />
       <ReplacePlaceSheet replace={replace} />
       <RenameTripSheet rename={rename} />
       <PdfActionsSheet
@@ -193,11 +216,12 @@ function TripPage({ tripId }: { tripId: string }) {
         onClose={pdf.dismiss}
         onDismiss={pdf.dismissed}
       />
+      {/* One sheet for both moves: from the edit mode, or "Déplacer" on a place outside it. */}
       <MoveToDaySheet
-        targets={edit.moveTargets}
-        subtitle={edit.movingLabel}
-        onPick={edit.moveTo}
-        onClose={edit.closeMoveToDay}
+        targets={edit.moveTargets ?? quickMove.targets}
+        subtitle={edit.moveTargets ? edit.movingLabel : quickMove.label}
+        onPick={edit.moveTargets ? edit.moveTo : quickMove.moveTo}
+        onClose={edit.moveTargets ? edit.closeMoveToDay : quickMove.close}
       />
     </>
   );

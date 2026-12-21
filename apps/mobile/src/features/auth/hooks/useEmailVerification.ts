@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 
 import { authErrorMessage } from '../lib/errors';
@@ -54,6 +55,7 @@ export function useEmailVerification({
         setCode('');
         return;
       }
+      track('email_verified');
       const signedIn = await authClient.signIn.email(credentials);
       close();
       if (signedIn.error) {
@@ -66,6 +68,7 @@ export function useEmailVerification({
         );
         return;
       }
+      track('login_completed', { method: 'email' });
       await finishSignIn();
     } catch {
       setError(authErrorMessage(null));

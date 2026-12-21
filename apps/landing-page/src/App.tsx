@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react';
 import { useEffect } from 'react';
 import { BoardingPass } from './components/BoardingPass';
 import { ConsentBanner } from './components/ConsentBanner';
+import { ContactSection } from './components/ContactSection';
 import { DeparturesBoard } from './components/DeparturesBoard';
 import { Faq } from './components/Faq';
 import { Footer } from './components/Footer';
@@ -37,6 +38,7 @@ const SECTION_IDS = [
   'decollage',
   'faq',
   'embarquement',
+  'contact',
 ] as const;
 
 // No router: the site has only a handful of pages, and Vercel rewrites every path to
@@ -72,7 +74,7 @@ function Header() {
 }
 
 /**
- * Seego landing page: smooth scroll, opening promise, scroll-lit manifesto, a pinned 3D journey,
+ * Seego landing page: smooth scroll, opening promise, scroll-lit manifesto, an interactive 3D globe,
  * sideways rail, web app, departures board, survey, plane window and boarding pass.
  */
 function Home() {
@@ -100,6 +102,7 @@ function Home() {
           <Faq />
         </TakeoffReel>
         <BoardingPass joinedEmail={joinedEmail} onJoined={markJoined} />
+        <ContactSection />
       </main>
       <Footer />
       <SectionNav sections={sections} />

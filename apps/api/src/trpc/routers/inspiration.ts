@@ -1,5 +1,5 @@
 import { TRPCError } from '@trpc/server';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import * as z from 'zod';
 import { upsertImportedPlace } from '../../lib/importedPlaces.js';
 import { analyzeUrl } from '../../lib/inspiration/analyze.js';
@@ -71,7 +71,7 @@ export const inspirationRouter = createTRPCRouter({
     }),
 
   /**
-   * Analyse par IA (Google Gemini) : on récupère la légende + l'image d'aperçu de la
+   * Analyse par IA (Mistral) : on récupère la légende + l'image d'aperçu de la
    * publication, on les soumet au modèle, et on stocke le compte rendu produit ainsi
    * que les lieux détectés (avec leur adresse quand elle est connue).
    */
@@ -181,7 +181,9 @@ export const inspirationRouter = createTRPCRouter({
       const [tripRow] = await ctx.db
         .select({ id: trip.id })
         .from(trip)
-        .where(and(eq(trip.id, input.tripId), eq(trip.userId, ctx.user.id)));
+        .where(
+          and(eq(trip.id, input.tripId), eq(trip.userId, ctx.user.id), isNull(trip.deletedAt)),
+        );
 
       if (!tripRow) {
         throw new TRPCError({ code: 'NOT_FOUND', message: "Ce voyage n'existe pas." });

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { trpc } from '@/lib/trpc';
 
 /** Adds the places of one inspiration to a trip the user picks (the most recent by default). */
@@ -12,10 +13,12 @@ export function useAddToTrip(inspirationId: string | null) {
 
   const mutation = useMutation(
     trpc.inspiration.addToTrip.mutationOptions({
-      onSuccess: (data) =>
-        queryClient.invalidateQueries({
+      onSuccess: (data) => {
+        track('inspiration_added_to_trip', { count: data.added });
+        return queryClient.invalidateQueries({
           queryKey: trpc.discovery.getTrip.queryKey({ tripId: data.tripId }),
-        }),
+        });
+      },
     }),
   );
 

@@ -96,15 +96,50 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1796829552002,
-      "tag": "0013_creator_role",
+      "when": 1797152986871,
+      "tag": "0013_discovery_sessions",
       "breakpoints": true
     },
     {
       "idx": 14,
       "version": "7",
-      "when": 1797773255212,
-      "tag": "0014_creator_trip",
+      "when": 1797534928646,
+      "tag": "0014_newsletter_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797536589801,
+      "tag": "0015_trip_anonymized_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797608395279,
+      "tag": "0016_places_external_id_affiliate_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797628783140,
+      "tag": "0017_discovery_content_booking_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797846501964,
+      "tag": "0018_creator_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797846801865,
+      "tag": "0019_creator_trip",
       "breakpoints": true
     }
   ]

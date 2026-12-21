@@ -7,7 +7,7 @@ import { UsersThreeIcon } from '@/ui/icons';
 import type { TripConfig } from '../hooks/useTripConfig';
 import { latestEndDate, TRAVELERS_RANGE } from '../lib/trip-config';
 
-export type StepProps = Pick<TripConfig, 'values' | 'errors' | 'dispatch'>;
+export type StepProps = Pick<TripConfig, 'values' | 'errors' | 'dispatch' | 'knownBudgetEur'>;
 
 export function StepTravelers({ values, errors, dispatch }: StepProps) {
   const { startDate, endDate } = values;
@@ -67,6 +67,11 @@ export function StepTravelers({ values, errors, dispatch }: StepProps) {
               className="min-w-[30%] flex-1"
             />
           ))}
+          {/* From 3 travellers it's a 3-column grid: pad the last row so its fields keep a third. */}
+          {values.ages.length >= 3 &&
+            Array.from({ length: (3 - (values.ages.length % 3)) % 3 }, (_, index) => (
+              <View key={`spacer-${index}`} className="min-w-[30%] flex-1" />
+            ))}
         </View>
         {errors.ages && (
           <Text variant="caption" tone="brand">

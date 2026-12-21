@@ -33,7 +33,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.seego.fr",
         "EXPO_PUBLIC_WEB_URL": "https://app.seego.fr",
-        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "production"
+        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "production",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_kjcU2xU5qN5Q8tamqCDp7Jg6CeCsDqS3ZayjV3y5bFND"
       },
       "autoIncrement": true
     }

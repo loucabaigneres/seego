@@ -3,6 +3,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef } from 'react';
 
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth-client';
 import { trpc } from '@/lib/trpc';
 
@@ -21,6 +22,7 @@ export function useTripSave(tripId: string, trip: Trip | null) {
   const mutation = useMutation(
     trpc.user.saveTripToAccount.mutationOptions({
       onSuccess: () => {
+        track('trip_saved_to_account');
         queryClient.invalidateQueries({ queryKey: trpc.discovery.getTrip.queryKey({ tripId }) });
         queryClient.invalidateQueries({ queryKey: trpc.user.pathKey() });
       },
@@ -42,13 +44,18 @@ export function useTripSave(tripId: string, trip: Trip | null) {
   );
 
   const signInToSave = (href: Href) => {
+    track('trip_save_clicked', { is_logged_in: false });
     isSavePending.current = true;
     router.push(href);
   };
 
   return {
     state,
-    run: () => (state === 'save' ? mutation.mutate({ tripId }) : signInToSave('/auth/sign-in')),
+    run: () => {
+      if (state !== 'save') return signInToSave('/auth/sign-in');
+      track('trip_save_clicked', { is_logged_in: true });
+      mutation.mutate({ tripId });
+    },
     signUp: () => signInToSave('/auth/sign-up'),
     isPending: mutation.isPending,
     justSaved: mutation.isSuccess,

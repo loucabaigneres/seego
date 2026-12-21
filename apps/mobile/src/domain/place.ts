@@ -84,6 +84,29 @@ export function offerHost(url: string | null | undefined): string | null {
   }
 }
 
+/** A place that can be booked: its own address and, when there is one, its partner link. */
+export interface Bookable {
+  url: string | null;
+  bookingUrl?: string | null;
+}
+
+/**
+ * The page to open to book a place: the partner link (affiliation, e.g. Booking via CJ) when
+ * there is one, else the place's own page. `partner` tells a paid link apart, `host` is the
+ * place's own site, the one shown ("booking.com"), never the tracking host.
+ */
+export function bookingTarget(
+  place: Bookable,
+): { href: string; partner: boolean; host: string | null } | null {
+  const href = place.bookingUrl || place.url;
+  if (!href) return null;
+  return {
+    href,
+    partner: !!place.bookingUrl && place.bookingUrl !== place.url,
+    host: offerHost(place.url),
+  };
+}
+
 const COUNTRY_FLAGS: Record<string, string> = {
   France: '🇫🇷',
   Italie: '🇮🇹',
@@ -102,4 +125,26 @@ export function countryFlag(country: string | null | undefined): string {
 /** "850 m" under a kilometre, "1,2 km" above. */
 export function formatDistance(km: number): string {
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace('.', ',')} km`;
+}
+
+/** `tags` is an untyped jsonb column: every value is checked before use. */
+export type Tagged = { tags: { [key: string]: unknown } | null };
+
+/** `tags.category` ("hotel", "activité", "restaurant"…), or null when missing. */
+export function placeCategory(place: Tagged): string | null {
+  const category = place.tags?.category;
+  return typeof category === 'string' && category ? category : null;
+}
+
+/** `tags.subcategory`, keeping only the string values. */
+export function placeSubcategories(place: Tagged): string[] {
+  const subcategories = place.tags?.subcategory;
+  if (!Array.isArray(subcategories)) return [];
+  return subcategories.filter((value): value is string => typeof value === 'string' && !!value);
+}
+
+/** `tags.price` ("€€", "à partir de 80 €"…), or null when missing. */
+export function placePrice(place: Tagged): string | null {
+  const price = place.tags?.price;
+  return typeof price === 'string' && price.trim() ? price.trim() : null;
 }

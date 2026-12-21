@@ -20,6 +20,7 @@ export const sections = {
   decollage: 'Décollage',
   faq: 'FAQ',
   embarquement: 'Embarquement',
+  contact: 'Contact',
 };
 
 export const sectionNav = { label: 'Sections de la page' };
