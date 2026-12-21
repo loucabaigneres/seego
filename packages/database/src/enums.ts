@@ -21,3 +21,23 @@ export const creatorApplicationStatusEnum = pgEnum('creator_application_status',
   'approved',
   'rejected',
 ]);
+export const creatorTripStatusEnum = pgEnum('creator_trip_status', [
+  'draft',
+  'published',
+  'unpublished',
+]);
+// Same values as `placeCategories` (catalogue), so a stop maps to its place as is.
+export const creatorTripStopTypeEnum = pgEnum('creator_trip_stop_type', [
+  'restaurant',
+  'hotel',
+  'activity',
+  'other',
+]);
+export const creatorTripLinkTypeEnum = pgEnum('creator_trip_link_type', [
+  'google_maps',
+  'booking',
+  'reservation',
+  'website',
+]);
+export const creatorMediaTypeEnum = pgEnum('creator_media_type', ['photo', 'video']);
+export const creatorMediaStatusEnum = pgEnum('creator_media_status', ['pending', 'ready']);

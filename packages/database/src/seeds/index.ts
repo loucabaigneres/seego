@@ -3,6 +3,7 @@
 import 'dotenv/config';
 import { createClient } from '../index.js';
 // import { seedAdmin } from './admin.seed.js';
+import { seedCreatorTrips } from './creatorTrip.seed.js';
 import { seedDiscoveryContent } from './discovery.seed.js';
 // import { seedInspirations } from './inspiration.seed.js';
 // import { seedTrips } from './trip.seed.js';
@@ -18,6 +19,7 @@ async function main() {
     // await seedAdmin(db);
     // await seedInspirations(db);
     await seedDiscoveryContent(db);
+    await seedCreatorTrips(db);
     // await seedTrips(db);
     // await seedPayments(db);
     // await seedDocuments(db);
