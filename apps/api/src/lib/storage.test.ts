@@ -16,8 +16,8 @@ const MB = 1024 * 1024;
 
 describe('validateMedia', () => {
   it('accepts a known type up to its limit', () => {
-    expect(validateMedia('image/jpeg', 15 * MB).ext).toBe('jpg');
-    expect(validateMedia('video/quicktime', 100 * MB).ext).toBe('mov');
+    expect(validateMedia('image/jpeg', 5 * MB).ext).toBe('jpg');
+    expect(validateMedia('video/quicktime', 25 * MB).ext).toBe('mov');
   });
 
   it.each([
@@ -25,8 +25,8 @@ describe('validateMedia', () => {
     ['image/jpeg', 0],
     ['image/jpeg', -1],
     ['image/jpeg', 1.5],
-    ['image/jpeg', 15 * MB + 1],
-    ['video/mp4', 100 * MB + 1],
+    ['image/jpeg', 5 * MB + 1],
+    ['video/mp4', 25 * MB + 1],
   ])('rejects %s of %d bytes', (type, size) => {
     expect(() => validateMedia(type, size)).toThrow();
   });

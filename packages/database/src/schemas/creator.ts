@@ -152,6 +152,7 @@ export const creatorTripMedia = pgTable(
       .notNull()
       .references(() => creatorTrip.id, { onDelete: 'cascade' }),
     objectKey: text('object_key').notNull().unique(),
+    thumbnailKey: text('thumbnail_key'), // JPEG poster of a video, made on the phone
     provider: text('provider').notNull().default('r2'),
     type: creatorMediaTypeEnum('type').notNull(),
     position: smallint('position').notNull().default(0),

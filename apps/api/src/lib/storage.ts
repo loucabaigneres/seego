@@ -1,19 +1,25 @@
 import { randomUUID } from 'node:crypto';
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  HeadObjectCommand,
+  NotFound,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { TRPCError } from '@trpc/server';
 import { env } from '../env.js';
 
 const MB = 1024 * 1024;
 
-// Accepted creator media, by content type. Limits to revisit with the video cost study.
+// Accepted creator media, by content type, once compressed on the phone (T-942 cost study).
 export const MEDIA_LIMITS: Record<string, { ext: string; maxBytes: number }> = {
-  'image/jpeg': { ext: 'jpg', maxBytes: 15 * MB },
-  'image/png': { ext: 'png', maxBytes: 15 * MB },
-  'image/webp': { ext: 'webp', maxBytes: 15 * MB },
-  'image/heic': { ext: 'heic', maxBytes: 15 * MB },
-  'video/mp4': { ext: 'mp4', maxBytes: 100 * MB },
-  'video/quicktime': { ext: 'mov', maxBytes: 100 * MB },
+  'image/jpeg': { ext: 'jpg', maxBytes: 5 * MB },
+  'image/png': { ext: 'png', maxBytes: 5 * MB },
+  'image/webp': { ext: 'webp', maxBytes: 5 * MB },
+  'image/heic': { ext: 'heic', maxBytes: 5 * MB },
+  'video/mp4': { ext: 'mp4', maxBytes: 25 * MB },
+  'video/quicktime': { ext: 'mov', maxBytes: 25 * MB },
 };
 
 const UPLOAD_URL_TTL_SECONDS = 600;
@@ -93,6 +99,23 @@ export async function presignPut(userId: string, contentType: string, contentLen
     },
   );
   return { key, uploadUrl, publicUrl: `${publicUrl}/${key}` };
+}
+
+/** Public URL of an object, on the bucket's public domain. */
+export function mediaUrl(key: string) {
+  return `${storage().publicUrl}/${key}`;
+}
+
+/** Size in bytes of an uploaded object, or null when it is not there. */
+export async function headObject(key: string) {
+  const { s3, bucket } = storage();
+  try {
+    const head = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return head.ContentLength ?? null;
+  } catch (err) {
+    if (err instanceof NotFound) return null;
+    throw err;
+  }
 }
 
 export async function deleteObject(key: string) {

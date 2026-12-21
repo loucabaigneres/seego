@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTRPCRouter, creatorProcedure } from './init.js';
 
-// No product procedure uses creatorProcedure yet: a one-route router exercises the guard.
+// A one-route router exercises the guard alone.
 const router = createTRPCRouter({ ping: creatorProcedure.query(() => 'ok') });
 
 function callerAs(role: string | null) {

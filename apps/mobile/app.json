@@ -60,6 +60,16 @@
         }
       ],
       "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Seego accède à tes photos et vidéos pour que tu puisses les ajouter aux voyages que tu publies.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "expo-video",
+      "react-native-compressor",
       "expo-localization",
       "expo-sharing",
       "expo-status-bar",
