@@ -32,6 +32,7 @@ function TripConfigurePage() {
         initialValues={configure.initialValues}
         initialStep={step}
         isGuest={configure.isGuest}
+        knownBudgetEur={configure.knownBudgetEur}
         onSubmit={configure.submit}
         isLoading={configure.isSubmitting}
       />

@@ -37,6 +37,7 @@ export function TripConfigForm({ config, destination }: { config: TripConfig; de
         className="flex-1"
         contentContainerClassName="px-6 pb-6"
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
         {/* `key` restarts the entrance animation on each step. */}
@@ -50,7 +51,12 @@ export function TripConfigForm({ config, destination }: { config: TripConfig; de
             </Text>
             <Text tone="muted">{copy.subtitle}</Text>
           </View>
-          <Step values={config.values} errors={config.errors} dispatch={config.dispatch} />
+          <Step
+            values={config.values}
+            errors={config.errors}
+            dispatch={config.dispatch}
+            knownBudgetEur={config.knownBudgetEur}
+          />
         </Reveal>
       </ScrollView>
 

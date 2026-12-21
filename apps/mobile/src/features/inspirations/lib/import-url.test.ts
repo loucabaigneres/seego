@@ -1,4 +1,24 @@
-import { clipboardSuggestion, extractSupportedUrl, importUrlError } from './import-url';
+import {
+  clipboardSuggestion,
+  extractSupportedUrl,
+  importUrlError,
+  linkPlatform,
+} from './import-url';
+
+describe('linkPlatform', () => {
+  it('recognises every supported host, short links included', () => {
+    expect(linkPlatform('https://vm.tiktok.com/ZMabc123/')).toBe('tiktok');
+    expect(linkPlatform('https://www.instagram.com/reel/C1x2y3/')).toBe('instagram');
+    expect(linkPlatform('https://instagr.am/p/abc')).toBe('instagram');
+    expect(linkPlatform('https://ig.me/abc')).toBe('instagram');
+  });
+
+  it('labels other hosts, look-alikes and invalid links as other', () => {
+    expect(linkPlatform('https://nottiktok.com/video/1')).toBe('other');
+    expect(linkPlatform('https://example.com/?u=tiktok')).toBe('other');
+    expect(linkPlatform('bonjour')).toBe('other');
+  });
+});
 
 describe('extractSupportedUrl', () => {
   it('finds the link inside the text TikTok shares on Android', () => {

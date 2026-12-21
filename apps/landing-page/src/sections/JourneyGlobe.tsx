@@ -1,42 +1,98 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import * as THREE from 'three';
-import { useReducedMotion, type MotionValue } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
+import { RADIUS, type Place } from '../components/globe/geometry';
+import { cityAt, layoutLabels, type Rect, type ScreenPoint } from '../components/globe/labels';
+import { attachPointerInput } from '../components/globe/pointerInput';
 import {
   animateMarkers,
   createGlobeScene,
   disposeScene,
-  projectMarker,
-  setRouteProgress,
+  FOV,
+  orientGlobe,
+  scaleLandDots,
 } from '../components/globe/scene';
-import { journeyAt, LEGS, STOPS } from './journey';
+import {
+  CITY_ZOOM,
+  clamp,
+  HOME_ZOOM,
+  lonDelta,
+  MAX_LAT,
+  MAX_ZOOM,
+  MIN_LAT,
+  MIN_ZOOM,
+  PULSE_RATE,
+  PULSE_SECONDS,
+} from '../components/globe/view';
+import { DESTINATIONS, HOME_VIEW } from './destinations';
+
+export type GlobeHandle = { zoomBy: (factor: number) => void };
 
 type JourneyGlobeProps = {
-  /** Scroll progress of the hero (0..1); it drives the camera and the routes. */
-  progress: MotionValue<number>;
-  /** Callout text of each stop, in the current language (same order as STOPS). */
+  /** City names, in the current language (same order as DESTINATIONS). */
   labels: string[];
+  /** Accessible name of the globe. */
+  label: string;
+  /** Index in DESTINATIONS of the city shown in the panel, or null. */
+  selected: number | null;
+  onSelect: (index: number) => void;
   onError?: () => void;
+  ref?: Ref<GlobeHandle>;
 };
 
-const lerp = THREE.MathUtils.lerp;
-
-/** Shortest way round between two longitudes. */
-function lerpLon(a: number, b: number, t: number) {
-  const delta = ((((b - a) % 360) + 540) % 360) - 180;
-  return a + delta * t;
-}
-
-/** The hero globe: scroll flies the camera from stop to stop and draws each leg. */
-export default function JourneyGlobe({ progress, labels, onError }: JourneyGlobeProps) {
+/**
+ * Interactive globe of every Seego destination: drag (mouse or finger) to spin it, pinch,
+ * ctrl + wheel or the parent's buttons to zoom, tap a city to select it. City names are laid
+ * out every frame and only drawn where they don't overlap, so zooming in reveals more of them.
+ * Frames are only drawn while something moves: a still globe costs nothing.
+ */
+export default function JourneyGlobe({
+  labels,
+  label,
+  selected,
+  onSelect,
+  onError,
+  ref,
+}: JourneyGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const calloutRef = useRef<HTMLDivElement>(null);
-  const calloutTextRef = useRef<HTMLSpanElement>(null);
+  const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const controlsRef = useRef<{
+    flyTo: (place: Place) => void;
+    zoomBy: (f: number) => void;
+    reset: () => void;
+    invalidate: () => void;
+  }>(null);
   const reduced = useReducedMotion() ?? false;
-  // Read by the render loop, so a language switch updates the callout without rebuilding the scene.
-  const labelsRef = useRef(labels);
+
+  // Read by the render loop, so props update the scene without rebuilding it.
+  const selectedRef = useRef(selected);
+  const onSelectRef = useRef(onSelect);
+  const labelWidths = useRef<number[]>([]);
   useEffect(() => {
-    labelsRef.current = labels;
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+  useEffect(() => {
+    labelWidths.current = []; // new language, new widths
+    controlsRef.current?.invalidate();
   }, [labels]);
+  useEffect(() => {
+    // Names measured before the web font arrived are too narrow.
+    void document.fonts?.ready.then(() => {
+      labelWidths.current = [];
+      controlsRef.current?.invalidate();
+    });
+  }, []);
+  const previousSelected = useRef(selected);
+  useEffect(() => {
+    selectedRef.current = selected;
+    if (selected !== null) controlsRef.current?.flyTo(DESTINATIONS[selected]);
+    // Back to "all destinations": fly home (not on first display, to keep the arrival dive).
+    else if (previousSelected.current !== null) controlsRef.current?.reset();
+    previousSelected.current = selected;
+    controlsRef.current?.invalidate();
+  }, [selected]);
+
+  useImperativeHandle(ref, () => ({ zoomBy: (f) => controlsRef.current?.zoomBy(f) }), []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -52,95 +108,249 @@ export default function JourneyGlobe({ progress, labels, onError }: JourneyGlobe
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.prepend(renderer.domElement);
 
-    const { scene, camera, tilt, spin, routes, markers } = createGlobeScene(STOPS, LEGS);
+    const { scene, camera, tilt, spin, land, markers } = createGlobeScene(
+      DESTINATIONS,
+      renderer.capabilities.getMaxAnisotropy(),
+    );
 
+    let width = 0;
+    let height = 0;
     const resize = () => {
-      const { width, height } = container.getBoundingClientRect();
-      if (!width || !height) return;
+      const rect = container.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      width = rect.width;
+      height = rect.height;
       renderer.setSize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      invalidate();
     };
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(container);
-    resize();
 
+    // Render on demand: the loop runs while something moves, then stops until the next change.
+    let frame = 0;
+    let lastFrame = 0;
     let visible = true;
+    const invalidate = () => {
+      if (frame || !visible || document.hidden) return;
+      lastFrame = performance.now();
+      frame = requestAnimationFrame(render);
+    };
+
+    // View state: the point facing the camera, the camera distance, and where they are heading.
+    const view: Place = { ...HOME_VIEW };
+    let flight: Place | null = null;
+    let zoom = reduced ? HOME_ZOOM : MAX_ZOOM; // opens on the whole globe, then dives in
+    let zoomTarget = HOME_ZOOM;
+    const velocity = { lat: 0, lon: 0 }; // degrees per second, after a flick
+
+    const setZoom = (z: number, immediate = false) => {
+      zoomTarget = clamp(z, MIN_ZOOM, MAX_ZOOM);
+      if (immediate) zoom = zoomTarget;
+    };
+    controlsRef.current = {
+      flyTo: (place) => {
+        flight = { ...place };
+        velocity.lat = velocity.lon = 0;
+        setZoom(Math.min(zoomTarget, CITY_ZOOM));
+      },
+      zoomBy: (f) => {
+        setZoom(zoomTarget * f);
+        invalidate();
+      },
+      reset: () => {
+        flight = { ...HOME_VIEW };
+        velocity.lat = velocity.lon = 0;
+        setZoom(HOME_ZOOM);
+      },
+      invalidate,
+    };
+
+    // Screen geometry from the last frame, used for hit testing.
+    const screen: ScreenPoint[] = DESTINATIONS.map(() => ({ x: 0, y: 0, shown: false }));
+    const labelBoxes: (Rect | null)[] = DESTINATIONS.map(() => null);
+    const labelState = DESTINATIONS.map(() => ({ opacity: '', active: '' }));
+    let hovered: number | null = null;
+    let activeKey = ''; // selected + hovered city, to restart the pulse when it changes
+    let pulseStart = 0;
+
+    /** Degrees of rotation for one pixel of drag, so the surface roughly follows the pointer. */
+    const degreesPerPixel = () =>
+      THREE.MathUtils.radToDeg(
+        (2 * (zoom - RADIUS) * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / (height || 1),
+      );
+
+    const rotateBy = (dLon: number, dLat: number) => {
+      view.lon = ((view.lon + dLon + 540) % 360) - 180;
+      view.lat = clamp(view.lat + dLat, MIN_LAT, MAX_LAT);
+    };
+
+    const pointerInput = attachPointerInput(container, {
+      velocity,
+      reduced,
+      grab: () => {
+        flight = null;
+      },
+      rotateBy,
+      degreesPerPixel,
+      getZoomTarget: () => zoomTarget,
+      setZoom,
+      cityAt: (x, y, touch) => cityAt(labelBoxes, screen, x, y, touch),
+      getHovered: () => hovered,
+      setHovered: (city) => {
+        hovered = city;
+      },
+      onSelect: (city) => onSelectRef.current(city),
+      invalidate,
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const step = 8;
+      const moves: Record<string, [number, number]> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, step],
+        ArrowDown: [0, -step],
+      };
+      if (moves[e.key]) {
+        e.preventDefault();
+        const [dLon, dLat] = moves[e.key];
+        flight = { lon: view.lon + dLon, lat: clamp(view.lat + dLat, MIN_LAT, MAX_LAT) };
+      } else if (e.key === '+' || e.key === '=') {
+        setZoom(zoomTarget / 1.4);
+      } else if (e.key === '-') {
+        setZoom(zoomTarget * 1.4);
+      } else {
+        return;
+      }
+      invalidate();
+    };
+
+    container.addEventListener('keydown', onKeyDown);
+    document.addEventListener('visibilitychange', invalidate);
+
+    land.onDetail = invalidate;
+
     const visibility = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
+      invalidate();
     });
     visibility.observe(container);
 
-    const clock = new THREE.Clock();
-    let shownLabel = '';
-    let frame = 0;
-
+    // Declared after `invalidate`, which only calls it once the scene is set up (end of effect).
     const render = () => {
-      frame = requestAnimationFrame(render);
+      frame = 0;
       if (!visible || document.hidden) return;
-      const time = clock.getElapsedTime();
-      const { intro, leg, travel, current } = journeyAt(progress.get());
-      const from = STOPS[leg];
-      const to = STOPS[leg + 1];
+      const now = performance.now();
+      const dt = Math.min((now - lastFrame) / 1000, 0.05);
+      lastFrame = now;
+      const time = now / 1000;
+      // Frame-rate independent easing towards a target.
+      const ease = (rate: number) => (reduced ? 1 : 1 - Math.exp(-rate * dt));
 
-      // Fly from one stop to the next, pulling the camera back mid-flight.
-      const lat = lerp(from.lat, to.lat, travel);
-      const lon = lerpLon(from.lon, to.lon, travel);
-      spin.rotation.y = THREE.MathUtils.degToRad(-90 - lon);
-      tilt.rotation.x = THREE.MathUtils.degToRad(lat * 0.85);
-      camera.position.z =
-        lerp(5, 3.6, intro * intro * (3 - 2 * intro)) + Math.sin(Math.PI * travel) * 0.8 * intro;
-
-      routes.forEach((route, i) => setRouteProgress(route, i < leg ? 1 : i === leg ? travel : 0));
-      animateMarkers(markers, time, reduced);
-
-      // Igloo-style callout pinned to the stop the camera is closest to.
-      const callout = calloutRef.current;
-      if (callout) {
-        const rect = container.getBoundingClientRect();
-        const { x, y, opacity } = projectMarker(markers[current], camera, rect.width, rect.height);
-        const settled = Math.abs(travel - 0.5) * 2; // 0 mid-flight, 1 parked
-        callout.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-        callout.style.opacity = String(opacity * settled * intro);
-        const label = labelsRef.current[current] ?? '';
-        if (label !== shownLabel && calloutTextRef.current) {
-          shownLabel = label;
-          calloutTextRef.current.textContent = label;
+      if (!pointerInput.isDragging()) {
+        if (flight) {
+          const t = ease(5);
+          const dLon = lonDelta(view.lon, flight.lon);
+          const dLat = flight.lat - view.lat;
+          rotateBy(dLon * t, dLat * t);
+          if (Math.abs(dLon) < 0.01 && Math.abs(dLat) < 0.01) flight = null;
+        } else if (velocity.lat || velocity.lon) {
+          rotateBy(velocity.lon * dt, velocity.lat * dt);
+          const decay = Math.exp(-3.5 * dt);
+          velocity.lon *= decay;
+          velocity.lat *= decay;
+          if (Math.hypot(velocity.lon, velocity.lat) < 0.5) velocity.lat = velocity.lon = 0;
         }
       }
+      zoom += (zoomTarget - zoom) * ease(4);
+      if (Math.abs(zoomTarget - zoom) < 2e-3) zoom = zoomTarget; // close enough: stop the loop
+
+      orientGlobe(tilt, spin, view);
+      camera.position.z = zoom;
+      camera.updateMatrixWorld();
+
+      const current = selectedRef.current;
+      const isActive = (i: number) => i === current || i === hovered;
+      const key = `${current}|${hovered}`;
+      if (key !== activeKey) {
+        activeKey = key;
+        pulseStart = time;
+      }
+      const pulsing = !reduced && (current !== null || hovered !== null);
+      const pulseTime = time - pulseStart;
+      const pulse = pulsing && pulseTime < PULSE_SECONDS ? (pulseTime * PULSE_RATE) % 1 : 0;
+      // Markers keep their size on screen at any zoom; so do the continents once zoomed in.
+      const screenScale = (zoom - RADIUS) / (HOME_ZOOM - RADIUS);
+      animateMarkers(markers, pulse, screenScale, isActive);
+      scaleLandDots(land, screenScale);
+
+      layoutLabels({
+        markers,
+        camera,
+        width,
+        height,
+        elements: labelRefs.current,
+        widths: labelWidths.current,
+        isActive,
+        screen,
+        boxes: labelBoxes,
+        states: labelState,
+      });
 
       renderer.render(scene, camera);
       // Fade in once the first frame exists, instead of popping in when three.js arrives.
       container.style.opacity = '1';
+
+      const moving =
+        flight !== null ||
+        velocity.lat !== 0 ||
+        velocity.lon !== 0 ||
+        zoom !== zoomTarget ||
+        (pulsing && pulseTime < PULSE_SECONDS);
+      if (moving) frame = requestAnimationFrame(render);
     };
-    render();
+
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(container);
+    resize();
+    invalidate();
 
     return () => {
       cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', invalidate);
+      controlsRef.current = null;
       resizeObserver.disconnect();
       visibility.disconnect();
-      disposeScene(scene);
+      pointerInput.detach();
+      container.removeEventListener('keydown', onKeyDown);
+      disposeScene(scene, land);
       renderer.dispose();
       renderer.domElement.remove();
     };
     // onError only matters at setup.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [progress, reduced]);
+  }, [reduced]);
 
   return (
-    <div ref={containerRef} className="absolute inset-0 opacity-0 transition-opacity duration-700">
-      <div
-        ref={calloutRef}
-        className="pointer-events-none absolute left-0 top-0 opacity-0"
-        aria-hidden="true"
-      >
-        {/* Leader line from the marker, then the label */}
-        <span className="absolute left-0 top-0 h-px w-10 origin-left -rotate-45 bg-ink" />
+    <div
+      ref={containerRef}
+      tabIndex={0}
+      role="group"
+      aria-label={label}
+      className="absolute inset-0 cursor-grab touch-pan-y select-none overflow-hidden opacity-0 outline-none transition-opacity duration-700 focus-visible:ring-2 focus-visible:ring-ink/40"
+    >
+      {DESTINATIONS.map((d, i) => (
         <span
-          ref={calloutTextRef}
-          className="absolute left-7 -top-10 whitespace-nowrap rounded-md bg-ink px-2 py-1 tabular-nums text-[0.6rem] font-bold tracking-[0.2em] text-ink-inverse"
-        />
-      </div>
+          key={d.id}
+          ref={(el) => {
+            labelRefs.current[i] = el;
+          }}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 flex h-5 items-center whitespace-nowrap rounded-md bg-background/80 px-1.5 text-[0.6rem] font-bold uppercase tracking-[0.18em] text-ink opacity-0 transition-[opacity,background-color,color] duration-200 data-[active=true]:bg-ink data-[active=true]:text-ink-inverse"
+        >
+          {labels[i]}
+        </span>
+      ))}
     </div>
   );
 }

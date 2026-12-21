@@ -4,9 +4,12 @@ node_modules/
 .pnpm-store/
 .DS_Store
 .vscode/
+.idea/
 packages/database/data.json
 
 TODO.md
 
 .claude/settings.local.json
 graphify-out/
+# Exports du dashboard de données (données brutes, jamais commités)
+packages/database/imports/

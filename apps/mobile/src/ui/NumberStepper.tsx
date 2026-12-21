@@ -12,7 +12,7 @@ export interface NumberStepperProps {
   min: number;
   max: number;
   onChange: (value: number) => void;
-  /** How the value reads, e.g. "3 voyageurs". */
+  /** How screen readers announce the value, e.g. "3 voyageurs". */
   format?: (value: number) => string;
   icon: AppIcon;
   className?: string;
@@ -42,9 +42,7 @@ export function NumberStepper({
       aria-label={label}
       accessibilityValue={{ min, max, now: value, text: display }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(event) =>
-        step(event.nativeEvent.actionName === 'increment' ? 1 : -1)
-      }
+      onAccessibilityAction={(event) => step(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
       className={cn(
         'min-h-[72px] flex-row items-center gap-3.5 rounded-card bg-surface px-4 py-3.5',
         className,
@@ -53,10 +51,8 @@ export function NumberStepper({
       <View className="size-10 items-center justify-center rounded-xl bg-background">
         <Icon size={20} color={colors.brand} />
       </View>
-      <View className="flex-1">
-        <Text variant="caption">{label}</Text>
-        <Text className="font-sans-semibold">{display}</Text>
-      </View>
+      {/* The stepper shows the number: the row only names it (the value is still read aloud). */}
+      <Text className="flex-1 font-sans-semibold">{label}</Text>
       <View className="flex-row items-center gap-1.5 rounded-full bg-background p-1">
         <StepButton
           icon={MinusIcon}

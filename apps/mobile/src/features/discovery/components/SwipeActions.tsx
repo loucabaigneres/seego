@@ -8,7 +8,7 @@ import Animated, {
 
 import { colors } from '@seego/ui';
 import { cn } from '@/ui';
-import { HeartIcon, InfoIcon, XIcon } from '@/ui/icons';
+import { HeartIcon, InfoIcon, StarIcon, XIcon } from '@/ui/icons';
 
 import { SWIPE_THRESHOLD } from '../lib/swipe-gesture';
 
@@ -29,10 +29,10 @@ function growthScale(distance: number): number {
 export interface SwipeActionsProps {
   onSkip?: () => void;
   onLike?: () => void;
+  /** A like that weighs more: "ce lieu me plaît beaucoup". */
+  onSuperLike?: () => void;
   onDetails?: () => void;
   disabled?: boolean;
-  /** The top card shows its details: the middle button closes them. */
-  detailsOpen?: boolean;
   /** Horizontal drag of the top card. */
   dragX?: SharedValue<number>;
 }
@@ -40,9 +40,9 @@ export interface SwipeActionsProps {
 export function SwipeActions({
   onSkip,
   onLike,
+  onSuperLike,
   onDetails,
   disabled = false,
-  detailsOpen = false,
   dragX,
 }: SwipeActionsProps) {
   const skipStyle = useAnimatedStyle(() => ({
@@ -53,7 +53,7 @@ export function SwipeActions({
   }));
 
   return (
-    <View className="flex-row items-center justify-center gap-7">
+    <View className="flex-row items-center justify-center gap-5">
       <Animated.View style={skipStyle}>
         <Pressable
           role="button"
@@ -62,31 +62,41 @@ export function SwipeActions({
           disabled={disabled}
           onPress={onSkip}
           className={cn(
-            'size-16 items-center justify-center rounded-full border-[1.5px] border-brand active:opacity-80',
+            'size-14 items-center justify-center rounded-full border-[1.5px] border-brand active:opacity-80',
             disabled && 'opacity-50',
           )}
         >
-          <XIcon size={28} color={colors.brand} />
+          <XIcon size={24} color={colors.brand} />
         </Pressable>
       </Animated.View>
 
       <Pressable
         role="button"
-        aria-label={detailsOpen ? 'Fermer les détails' : 'Voir les détails'}
+        aria-label="Voir les détails"
         aria-disabled={disabled}
         disabled={disabled}
         onPress={onDetails}
         className={cn(
-          'size-[52px] items-center justify-center rounded-full active:opacity-80',
-          detailsOpen ? 'bg-brand' : 'bg-surface',
+          // Neutral, never vino: it must not read as a second like button.
+          'size-11 items-center justify-center rounded-full bg-surface active:opacity-80',
           disabled && 'opacity-50',
         )}
       >
-        <InfoIcon
-          size={24}
-          weight={detailsOpen ? 'fill' : 'regular'}
-          color={detailsOpen ? colors.accent : colors.brand}
-        />
+        <InfoIcon size={20} color={colors.brand} />
+      </Pressable>
+
+      <Pressable
+        role="button"
+        aria-label="Super like"
+        aria-disabled={disabled}
+        disabled={disabled}
+        onPress={onSuperLike}
+        className={cn(
+          'size-12 items-center justify-center rounded-full bg-cta active:opacity-80',
+          disabled && 'opacity-50',
+        )}
+      >
+        <StarIcon size={22} weight="fill" color={colors.ink.DEFAULT} />
       </Pressable>
 
       <Animated.View style={likeStyle}>
@@ -97,11 +107,11 @@ export function SwipeActions({
           disabled={disabled}
           onPress={onLike}
           className={cn(
-            'size-16 items-center justify-center rounded-full bg-brand active:opacity-80',
+            'size-14 items-center justify-center rounded-full bg-brand active:opacity-80',
             disabled && 'opacity-50',
           )}
         >
-          <HeartIcon size={28} weight="fill" color={colors.accent} />
+          <HeartIcon size={24} weight="fill" color={colors.accent} />
         </Pressable>
       </Animated.View>
     </View>

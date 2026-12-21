@@ -19,9 +19,7 @@ export interface QuizState {
 }
 
 export type QuizAction =
-  | { type: 'toggle'; question: QuizQuestion; option: string }
-  | { type: 'next' }
-  | { type: 'back' };
+  { type: 'toggle'; question: QuizQuestion; option: string } | { type: 'next' } | { type: 'back' };
 
 export const initialQuizState: QuizState = {
   stepIndex: 0,

@@ -44,12 +44,7 @@ export function EditControls({ activity, isFirst, isLast, canChangeDay, edit }: 
               className="min-h-10 bg-background px-3.5"
             />
           )}
-          <IconButton
-            icon={TrashIcon}
-            label="Supprimer"
-            onPress={() => edit.remove(activity.id)}
-            className="ml-auto"
-          />
+          <IconButton icon={TrashIcon} label="Supprimer" onPress={() => edit.remove(activity.id)} />
         </>
       ) : (
         <Text variant="caption">Commun à tout le séjour</Text>

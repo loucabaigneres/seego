@@ -92,6 +92,41 @@
       "when": 1796733857692,
       "tag": "0012_account_erasure_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797152986871,
+      "tag": "0013_discovery_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797534928646,
+      "tag": "0014_newsletter_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797536589801,
+      "tag": "0015_trip_anonymized_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797608395279,
+      "tag": "0016_places_external_id_affiliate_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797628783140,
+      "tag": "0017_discovery_content_booking_url",
+      "breakpoints": true
     }
   ]
 }

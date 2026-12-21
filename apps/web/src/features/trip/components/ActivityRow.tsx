@@ -2,23 +2,34 @@ import type React from 'react'
 import { PinIcon } from './PinIcon'
 import { categoryMeta, cleanDesc } from '../lib/tripUtils'
 import type { Activity } from '../types'
+import { bookingLinkProps } from '@/lib/booking'
 
 export function ActivityRow({
   activity,
   index,
   action,
+  onOpen,
 }: {
   activity: Activity
   index: number
   /** Optional control rendered under the description (e.g. "choose this hotel"). */
   action?: React.ReactNode
+  /** The photo and the name open the detail sheet of the place. */
+  onOpen?: () => void
 }) {
   const meta = categoryMeta(activity.category)
   const desc = activity.description ? cleanDesc(activity.description) : null
 
   return (
     <div className="flex gap-3 py-3">
-      <div className="relative h-19 w-19 shrink-0 overflow-hidden rounded-xl">
+      {/* Not a <button> around the whole row: it already holds links and buttons. */}
+      <button
+        type="button"
+        onClick={onOpen}
+        disabled={!onOpen}
+        aria-label={`Voir le détail de ${activity.title}`}
+        className="relative h-19 w-19 shrink-0 cursor-pointer overflow-hidden rounded-xl transition enabled:hover:opacity-90 disabled:cursor-default"
+      >
         {activity.mainMediaUrl ? (
           <img
             src={activity.mainMediaUrl}
@@ -37,11 +48,21 @@ export function ActivityRow({
         <span className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/55 text-[10px] font-bold text-ink-inverse backdrop-blur-md">
           {index + 1}
         </span>
-      </div>
+      </button>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-[15px] font-semibold leading-tight text-ink">{activity.title}</p>
+          {onOpen ? (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="cursor-pointer text-left text-[15px] font-semibold leading-tight text-ink hover:text-brand hover:underline"
+            >
+              {activity.title}
+            </button>
+          ) : (
+            <p className="text-[15px] font-semibold leading-tight text-ink">{activity.title}</p>
+          )}
           <span
             className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink-secondary"
             style={{ background: meta.color }}
@@ -63,9 +84,10 @@ export function ActivityRow({
 
         {activity.sourceUrl && (
           <a
-            href={activity.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...bookingLinkProps(
+              { url: activity.sourceUrl, bookingUrl: activity.bookingUrl },
+              'activity_row',
+            )}
             className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
           >
             Voir l'offre

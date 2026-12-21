@@ -29,11 +29,12 @@ Rebuild (`npx expo prebuild --clean`, then `run:android|ios`) only after changin
 
 ### Environment
 
-| Variable              | Notes                                                                                                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_API_URL` | Keep `http://localhost:3000` in development: on a device or emulator, `src/lib/api-url.ts` swaps `localhost` for the IP of the machine serving Expo. Use a public URL with `expo start --tunnel`. |
-| `EXPO_PUBLIC_WEB_URL` | Web app URL, opened by the "forgot password" e-mail link (must be the API's `FRONTEND_URL`)                                                                                                       |
-| `GOOGLE_MAPS_API_KEY` | Android only (Maps SDK for Android), read by `app.config.ts` at prebuild. iOS uses Apple Maps                                                                                                     |
+| Variable                  | Notes                                                                                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_API_URL`     | Keep `http://localhost:3000` in development: on a device or emulator, `src/lib/api-url.ts` swaps `localhost` for the IP of the machine serving Expo. Use a public URL with `expo start --tunnel`. |
+| `EXPO_PUBLIC_WEB_URL`     | Web app URL, opened by the "forgot password" e-mail link (must be the API's `FRONTEND_URL`)                                                                                                       |
+| `GOOGLE_MAPS_API_KEY`     | Android only (Maps SDK for Android), read by `app.config.ts` at prebuild. iOS uses Apple Maps                                                                                                     |
+| `EXPO_PUBLIC_POSTHOG_KEY` | Public `phc_…` key, set in `eas.json` for production. Empty: nothing is measured and the app never asks for consent                                                                               |
 
 Variables are validated with Zod in `src/env.ts`.
 
@@ -43,9 +44,12 @@ The app signs in through the API's Better Auth with the `@better-auth/expo` plug
 lives in SecureStore.
 
 - **Email / password** (with OTP e-mail verification) works on every target, including a LAN IP.
-- **Sign in with Apple**: iOS only, native sheet (`expo-apple-authentication`). The identity token
-  is sent to the API, which checks it with `APPLE_APP_BUNDLE_IDENTIFIER`. The button is hidden
-  where Apple sign-in is unavailable.
+- **Sign in with Apple**:
+  - **iOS**: native sheet (`expo-apple-authentication`). The identity token is sent to the API,
+    which checks it with `APPLE_APP_BUNDLE_IDENTIFIER`. The button is hidden where Apple sign-in is
+    unavailable.
+  - **Android**: browser redirect flow, like Google. Apple only accepts the registered HTTPS
+    callbacks, so it does not work against a local API: test it with a `preview` build (staging).
 - **Google** uses the browser redirect flow, so Google must reach the API's callback
   (`<BETTER_AUTH_URL>/api/auth/callback/google`, listed in the Google Cloud Console). Google
   refuses private IPs, so:
@@ -65,7 +69,7 @@ src/
                   discovery, inspiration, trip, join, settings. Thin screens: compose components,
                   call one feature hook.
   features/<x>/   One folder per feature: auth, onboarding, discovery, home, inspirations, trip,
-                  trip-config, trips, group-trip, profile
+                  trip-config, trips, group-trip, profile, consent
     components/   UI specific to the feature, one component per file
     hooks/        useXxx: tRPC calls + state orchestration
     lib/          Pure functions (business rules), each with a *.test.ts
@@ -80,6 +84,21 @@ src/
 Colours, typography, radii and spacing come from the shared `@seego/ui` package (exposed to
 NativeWind through `tailwindTheme()` in `tailwind.config.ts`): it is the only place a colour value
 may appear.
+
+## Analytics (PostHog)
+
+- `src/lib/analytics.ts` sends to the same PostHog project as the web app and the landing page.
+  Every event is tagged `app: 'mobile'`, and names match the web's `AnalyticsEvents` for the same
+  action so funnels can compare both.
+- Nothing is stored or sent before the user accepts `ConsentSheet` (shown once on the home screen):
+  unlike the web, there is no anonymous count without consent. The answer is kept 6 months and can
+  be changed with `ConsentSetting` (Profil tab for guests, Paramètres once signed in).
+- Screens are sent as `$screen` with the route pattern (`/trip/[tripId]`), never the real path.
+  Installs, updates and opens come from the SDK's lifecycle events, for users who accepted.
+- No App Tracking Transparency prompt: data stays first-party and the advertising id is not read.
+  The App Store privacy labels and the Play Data safety form must declare this usage data.
+- To test locally, set `EXPO_PUBLIC_POSTHOG_KEY` in `.env`. The SDK uses native Expo modules:
+  rebuild the development build after installing.
 
 ## Development build: platform notes
 

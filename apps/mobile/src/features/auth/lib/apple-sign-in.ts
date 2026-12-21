@@ -21,9 +21,7 @@ export interface AppleSignInDeps {
 }
 
 export type AppleSignInOutcome =
-  | { status: 'signed-in' }
-  | { status: 'cancelled' }
-  | { status: 'failed'; error: AuthError | null };
+  { status: 'signed-in' } | { status: 'cancelled' } | { status: 'failed'; error: AuthError | null };
 
 /**
  * Native Sign in with Apple, from Apple's sheet to the API session. Never throws.

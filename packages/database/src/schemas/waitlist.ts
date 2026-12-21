@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 
 /**
@@ -39,6 +40,12 @@ export const waitlistLeads = pgTable(
 
     // Set when the person opts out of the newsletter (null = still subscribed)
     unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
+
+    // Personal referral code (`app.seego.fr/?ref=<code>`), drawn by Postgres for every row.
+    referralCode: varchar('referral_code', { length: 16 })
+      .notNull()
+      .unique()
+      .default(sql`substr(md5(random()::text), 1, 8)`),
   },
   (table) => [
     index('waitlist_email_idx').on(table.email),

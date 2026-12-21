@@ -47,7 +47,7 @@ export const onboardingRouter = createTRPCRouter({
       let tripId: string;
       if (input.tripId) {
         const existing = await ctx.db.query.trip.findFirst({
-          where: (t, { eq }) => eq(t.id, input.tripId!),
+          where: (t, { and, eq, isNull }) => and(eq(t.id, input.tripId!), isNull(t.deletedAt)),
           columns: { userId: true },
         });
         if (!existing) {

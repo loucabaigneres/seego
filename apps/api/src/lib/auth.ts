@@ -60,11 +60,8 @@ export const auth = betterAuth({
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
     },
-    // Native iOS only: the app sends the identity token from Sign in with Apple and Better Auth
-    // checks it against Apple's public keys, so no Services ID nor client secret is needed.
-    // The browser redirect flow (web, Android) would need both: it stays off for now.
     // Two flows (https://www.better-auth.com/docs/authentication/apple):
-    // - redirect (web, later Android): the browser goes to Apple, which posts back to
+    // - redirect (web, Android): the browser goes to Apple, which posts back to
     //   `<BETTER_AUTH_URL>/api/auth/callback/apple`; the code is exchanged with the Services ID
     //   (`clientId`) and the client secret;
     // - native iOS: the app sends Apple's identity token, whose audience is the bundle ID.
@@ -108,8 +105,10 @@ export const auth = betterAuth({
     'https://app.seego.fr',
     // Web staging: stable alias set by the CD on each develop deploy.
     'https://app-staging.seego.fr',
-    'https://seego-app.vercel.app',
-    'https://seego-*-arthurgramonts-projects.vercel.app',
+    // Vercel URLs of the web project on the shared "seego" team: production URL and per-deploy
+    // previews (`<project>-<hash>-seego.vercel.app`).
+    'https://seego-app-iota.vercel.app',
+    'https://seego-*-seego.vercel.app',
     // Back-office (apps/admin): production and the stable staging alias set by the CD.
     'https://admin.seego.fr',
     'https://admin-staging.seego.fr',

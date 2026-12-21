@@ -8,9 +8,13 @@ import { moveToDay, moveWithinDay, removeFromDay } from '../lib/draftPlanning';
 import { splitTripDays, toDraft } from '../lib/tripDays';
 import type { Activity, Day } from '../types';
 
+/** What the place pop-up is open for: replacing a planned place, or adding one to a day. */
+export type PlaceTarget = { kind: 'replace'; place: Activity } | { kind: 'add'; day: Day };
+
 /**
  * Trip page state: the trip itself, itinerary generation, saving to the account
- * (replayed once signed in when `pendingSave` is set), replacing a place and editing the planning.
+ * (replayed once signed in when `pendingSave` is set), replacing, adding or moving a place and
+ * editing the planning.
  */
 export function useTrip(tripId: string, pendingSave?: boolean) {
   const navigate = useNavigate();
@@ -30,15 +34,25 @@ export function useTrip(tripId: string, pendingSave?: boolean) {
     }),
   );
 
-  /** Place whose replacement pop-up is open. */
-  const [replacing, setReplacing] = useState<Activity | null>(null);
-  const closeReplace = useCallback(() => setReplacing(null), []);
+  /** What the place pop-up is open for. */
+  const [placeTarget, setPlaceTarget] = useState<PlaceTarget | null>(null);
+  const closeReplace = useCallback(() => setPlaceTarget(null), []);
   const { refetch: refetchTrip } = query;
   const handleReplaced = useCallback(() => {
-    track('activity_replaced');
-    setReplacing(null);
+    track(placeTarget?.kind === 'add' ? 'activity_added' : 'activity_replaced');
+    setPlaceTarget(null);
     refetchTrip();
-  }, [refetchTrip]);
+  }, [placeTarget, refetchTrip]);
+
+  /** "Déplacer vers…" outside edit mode: saved at once. */
+  const quickMoveMutation = useMutation(
+    trpc.discovery.updatePlanning.mutationOptions({
+      onSuccess: () => {
+        track('activity_moved');
+        return query.refetch();
+      },
+    }),
+  );
 
   /** Planning being edited; `null` outside edit mode. */
   const [draft, setDraft] = useState<Day[] | null>(null);
@@ -104,7 +118,19 @@ export function useTrip(tripId: string, pendingSave?: boolean) {
     saveToProfile({ tripId });
   };
 
+  const quickMove = (fromDayId: string, activityId: string, targetDayId: string) => {
+    const itinerary = toDraft(splitTripDays(query.data?.days ?? []).itineraryDays);
+    quickMoveMutation.mutate({
+      tripId,
+      days: moveToDay(itinerary, fromDayId, activityId, targetDayId).map((d) => ({
+        dayId: d.id,
+        activityIds: d.activities.map((a) => a.id),
+      })),
+    });
+  };
+
   const startEditing = () => {
+    quickMoveMutation.reset();
     updatePlanningMutation.reset();
     setDraft(toDraft(splitTripDays(query.data?.days ?? []).itineraryDays));
   };
@@ -150,10 +176,18 @@ export function useTrip(tripId: string, pendingSave?: boolean) {
         : null,
     },
     replace: {
-      place: replacing,
-      open: setReplacing,
+      target: placeTarget,
+      open: (place: Activity) => setPlaceTarget({ kind: 'replace', place }),
+      openAdd: (day: Day) => setPlaceTarget({ kind: 'add', day }),
       close: closeReplace,
       onReplaced: handleReplaced,
+    },
+    quickMove: {
+      run: quickMove,
+      isPending: quickMoveMutation.isPending,
+      errorMessage: quickMoveMutation.isError
+        ? quickMoveMutation.error.message || 'Impossible de déplacer ce lieu.'
+        : null,
     },
     edit: {
       draft,

@@ -33,5 +33,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Fails on critical findings only. High-severity advisories remain whose fix needs a new
+      # major of a transitive dependency (tar 8, undici 6, @fastify/busboy 3) pulled by the Vercel
+      # CLI, which pnpm overrides must not force (see pnpm-workspace.yaml). Switch to `high`
+      # once Vercel CLI no longer depends on those majors.
+      - name: Audit dependencies (critical)
+        run: pnpm audit --audit-level critical
+
       - name: Global verifications via Turbo
         run: pnpx turbo run format lint build typecheck test --filter=@seego/api --filter=@seego/database --filter=@seego/web --filter=@seego/ui --filter=@seego/mobile --filter=@seego/landing-page --filter=@seego/admin

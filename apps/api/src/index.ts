@@ -6,23 +6,25 @@ import { fastifyTRPCPlugin, FastifyTRPCPluginOptions } from '@trpc/server/adapte
 import { fromNodeHeaders } from 'better-auth/node';
 import { sql } from 'drizzle-orm';
 import Fastify from 'fastify';
+import { scheduleTripAnonymization } from './lib/account/scheduleAnonymization.js';
 import { auth, isApiOverHttps } from './lib/auth.js';
 import { db } from './lib/db.js';
-import { trustProxyHops } from './lib/trustProxy.js';
+import { resolveTrustProxy } from './lib/trustProxy.js';
 import { registerImageProxy } from './routes/image-proxy.js';
 import { registerRateLimit } from './routes/rate-limit.js';
 import { registerResendWebhook } from './routes/resend-webhook.js';
 import { registerSentryTunnel } from './routes/sentry-tunnel.js';
 import { registerTallyWebhook } from './routes/tally-webhook.js';
 import { registerUnsubscribe } from './routes/unsubscribe.js';
+import { registerVote } from './routes/vote.js';
 import { createContext } from './trpc/context.js';
 import { AppRouter, appRouter } from './trpc/router.js';
 
 const server = Fastify({
   logger: true,
-  // Behind Render's load balancer, request.ip must be the client, not the proxy:
-  // every rate limit is keyed on it.
-  trustProxy: trustProxyHops(env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === 'production' ? 1 : 0)),
+  // Behind Cloudflare and Render's load balancer, request.ip must be the client, not a proxy:
+  // every rate limit is keyed on it. Trusted proxies are networks, not a hop count.
+  trustProxy: resolveTrustProxy({ nodeEnv: env.NODE_ENV, override: env.TRUST_PROXY }),
 });
 
 // Identifies the build actually running (GIT_SHA is baked into the Docker image by the CD).
@@ -46,7 +48,7 @@ await server.register(cors, {
     if (
       origin === 'https://app.seego.fr' ||
       origin === 'https://app-staging.seego.fr' ||
-      origin === 'https://seego-app.vercel.app'
+      origin === 'https://seego-app-iota.vercel.app'
     ) {
       return callback(null, true);
     }
@@ -122,6 +124,9 @@ registerImageProxy(server);
 // Newsletter opt-out link (GET confirmation page + POST, also used for one-click unsubscribe).
 registerUnsubscribe(server);
 
+// Newsletter poll links (GET confirmation page + POST vote).
+registerVote(server);
+
 // Resend events (opt-outs made through Resend's own unsubscribe link).
 registerResendWebhook(server);
 
@@ -160,6 +165,7 @@ await server.register(fastifyTRPCPlugin, {
     // Listen on port 3000 and bind to all network interfaces for Docker compatibility
     await server.listen({ port: env.PORT, host: '0.0.0.0' });
     server.log.info(buildInfo, 'API started');
+    scheduleTripAnonymization(db);
   } catch (err) {
     server.log.error(err);
     process.exit(1);

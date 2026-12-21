@@ -31,6 +31,7 @@ export function mergeTrips(owned: OwnedTrip[], groups: GroupTrip[]): TripListIte
         title,
         destination,
         status,
+        isGroup: true,
         createdAt,
         // Not sent for a joined trip: its delete sheet and stats are never shown.
         startDate: null,

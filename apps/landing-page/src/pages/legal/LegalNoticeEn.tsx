@@ -30,6 +30,8 @@ export function LegalNoticeEn() {
           <br />
           {LEGAL.registration.en}
           <br />
+          Phone: {LEGAL.phone}
+          <br />
           Contact: <MailLink email={LEGAL.contactEmail} />
         </p>
       </LegalSection>
