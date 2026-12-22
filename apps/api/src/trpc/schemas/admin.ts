@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { handleSchema } from './creator.js';
 
 export const waitlistStatusSchema = z.enum(['all', 'subscribed', 'unsubscribed']);
 
@@ -50,6 +51,21 @@ export const revokeAdminSchema = z.object({
   password,
 });
 
+export const approveCreatorSchema = z.object({ applicationId: z.uuid(), handle: handleSchema });
+
+export const rejectCreatorSchema = z.object({
+  applicationId: z.uuid(),
+  reason: z.string().trim().min(1, 'Indique un motif.').max(500),
+});
+
+export const grantCreatorSchema = z.object({
+  userId: z.string().min(1),
+  // Typed again by hand, compared server-side with the account's e-mail.
+  confirmEmail: email,
+  handle: handleSchema,
+});
+
+export const revokeCreatorSchema = z.object({ userId: z.string().min(1) });
 // Newsletter (`admin.newsletter.*`)
 
 const pollOptionLabel = z.string().trim().min(1).max(60);

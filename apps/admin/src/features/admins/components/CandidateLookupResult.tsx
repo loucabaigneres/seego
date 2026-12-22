@@ -2,7 +2,7 @@ import { CircleAlert } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmGrantForm } from '@/features/admins/components/ConfirmGrantForm';
-import type { useAdminCandidate } from '@/features/admins/hooks/useAdminCandidate';
+import type { useAccountLookup } from '@/hooks/useAccountLookup';
 import type { GrantMutation } from '@/features/admins/hooks/useAdmins';
 
 /** Step 1 outcome: lookup error (with retry), no account, or the confirmation form. */
@@ -11,7 +11,7 @@ export function CandidateLookupResult({
   grant,
   onDone,
 }: {
-  query: ReturnType<typeof useAdminCandidate>['query'];
+  query: ReturnType<typeof useAccountLookup>['query'];
   grant: GrantMutation;
   onDone: () => void;
 }) {

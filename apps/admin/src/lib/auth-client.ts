@@ -11,11 +11,15 @@ export const authClient = createAuthClient({
 
 export const { signIn, signOut, useSession } = authClient;
 
+/** Better Auth stocke plusieurs rôles séparés par des virgules (`'admin,creator'`). */
+export const hasRole = (role: string | null | undefined, name: string) =>
+  (role ?? '').split(',').includes(name);
+
 /** Seul ce rôle (plugin admin de Better Auth) ouvre le back-office. */
 export const ADMIN_ROLE = 'admin';
 
 /** Session courante si l'utilisateur est un administrateur, sinon null. */
 export async function getAdminSession() {
   const { data } = await authClient.getSession();
-  return data?.user.role === ADMIN_ROLE ? data : null;
+  return hasRole(data?.user.role, ADMIN_ROLE) ? data : null;
 }

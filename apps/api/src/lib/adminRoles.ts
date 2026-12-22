@@ -4,6 +4,24 @@
  * to show, or null when the change is allowed.
  */
 
+/**
+ * Better Auth stores several roles comma-separated (`'admin,creator'`); 'traveler' is the base
+ * role, implied when no other is held.
+ */
+const rolesOf = (role: string | null | undefined) =>
+  (role ?? '').split(',').filter((r) => r !== '' && r !== 'traveler');
+
+export const hasRole = (role: string | null | undefined, name: string) =>
+  rolesOf(role).includes(name);
+
+export const withRole = (role: string | null, name: string) =>
+  [...new Set([...rolesOf(role), name])].join(',');
+
+export const withoutRole = (role: string | null, name: string) =>
+  rolesOf(role)
+    .filter((r) => r !== name)
+    .join(',') || 'traveler';
+
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export type RoleCandidate = {
@@ -23,7 +41,7 @@ export function grantRefusal(
   if (normalizeEmail(confirmEmail) !== normalizeEmail(target.email)) {
     return "L'e-mail de confirmation ne correspond pas au compte sélectionné.";
   }
-  if (target.role === 'admin') return 'Ce compte est déjà administrateur.';
+  if (hasRole(target.role, 'admin')) return 'Ce compte est déjà administrateur.';
   // The owner must have proved they control the mailbox (typo'd sign-ups stay unverified).
   if (!target.emailVerified) return "Ce compte n'a pas encore vérifié son e-mail.";
   if (target.banned) return 'Ce compte est banni.';
@@ -35,7 +53,7 @@ export function revokeRefusal(
   actorId: string,
   adminIds: string[],
 ): string | null {
-  if (!target || target.role !== 'admin') return "Ce compte n'est pas administrateur.";
+  if (!target || !hasRole(target.role, 'admin')) return "Ce compte n'est pas administrateur.";
   if (target.id === actorId) return 'Tu ne peux pas retirer ton propre rôle administrateur.';
   // Never true while the actor is an admin, but guards against concurrent revocations.
   if (adminIds.filter((id) => id !== target.id).length === 0) {

@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login';
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index';
 import { Route as AuthedAdminsRouteImport } from './routes/_authed/admins';
 import { Route as AuthedCatalogRouteImport } from './routes/_authed/catalog';
+import { Route as AuthedCreatorsRouteImport } from './routes/_authed/creators';
 import { Route as AuthedEmailsRouteImport } from './routes/_authed/emails';
 import { Route as AuthedWaitlistRouteImport } from './routes/_authed/waitlist';
 import { Route as AuthedEmailsTemplateIdRouteImport } from './routes/_authed/emails_.$templateId';
@@ -42,6 +43,11 @@ const AuthedCatalogRoute = AuthedCatalogRouteImport.update({
   path: '/catalog',
   getParentRoute: () => AuthedRoute,
 } as any);
+const AuthedCreatorsRoute = AuthedCreatorsRouteImport.update({
+  id: '/creators',
+  path: '/creators',
+  getParentRoute: () => AuthedRoute,
+} as any);
 const AuthedEmailsRoute = AuthedEmailsRouteImport.update({
   id: '/emails',
   path: '/emails',
@@ -63,6 +69,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute;
   '/admins': typeof AuthedAdminsRoute;
   '/catalog': typeof AuthedCatalogRoute;
+  '/creators': typeof AuthedCreatorsRoute;
   '/emails': typeof AuthedEmailsRoute;
   '/waitlist': typeof AuthedWaitlistRoute;
   '/emails/$templateId': typeof AuthedEmailsTemplateIdRoute;
@@ -71,6 +78,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute;
   '/admins': typeof AuthedAdminsRoute;
   '/catalog': typeof AuthedCatalogRoute;
+  '/creators': typeof AuthedCreatorsRoute;
   '/emails': typeof AuthedEmailsRoute;
   '/waitlist': typeof AuthedWaitlistRoute;
   '/': typeof AuthedIndexRoute;
@@ -82,6 +90,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute;
   '/_authed/admins': typeof AuthedAdminsRoute;
   '/_authed/catalog': typeof AuthedCatalogRoute;
+  '/_authed/creators': typeof AuthedCreatorsRoute;
   '/_authed/emails': typeof AuthedEmailsRoute;
   '/_authed/waitlist': typeof AuthedWaitlistRoute;
   '/_authed/': typeof AuthedIndexRoute;
@@ -90,15 +99,31 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
-    '/' | '/login' | '/admins' | '/catalog' | '/emails' | '/waitlist' | '/emails/$templateId';
+    | '/'
+    | '/login'
+    | '/admins'
+    | '/catalog'
+    | '/creators'
+    | '/emails'
+    | '/waitlist'
+    | '/emails/$templateId';
   fileRoutesByTo: FileRoutesByTo;
-  to: '/login' | '/admins' | '/catalog' | '/emails' | '/waitlist' | '/' | '/emails/$templateId';
+  to:
+    | '/login'
+    | '/admins'
+    | '/catalog'
+    | '/creators'
+    | '/emails'
+    | '/waitlist'
+    | '/'
+    | '/emails/$templateId';
   id:
     | '__root__'
     | '/_authed'
     | '/login'
     | '/_authed/admins'
     | '/_authed/catalog'
+    | '/_authed/creators'
     | '/_authed/emails'
     | '/_authed/waitlist'
     | '/_authed/'
@@ -147,6 +172,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedCatalogRouteImport;
       parentRoute: typeof AuthedRoute;
     };
+    '/_authed/creators': {
+      id: '/_authed/creators';
+      path: '/creators';
+      fullPath: '/creators';
+      preLoaderRoute: typeof AuthedCreatorsRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/emails': {
       id: '/_authed/emails';
       path: '/emails';
@@ -174,6 +206,7 @@ declare module '@tanstack/react-router' {
 interface AuthedRouteChildren {
   AuthedAdminsRoute: typeof AuthedAdminsRoute;
   AuthedCatalogRoute: typeof AuthedCatalogRoute;
+  AuthedCreatorsRoute: typeof AuthedCreatorsRoute;
   AuthedEmailsRoute: typeof AuthedEmailsRoute;
   AuthedWaitlistRoute: typeof AuthedWaitlistRoute;
   AuthedIndexRoute: typeof AuthedIndexRoute;
@@ -183,6 +216,7 @@ interface AuthedRouteChildren {
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminsRoute: AuthedAdminsRoute,
   AuthedCatalogRoute: AuthedCatalogRoute,
+  AuthedCreatorsRoute: AuthedCreatorsRoute,
   AuthedEmailsRoute: AuthedEmailsRoute,
   AuthedWaitlistRoute: AuthedWaitlistRoute,
   AuthedIndexRoute: AuthedIndexRoute,

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { grantRefusal, revokeRefusal, type RoleCandidate } from './adminRoles.js';
+import {
+  grantRefusal,
+  hasRole,
+  revokeRefusal,
+  type RoleCandidate,
+  withoutRole,
+  withRole,
+} from './adminRoles.js';
 
 const traveler: RoleCandidate = {
   id: 'u2',
@@ -40,5 +47,26 @@ describe('revokeRefusal', () => {
 
   it('never removes the last admin', () => {
     expect(revokeRefusal(admin, 'u1', ['u2'])).toMatch(/au moins un/);
+  });
+});
+
+describe('comma-separated roles', () => {
+  it('reads each role on its own: an admin is not a creator', () => {
+    expect(hasRole('admin', 'creator')).toBe(false);
+    expect(hasRole('admin,creator', 'creator')).toBe(true);
+    expect(hasRole('admin,creator', 'admin')).toBe(true);
+    expect(hasRole(null, 'admin')).toBe(false);
+  });
+  it('adds and removes one role, traveler being the base', () => {
+    expect(withRole('traveler', 'creator')).toBe('creator');
+    expect(withRole(null, 'admin')).toBe('admin');
+    expect(withRole('admin', 'creator')).toBe('admin,creator');
+    expect(withRole('creator', 'creator')).toBe('creator');
+    expect(withoutRole('admin,creator', 'admin')).toBe('creator');
+    expect(withoutRole('creator', 'creator')).toBe('traveler');
+    expect(withoutRole('admin', 'creator')).toBe('admin');
+  });
+  it('treats an admin who is also a creator as an admin', () => {
+    expect(grantRefusal({ ...admin, role: 'creator,admin' }, admin.email)).toMatch(/déjà/);
   });
 });

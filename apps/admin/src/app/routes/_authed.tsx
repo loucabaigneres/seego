@@ -22,6 +22,7 @@ const NAV_LINKS = [
   { to: '/emails', label: 'Emails' },
   { to: '/catalog', label: 'Catalogue' },
   { to: '/admins', label: 'Administrateurs' },
+  { to: '/creators', label: 'Créateurs' },
 ] as const;
 
 function AuthedLayout() {

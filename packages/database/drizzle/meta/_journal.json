@@ -127,6 +127,13 @@
       "when": 1797628783140,
       "tag": "0017_discovery_content_booking_url",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797846501964,
+      "tag": "0018_creator_role",
+      "breakpoints": true
     }
   ]
 }
