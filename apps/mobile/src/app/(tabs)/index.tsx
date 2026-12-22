@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 
+import { UpdateBanner } from '@/features/app-update/components/UpdateBanner';
 import { ConsentSheet } from '@/features/consent/components/ConsentSheet';
 import { ChoiceCard } from '@/features/home/components/ChoiceCard';
 import { DraftResume } from '@/features/home/components/DraftResume';
@@ -27,6 +28,7 @@ export default function HomeScreen() {
       <Reveal order={0}>
         <HomeHero userName={user?.name} />
       </Reveal>
+      <UpdateBanner />
 
       <Reveal order={1}>
         <ChoiceCard

@@ -355,6 +355,31 @@ The version comes from `apps/mobile/package.json` (none in `app.json`), and EAS 
 
 **Keep the API compatible with the mobile versions already installed:** do not remove or rename a procedure or a returned field, and do not add a required input, while they still use it.
 
+**Asking mobile users to update:** the app sends its version with every tRPC call (`x-seego-mobile-app: ios/1.2.0`). Two settings in `apps/api/src/lib/mobileVersion.ts`, one value per platform, decide what older apps see:
+
+- `MIN_MOBILE_VERSION`: below it, the API refuses the calls and the app only shows an "update required" screen.
+- `RECOMMENDED_MOBILE_VERSION`: below it, the home screen shows a banner that can be closed.
+
+The bump says what changed; asking users to update is a separate decision:
+
+| Change                                               | Bump    | Setting to raise             |
+| ---------------------------------------------------- | ------- | ---------------------------- |
+| Breaks the older apps                                | `major` | `MIN_MOBILE_VERSION`         |
+| Security flaw, blocking bug                          | `patch` | `MIN_MOBILE_VERSION`         |
+| New feature worth telling users about                | `minor` | `RECOMMENDED_MOBILE_VERSION` |
+| Anything else (the stores often update on their own) | any     | none                         |
+
+Forcing an update cuts people off from their trip, sometimes abroad on expensive mobile data: keep it for the first two cases.
+
+**Only raise a setting once the version is available to 100 % of users on that store**, staged rollout included (Google Play does not offer the update to the others). Then ship it in an API release. For a breaking change:
+
+1. Publish the mobile version that no longer needs the old behaviour, and wait for 100 %.
+2. In one API PR, remove the old behaviour and raise `MIN_MOBILE_VERSION` to that version, with a `major` changeset on `api`.
+
+Only one version of the API runs at a time: once deployed, it serves every app, old ones included. Mobile 1.1.0 and older never send their version, so the API can neither refuse nor invite them.
+
+**Which mobile versions are in use?** The API logs `Mobile app launched` (and `Mobile app refused`) with the platform and version: search for it in the Render logs.
+
 **Which version is running?** API: `version` in `/health`. Web: profile page. Admin: header. Mobile: settings. Sentry releases carry it too.
 
 ---
