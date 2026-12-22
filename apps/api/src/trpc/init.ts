@@ -1,5 +1,6 @@
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z, ZodError } from 'zod';
+import { isOutdated, UpgradeRequiredError } from '../lib/mobileVersion.js';
 import { FixedWindowLimiter, RATE_LIMIT_MESSAGE } from '../lib/rateLimit.js';
 import type { Context } from './context.js';
 
@@ -10,13 +11,30 @@ z.config(z.locales.fr());
 const t = initTRPC.context<Context>().create({
   // transformer: superjson
   // An input refused by Zod would otherwise reach the client as its issues serialized to JSON.
-  errorFormatter: ({ shape, error }) =>
-    error.cause instanceof ZodError
-      ? { ...shape, message: error.cause.issues[0]?.message ?? 'Données invalides.' }
-      : shape,
+  errorFormatter: ({ shape, error }) => ({
+    ...shape,
+    message:
+      error.cause instanceof ZodError
+        ? (error.cause.issues[0]?.message ?? 'Données invalides.')
+        : shape.message,
+    // Tells the mobile app to show its "update required" screen (see lib/mobileVersion.ts).
+    data: { ...shape.data, upgradeRequired: error.cause instanceof UpgradeRequiredError },
+  }),
 });
 
 export const createTRPCRouter = t.router;
+
+// Refuses the mobile versions the API no longer supports, before anything else runs.
+const isSupportedApp = t.middleware(({ ctx, next }) => {
+  if (ctx.mobileApp && isOutdated(ctx.mobileApp)) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'Cette version de Seego n’est plus prise en charge. Mets l’app à jour.',
+      cause: new UpgradeRequiredError(),
+    });
+  }
+  return next();
+});
 
 // Middleware to check if the user is authenticated
 const isAuthed = t.middleware(({ ctx, next }) => {
@@ -37,9 +55,9 @@ const isAuthed = t.middleware(({ ctx, next }) => {
 });
 
 // Public route (accessible without authentication)
-export const publicProcedure = t.procedure;
+export const publicProcedure = t.procedure.use(isSupportedApp);
 // Protected route (requires authentication)
-export const protectedProcedure = t.procedure.use(isAuthed);
+export const protectedProcedure = publicProcedure.use(isAuthed);
 
 /**
  * Stricter limit for a costly procedure (AI calls, scraping, e-mails, trip creation),

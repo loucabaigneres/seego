@@ -1,12 +1,11 @@
 import * as Sentry from '@sentry/node';
-
 import { env } from './env.js';
+import { APP_VERSION } from './version.js';
 
 Sentry.init({
   dsn: env.SENTRY_DSN,
   environment: env.SENTRY_ENVIRONMENT,
-  // Commit SHA baked into the Docker image by the CD (same value as /health's gitSha).
-  release: process.env.GIT_SHA,
+  release: `seego-api@${APP_VERSION}`,
   // No personal data: SDK v11 collects everything by default, and tRPC inputs (medical
   // conditions included) travel in request bodies and in the ?input= query string.
   dataCollection: {

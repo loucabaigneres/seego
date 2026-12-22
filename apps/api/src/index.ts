@@ -1,14 +1,14 @@
-import { env } from './env.js';
-
 import cors from '@fastify/cors';
 import * as Sentry from '@sentry/node';
 import { fastifyTRPCPlugin, FastifyTRPCPluginOptions } from '@trpc/server/adapters/fastify';
 import { fromNodeHeaders } from 'better-auth/node';
 import { sql } from 'drizzle-orm';
 import Fastify from 'fastify';
+import { env } from './env.js';
 import { scheduleTripAnonymization } from './lib/account/scheduleAnonymization.js';
 import { auth, isApiOverHttps } from './lib/auth.js';
 import { db } from './lib/db.js';
+import { UpgradeRequiredError } from './lib/mobileVersion.js';
 import { resolveTrustProxy } from './lib/trustProxy.js';
 import { registerImageProxy } from './routes/image-proxy.js';
 import { registerRateLimit } from './routes/rate-limit.js';
@@ -19,6 +19,7 @@ import { registerUnsubscribe } from './routes/unsubscribe.js';
 import { registerVote } from './routes/vote.js';
 import { createContext } from './trpc/context.js';
 import { AppRouter, appRouter } from './trpc/router.js';
+import { APP_VERSION } from './version.js';
 
 const server = Fastify({
   logger: true,
@@ -29,6 +30,7 @@ const server = Fastify({
 
 // Identifies the build actually running (GIT_SHA is baked into the Docker image by the CD).
 const buildInfo = {
+  version: APP_VERSION,
   gitSha: process.env.GIT_SHA ?? 'unknown',
   nodeEnv: env.NODE_ENV,
   betterAuthUrl: env.BETTER_AUTH_URL,
@@ -143,6 +145,11 @@ await server.register(fastifyTRPCPlugin, {
     router: appRouter,
     createContext,
     onError({ path, type, error, ctx }) {
+      // Not an error on our side: only worth knowing which versions are still around.
+      if (error.cause instanceof UpgradeRequiredError) {
+        server.log.info({ mobileApp: ctx?.mobileApp }, 'Mobile app refused');
+        return;
+      }
       console.error(`Error in tRPC handler on path '${path}':`, error);
 
       // Expected errors (NOT_FOUND, UNAUTHORIZED, TOO_MANY_REQUESTS…) are thrown on purpose:

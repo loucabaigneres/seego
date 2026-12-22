@@ -1,7 +1,7 @@
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { createTRPCRouter, publicProcedure } from './init.js';
+import { createTRPCRouter, protectedProcedure, publicProcedure } from './init.js';
 
 const router = createTRPCRouter({
   echo: publicProcedure
@@ -9,6 +9,8 @@ const router = createTRPCRouter({
       z.object({ title: z.string().min(1, 'Le titre ne peut pas être vide.'), count: z.number() }),
     )
     .mutation(({ input }) => input),
+  ping: publicProcedure.query(() => 'pong'),
+  privatePing: protectedProcedure.query(() => 'pong'),
 });
 
 async function errorMessage(input: unknown): Promise<string> {
@@ -35,5 +37,37 @@ describe('errorFormatter', () => {
     const message = await errorMessage({ title: 'ok', count: 'x' });
     expect(message).not.toMatch(/^\[|Invalid input/);
     expect(message).toMatch(/attendu/i);
+  });
+});
+
+describe('outdated mobile app', () => {
+  async function call(path: 'ping' | 'privatePing', version: string | null) {
+    const response = await fetchRequestHandler({
+      endpoint: '/trpc',
+      req: new Request(`http://localhost/trpc/${path}`),
+      router,
+      createContext: () =>
+        ({
+          mobileApp: version && { platform: 'ios', version },
+          user: null,
+          session: null,
+        }) as never,
+    });
+    const body = (await response.json()) as { error?: { data: { upgradeRequired: boolean } } };
+    return { status: response.status, upgradeRequired: body.error?.data.upgradeRequired };
+  }
+
+  it('is refused with a flag, signed in or not', async () => {
+    expect(await call('ping', '0.9.0')).toEqual({ status: 412, upgradeRequired: true });
+    expect(await call('privatePing', '0.9.0')).toEqual({ status: 412, upgradeRequired: true });
+  });
+
+  it('does not affect supported versions nor the other clients', async () => {
+    expect((await call('ping', '99.0.0')).status).toBe(200);
+    expect((await call('ping', null)).status).toBe(200);
+  });
+
+  it('does not flag the other errors', async () => {
+    expect(await call('privatePing', null)).toEqual({ status: 401, upgradeRequired: false });
   });
 });

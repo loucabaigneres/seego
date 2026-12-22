@@ -21,6 +21,14 @@ export default [
     sharedFiles: ['src/{domain,hooks,lib,ui}/**/*.{ts,tsx}', 'src/env.ts'],
   }),
   {
-    ignores: ['.expo/**', 'node_modules/**', 'dist/**', 'nativewind-env.d.ts', 'expo-env.d.ts'],
+    ignores: [
+      '.expo/**',
+      'node_modules/**',
+      'dist/**',
+      'nativewind-env.d.ts',
+      'expo-env.d.ts',
+      'ios/**',
+      'android/**',
+    ],
   },
 ];
