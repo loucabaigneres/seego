@@ -134,6 +134,13 @@
       "when": 1797846501964,
       "tag": "0018_creator_role",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797846801865,
+      "tag": "0019_creator_trip",
+      "breakpoints": true
     }
   ]
 }
