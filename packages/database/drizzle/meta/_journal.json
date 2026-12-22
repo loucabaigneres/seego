@@ -141,6 +141,13 @@
       "when": 1797846801865,
       "tag": "0019_creator_trip",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797848328893,
+      "tag": "0020_creator_media_thumbnail",
+      "breakpoints": true
     }
   ]
 }

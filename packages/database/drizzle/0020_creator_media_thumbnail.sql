@@ -1,0 +1,1 @@
+ALTER TABLE "creator_trip_media" ADD COLUMN "thumbnail_key" text;

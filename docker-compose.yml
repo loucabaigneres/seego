@@ -50,5 +50,32 @@ services:
           # Fail clearly if apps/api/.env is missing instead of creating a folder in its place.
           create_host_path: false
 
+  # Local stand-in for Cloudflare R2 (S3 API): pgsty fork, MinIO no longer publishes images.
+  # Presigned URLs are signed for one host, so the API's S3_ENDPOINT must
+  # be http://<LAN IP>:9000 (reachable from the phone), never minio:9000.
+  # Console on :9001 (minioadmin / minioadmin).
+  minio:
+    image: pgsty/minio
+    container_name: seego_minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  # Creates the dev bucket with public reads (like the R2 public domain), then exits.
+  minio-init:
+    image: pgsty/mc
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done;
+      mc mb --ignore-existing local/seego-media-dev;
+      mc anonymous set download local/seego-media-dev
+      "
+
 volumes:
   postgres_data:
+  minio_data:

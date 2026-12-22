@@ -118,9 +118,16 @@ RESEND_API_KEY=re_your_resend_api_key
 # e-mails left at the end of the survey become waitlist leads.
 # TALLY_SIGNING_SECRET=
 
-# Creator media (Cloudflare R2, optional: without them the API starts but media uploads fail).
-# Dev uses the shared bucket seego-media-dev; get its R2 API token (scoped to that bucket) from the team.
+# Creator media (S3 API, optional: without them the API starts but media uploads fail).
 # The client uploads straight to the bucket through a presigned URL; keys never leave the API.
+# Local: the `minio` service of docker-compose. Use your LAN IP (the phone must reach it, and the
+# URL is signed for that host), never localhost or minio:9000.
+# S3_ENDPOINT=http://192.168.1.20:9000
+# S3_BUCKET=seego-media-dev
+# S3_ACCESS_KEY_ID=minioadmin
+# S3_SECRET_ACCESS_KEY=minioadmin
+# MEDIA_PUBLIC_URL=http://192.168.1.20:9000/seego-media-dev
+# Cloudflare R2 (staging/prod, or the shared dev bucket): R2 API token scoped to the bucket.
 # S3_ENDPOINT=https://<account_id>.r2.cloudflarestorage.com
 # S3_BUCKET=seego-media-dev
 # S3_ACCESS_KEY_ID=

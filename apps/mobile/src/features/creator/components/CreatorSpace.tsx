@@ -2,15 +2,19 @@ import { Image } from 'expo-image';
 import { View } from 'react-native';
 
 import type { RouterOutputs } from '@/lib/trpc';
-import { Card, Text } from '@/ui';
+import { Button, Card, Notice, Text } from '@/ui';
+import { PlusIcon } from '@/ui/icons';
+
+import { useCreateCreatorTrip } from '../hooks/useCreateCreatorTrip';
 
 type CreatorProfile = NonNullable<RouterOutputs['creator']['myApplication']['profile']>;
 
 const AVATAR_SIZE = 72;
 
-/** Temporary creator space until the dashboard (T-954). */
+/** Temporary creator space until the dashboard (T-954), with the entry to the wizard. */
 export function CreatorSpace({ profile, image }: { profile: CreatorProfile; image?: string | null }) {
   const avatar = profile.avatarUrl ?? image;
+  const creation = useCreateCreatorTrip();
 
   return (
     <View className="gap-6">
@@ -42,11 +46,18 @@ export function CreatorSpace({ profile, image }: { profile: CreatorProfile; imag
           </Text>
         </View>
       </View>
-      <Card className="gap-2">
-        <Text variant="label">Bientôt : publier ton premier voyage</Text>
+      <Card className="gap-3">
+        <Text variant="label">Publie ton premier voyage</Text>
         <Text variant="caption">
-          Tu pourras bientôt partager tes itinéraires avec la communauté Seego depuis cet espace.
+          Partage tes photos, tes vidéos et ton itinéraire avec la communauté Seego.
         </Text>
+        <Button
+          label="Créer un voyage"
+          icon={PlusIcon}
+          loading={creation.isPending}
+          onPress={creation.create}
+        />
+        {creation.error && <Notice message={creation.error} />}
       </Card>
     </View>
   );
