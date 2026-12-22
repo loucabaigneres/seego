@@ -9,6 +9,7 @@ import { TRPCError } from '@trpc/server';
 import { and, desc, eq, isNotNull, notExists, sql } from 'drizzle-orm';
 import * as z from 'zod';
 import { getAccessibleTrip, requireCallerIdentity } from '../lib/tripAccess.js';
+import { recommendedUpdate } from '../lib/mobileVersion.js';
 import { createTRPCRouter, protectedProcedure, publicProcedure, rateLimited } from './init.js';
 import { adminRouter } from './routers/admin.js';
 import { contactRouter } from './routers/contact.js';
@@ -25,6 +26,16 @@ import { waitlistRouter } from './routers/waitlist.js';
 import { tripFormSchema } from './schemas/trip.js';
 
 export const appRouter = createTRPCRouter({
+  /**
+   * Called by the mobile app at launch: suggests an update when there is one worth it. Like every
+   * procedure, it refuses the versions the API no longer supports, so a guest is told before filling
+   * anything in. The log line shows which versions are still in use (no user data in it).
+   */
+  checkAppVersion: publicProcedure.query(({ ctx }) => {
+    if (ctx.mobileApp) ctx.req.log.info({ mobileApp: ctx.mobileApp }, 'Mobile app launched');
+    return { recommendedVersion: recommendedUpdate(ctx.mobileApp) };
+  }),
+
   // Example route that requires authentication
   getMyProfile: protectedProcedure.query(async ({ ctx }) => {
     return {
