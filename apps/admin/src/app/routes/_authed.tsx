@@ -1,8 +1,8 @@
+import { Button } from '@/components/ui/button';
+import { getAdminSession, signOut } from '@/lib/auth-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { getAdminSession, signOut } from '@/lib/auth-client';
 
 /**
  * Pathless layout guarding the whole back-office: only Better Auth sessions with the
@@ -63,6 +63,7 @@ function AuthedLayout() {
           </div>
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground">{user.email}</span>
+            <span className="text-xs text-muted-foreground">v{__APP_VERSION__}</span>
             <Button variant="ghost" size="sm" onClick={() => void handleSignOut()}>
               <LogOut data-icon="inline-start" />
               Déconnexion

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
+  "baseBranch": "develop",
+  "access": "restricted",
+  "format": "auto",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "privatePackages": { "version": true, "tag": true },
+  "ignore": ["@seego/database", "@seego/ui", "@seego/eslint-config", "@seego/deploy"],
+  "fixed": [],
+  "linked": [],
+  "updateInternalDependencies": "patch",
+  "stagedPublishing": false
+}
