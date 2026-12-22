@@ -311,6 +311,52 @@ Missing `statut : commentée`, alert and size labels are created by the workflow
 
 Any failure of the call (missing config, HTTP error, unexpected JSON, 10 s timeout) is logged as a warning and falls back to the first commit.
 
+### 6. Versioning & releases
+
+Each app (`api`, `web`, `admin`, `landing-page`, `mobile`) has its own [SemVer](https://semver.org) version in its `package.json`, managed with [Changesets](https://changesets.dev). `packages/*` are not versioned: when one changes, the changeset goes on the apps it affects.
+
+**In every PR to `develop` that changes an app**, add a changeset and commit it with the rest:
+
+```bash
+pnpm changeset                # pick the apps, the bump, and write one line for the changelog
+pnpm changeset add --empty    # nothing to release (refactor, tooling, tests)
+```
+
+| Bump    | When                                                              |
+| ------- | ----------------------------------------------------------------- |
+| `patch` | Bug fix                                                           |
+| `minor` | New feature                                                       |
+| `major` | Breaking change (for the API: older mobile versions stop working) |
+
+Never edit a version by hand. Write the summary in English, like the commits. Claude Code proposes the changeset, you validate it.
+
+The CI fails when an app changes without a changeset; it cannot tell when only `packages/*` changed, so think about it.
+
+**To release:**
+
+1. From an up-to-date `develop`, create a branch named `release/<date>` (the CI relies on the `release/` prefix).
+2. Run `pnpm changeset version`: it bumps the versions, writes each `CHANGELOG.md` and deletes the changesets.
+3. Commit (`chore(release): version packages`) and merge it into `develop` with a PR.
+4. Merge `develop` into `main`: the CD deploys, then tags each new version (e.g. `@seego/web@1.2.0`).
+5. Landing page: if its version changed, run its deploy workflow by hand.
+
+**Mobile:** a merge into `main` does not update the app on phones, only a store build does. Always build from the release tag, with no local change:
+
+```bash
+git fetch --tags
+git checkout @seego/mobile@1.2.0
+pnpm install
+cd apps/mobile
+eas build --profile production --platform all
+eas submit --profile production --platform all
+```
+
+The version comes from `apps/mobile/package.json` (none in `app.json`), and EAS increments the build number.
+
+**Keep the API compatible with the mobile versions already installed:** do not remove or rename a procedure or a returned field, and do not add a required input, while they still use it.
+
+**Which version is running?** API: `version` in `/health`. Web: profile page. Admin: header. Mobile: settings. Sentry releases carry it too.
+
 ---
 
 ## 📝 Useful Commands

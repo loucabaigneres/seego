@@ -12,6 +12,7 @@ export function ProfileHeader({ profile, onLogout }: { profile: Profile | undefi
             {profile?.user?.name || 'Explorateur'}
           </h1>
           <p className="text-sm font-medium text-ink-muted">{profile?.user?.email}</p>
+          <p className="text-xs text-ink-muted">Version {__APP_VERSION__}</p>
         </div>
       </div>
 

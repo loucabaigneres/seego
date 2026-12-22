@@ -1,6 +1,3 @@
-import { Redirect, router } from 'expo-router';
-import { Pressable, View } from 'react-native';
-
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
 import { openLegalPage, type LEGAL_PATHS } from '@/features/auth/lib/legal-links';
 import { ConsentSetting } from '@/features/consent/components/ConsentSetting';
@@ -10,6 +7,9 @@ import { SettingsHeader } from '@/features/profile/components/SettingsHeader';
 import { useProfile } from '@/features/profile/hooks/useProfile';
 import { Button, LoadingState, Screen, Text } from '@/ui';
 import { SignOutIcon } from '@/ui/icons';
+import Constants from 'expo-constants';
+import { Redirect, router } from 'expo-router';
+import { Pressable, View } from 'react-native';
 
 /** Small grey footer link to a legal page on the web app. */
 function LegalLink({ label, page }: { label: string; page: keyof typeof LEGAL_PATHS }) {
@@ -65,6 +65,9 @@ export default function SettingsScreen() {
         </Text>
         <LegalLink label="Mentions légales" page="legalNotice" />
       </View>
+      <Text variant="caption" className="text-center">
+        Version {Constants.expoConfig?.version}
+      </Text>
     </Screen>
   );
 }
