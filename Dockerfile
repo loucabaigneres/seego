@@ -6,7 +6,7 @@
 #   Migrations are not run from here: the CD applies them (pnpm --filter @seego/database db:migrate).
 # - `dev`: the local API of docker-compose.yml (tsx watch, sources mounted from the host).
 
-FROM node:24-alpine AS base
+FROM node:24.24.0-alpine AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -46,7 +46,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
       --pnpmfile=apps/api/docker.pnpmfile.cjs /prod/api
 
 # No pnpm, turbo, sources or devDependencies here.
-FROM node:24-alpine AS runner
+FROM node:24.24.0-alpine AS runner
 ENV NODE_ENV=production
 # The API only needs the node binary: npm, npx, yarn and corepack go (lighter, fewer CVEs).
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
