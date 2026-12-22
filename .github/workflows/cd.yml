@@ -266,3 +266,43 @@ jobs:
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_ADMIN }}
+
+  # Production only: one git tag per app whose version is new (e.g. @seego/web@1.2.0), set once
+  # everything is deployed. Versions come from the package.json files, bumped by Changesets.
+  tag-release:
+    name: Tag Released Versions
+    needs: [deploy-frontend, deploy-admin]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.deploy-frontend.result == 'success' && needs.deploy-admin.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: pnpm configuration
+        uses: pnpm/action-setup@v6
+
+      - name: Node.js configuration
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Changesets creates annotated tags: without an identity, git refuses them silently.
+      - name: Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Create and push tags
+        run: |
+          pnpm changeset git-tag
+          git push origin --tags

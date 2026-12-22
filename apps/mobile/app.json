@@ -2,15 +2,21 @@
   "expo": {
     "name": "Seego",
     "slug": "seego",
-    "version": "1.0.0",
     "icon": "./assets/images/icon.png",
     "orientation": "portrait",
     "scheme": "seego",
     "userInterfaceStyle": "light",
+    "locales": {
+      "fr": "./locales/fr.json"
+    },
     "ios": {
       "bundleIdentifier": "fr.seego.app",
       "appleTeamId": "BSH2PBLALU",
       "usesAppleSignIn": true,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "fr",
+        "CFBundleLocalizations": ["fr"]
+      },
       "config": {
         "usesNonExemptEncryption": false
       }
