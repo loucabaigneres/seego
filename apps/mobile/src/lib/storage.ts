@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export const STORAGE_KEYS = {
   guestId: 'seego_guest_id',
   analyticsConsent: 'seego_analytics_consent',
+  dismissedUpdate: 'seego_dismissed_update',
 } as const;
 
 type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
