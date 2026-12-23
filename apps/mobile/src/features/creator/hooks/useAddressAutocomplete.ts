@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
-import { trpc, type RouterOutputs } from '@/lib/trpc';
+import { trpc, type RouterInputs, type RouterOutputs } from '@/lib/trpc';
 
 export type AddressSuggestion = RouterOutputs['geo']['autocomplete'][number];
+type Scope = RouterInputs['geo']['autocomplete']['scope'];
 export type AddressSearchStatus = 'idle' | 'loading' | 'error' | 'empty' | 'results';
 
 const DEBOUNCE_MS = 300;
@@ -13,7 +14,7 @@ const MIN_LENGTH = 3; // same as the API
  * Address suggestions while the creator types. The screen showing them must credit
  * « © les contributeurs d’OpenStreetMap ».
  */
-export function useAddressAutocomplete() {
+export function useAddressAutocomplete(scope: Scope = 'address') {
   const [query, setQueryText] = useState('');
   const [searched, setSearched] = useState('');
   const term = query.trim();
@@ -32,7 +33,7 @@ export function useAddressAutocomplete() {
   };
 
   const search = useQuery({
-    ...trpc.geo.autocomplete.queryOptions({ q: searched }),
+    ...trpc.geo.autocomplete.queryOptions({ q: searched, scope }),
     enabled: searched !== '',
     staleTime: 5 * 60_000,
     retry: false, // each attempt counts towards the rate limit

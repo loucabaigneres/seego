@@ -41,6 +41,7 @@ describe('toSuggestion', () => {
       name: 'Septime',
       address: '80 Rue de Charonne, 75011 Paris, France',
       city: 'Paris',
+      state: null,
       country: 'France',
       lat: 48.8536026,
       lng: 2.3809558,
@@ -101,6 +102,26 @@ describe('searchAddresses', () => {
     const url = new URL(String(fetchMock.mock.calls[0][0]));
     expect(url.searchParams.get('q')).toBe('café & thé');
     expect(url.searchParams.get('lang')).toBe('en');
+  });
+
+  it('keeps one suggestion per destination, apart from the addresses', async () => {
+    const naples = (osm_id: number, type: string, country?: string) => ({
+      properties: { osm_type: 'R', osm_id, type, name: 'Naples', state: 'Campanie', country },
+      geometry: { coordinates: [14.25, 40.83] },
+    });
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        features: [naples(1, 'city', 'Italie'), naples(2, 'county', 'Italie'), naples(3, 'city')],
+      }),
+    );
+    const found = await searchAddresses('naples', 'fr', 'destination');
+    expect(found).toMatchObject([{ id: 'R1', state: 'Campanie', country: 'Italie' }]);
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.searchParams.getAll('osm_tag')).toContain('place:country');
+
+    await searchAddresses('naples', 'fr'); // not from the cache of the destinations
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new URL(String(fetchMock.mock.calls[1][0])).searchParams.has('osm_tag')).toBe(false);
   });
 
   it('answers the same query from the cache, until it expires', async () => {

@@ -34,4 +34,6 @@ export async function syncQueriesWithSession(event: 'signed-in' | 'signed-out') 
   // Every router that returns account data must be listed here.
   queryClient.removeQueries({ queryKey: trpc.user.pathKey() });
   queryClient.removeQueries({ queryKey: trpc.inspiration.pathKey() });
+  queryClient.removeQueries({ queryKey: trpc.creator.pathKey() });
+  queryClient.removeQueries({ queryKey: trpc.creatorTrip.pathKey() });
 }
