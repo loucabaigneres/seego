@@ -104,7 +104,7 @@ GDPR erasure and App Store guideline 5.1.1(v). The client sends the typed word `
 ## tRPC
 
 - `src/trpc/init.ts`: `publicProcedure`, `protectedProcedure` (needs a session), `adminProcedure` (session + `role === 'admin'`, otherwise `FORBIDDEN`).
-- `src/trpc/router.ts`: `appRouter`, a few procedures inline, the rest in `src/trpc/routers/*` (`group`, `user`, `inspiration`, `onboarding`, `waitlist`, `admin`, `discovery`, `itinerary`). Zod input schemas live in `src/trpc/schemas/*`.
+- `src/trpc/router.ts`: `appRouter`, a few procedures inline, the rest in `src/trpc/routers/*` (`geo`, `group`, `user`, `inspiration`, `onboarding`, `waitlist`, `admin`, `discovery`, `itinerary`). Zod input schemas live in `src/trpc/schemas/*`.
 - No superjson transformer: dates cross the wire as strings.
 - Guests use the app before signing up: many procedures are public and take a `guestId`. Identity is `ctx.user?.id ?? input.guestId`; guest trips are claimed after sign-up.
 - Clients only import the **type** `AppRouter` from `src/trpc/router` and derive `RouterInputs` / `RouterOutputs` from it.
@@ -118,6 +118,7 @@ GDPR erasure and App Store guideline 5.1.1(v). The client sends the typed word `
 | `socialImport/`                                  | Instagram / TikTok scraping (Open Graph, subtitles, hashtags, images) |
 | `inspiration/`, `aiAnalysis.ts`, `aiProvider.ts` | AI analysis of imported posts (AI SDK, Google or Mistral)             |
 | `geocoding.ts`, `importedPlaces.ts`              | Place resolution for imported content                                 |
+| `photon.ts`                                      | Address autocompletion (Photon, OpenStreetMap data), cached in memory |
 | `adminRoles.ts`                                  | Rules to grant / revoke the `admin` role (see `apps/admin/README.md`) |
 | `email.ts`, `unsubscribe.ts`                     | Transactional emails (Resend) and unsubscribe tokens                  |
 
