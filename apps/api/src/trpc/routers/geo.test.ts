@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const searchAddresses = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/photon.js', () => ({ PHOTON_LANGS: ['fr', 'en', 'de'], searchAddresses }));
+vi.mock('../../lib/photon.js', () => ({
+  PHOTON_LANGS: ['fr', 'en', 'de'],
+  PHOTON_SCOPES: ['address', 'destination'],
+  searchAddresses,
+}));
 
 const { geoRouter } = await import('./geo.js');
 
@@ -24,7 +28,12 @@ describe('geo.autocomplete', () => {
 
   it('trims the query and searches in French by default', async () => {
     await callerAs('creator', 'trim').autocomplete({ q: '  paris ' });
-    expect(searchAddresses).toHaveBeenCalledWith('paris', 'fr');
+    expect(searchAddresses).toHaveBeenCalledWith('paris', 'fr', 'address');
+  });
+
+  it('searches destinations on request', async () => {
+    await callerAs('creator', 'scope').autocomplete({ q: 'ita', scope: 'destination' });
+    expect(searchAddresses).toHaveBeenCalledWith('ita', 'fr', 'destination');
   });
 
   it('refuses a query that is too short', async () => {

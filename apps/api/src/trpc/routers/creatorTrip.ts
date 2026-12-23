@@ -1,6 +1,6 @@
 import { creatorTrip, creatorTripMedia } from '@seego/database';
 import { TRPCError } from '@trpc/server';
-import { and, asc, count, eq, isNull, max, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, max, sql } from 'drizzle-orm';
 import { mediaRefusal } from '../../lib/creatorMedia.js';
 import { deleteObject, headObject, mediaUrl, presignPut } from '../../lib/storage.js';
 import type { Context } from '../context.js';
@@ -9,6 +9,7 @@ import {
   mediaIdSchema,
   reorderMediaSchema,
   requestUploadSchema,
+  saveDraftSchema,
   tripIdSchema,
 } from '../schemas/creatorTrip.js';
 
@@ -81,6 +82,46 @@ export const creatorTripRouter = createTRPCRouter({
       return { id: trip.id };
     }),
 
+  /** The creator's unfinished trips, the last saved first. */
+  listDrafts: creatorProcedure.query(({ ctx }) =>
+    ctx.db
+      .select({
+        id: creatorTrip.id,
+        title: creatorTrip.title,
+        durationDays: creatorTrip.durationDays,
+        draftStep: creatorTrip.draftStep,
+      })
+      .from(creatorTrip)
+      .where(
+        and(
+          eq(creatorTrip.creatorId, ctx.user.id),
+          eq(creatorTrip.status, 'draft'),
+          isNull(creatorTrip.deletedAt),
+        ),
+      )
+      .orderBy(desc(creatorTrip.updatedAt)),
+  ),
+
+  /** Saves the wizard: the screen to resume on and, from « 2 · Infos », its fields. */
+  saveDraft: creatorProcedure
+    .use(rateLimited('creatorTripSave', 60))
+    .input(saveDraftSchema)
+    .mutation(async ({ ctx, input }) => {
+      const [saved] = await ctx.db
+        .update(creatorTrip)
+        .set({ ...input.infos, draftStep: input.draftStep, updatedAt: new Date() })
+        .where(
+          and(
+            eq(creatorTrip.id, input.tripId),
+            eq(creatorTrip.creatorId, ctx.user.id),
+            eq(creatorTrip.status, 'draft'),
+            isNull(creatorTrip.deletedAt),
+          ),
+        )
+        .returning({ id: creatorTrip.id });
+      return saved ?? notFound(TRIP_NOT_FOUND);
+    }),
+
   get: creatorProcedure.input(tripIdSchema).query(async ({ ctx, input }) => {
     const [trip] = await ctx.db
       .select({
@@ -88,6 +129,15 @@ export const creatorTripRouter = createTRPCRouter({
         title: creatorTrip.title,
         status: creatorTrip.status,
         draftStep: creatorTrip.draftStep,
+        country: creatorTrip.country,
+        region: creatorTrip.region,
+        durationDays: creatorTrip.durationDays,
+        budgetPerPersonCents: creatorTrip.budgetPerPersonCents,
+        bestPeriod: creatorTrip.bestPeriod,
+        transports: creatorTrip.transports,
+        features: creatorTrip.features,
+        featuresNote: creatorTrip.featuresNote,
+        shortDescription: creatorTrip.shortDescription,
       })
       .from(creatorTrip)
       .where(

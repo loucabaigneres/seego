@@ -3,11 +3,11 @@ import { useWindowDimensions, View, type ScrollView } from 'react-native';
 import type { AnimatedRef } from 'react-native-reanimated';
 import Sortable from 'react-native-sortables';
 
-import { Button, EmptyState, ErrorState, LoadingState, Notice, SCREEN_PADDING, Text } from '@/ui';
+import { Button, EmptyState, Notice, SCREEN_PADDING, Text } from '@/ui';
 import { ImageIcon } from '@/ui/icons';
 
-import { useCreatorTripDraft } from '../hooks/useCreatorTripDraft';
-import { useMediaUpload } from '../hooks/useMediaUpload';
+import type { CreatorTripDraft } from '../hooks/useCreatorTripDraft';
+import type { MediaUpload } from '../hooks/useMediaUpload';
 import { MAX_MEDIA_PER_TRIP, moveId } from '../lib/media';
 import { MediaPreview } from './MediaPreview';
 import { ReadyTile, UploadTile, type ReadyMedia } from './MediaTiles';
@@ -16,25 +16,18 @@ const GAP = 8;
 
 /** Wizard step « 1 · Médias »: import from the gallery, drag to order, the first is the cover. */
 export function MediaStep({
-  tripId,
+  draft,
+  upload,
   scrollableRef,
 }: {
-  tripId: string;
+  draft: CreatorTripDraft;
+  upload: MediaUpload;
   /** The screen's scroll view: the grid scrolls it while a media is dragged to an edge. */
   scrollableRef?: AnimatedRef<ScrollView>;
 }) {
-  const draft = useCreatorTripDraft(tripId);
-  const ready = {
-    total: draft.media.length,
-    videos: draft.media.filter((m) => m.type === 'video').length,
-  };
-  const upload = useMediaUpload(tripId, ready, draft.refresh);
   const [previewed, setPreviewed] = useState<ReadyMedia | null>(null);
   const { width } = useWindowDimensions();
   const tile = Math.floor((width - 2 * SCREEN_PADDING - 2 * GAP) / 3);
-
-  if (draft.query.isPending) return <LoadingState />;
-  if (draft.query.isError) return <ErrorState onRetry={() => void draft.query.refetch()} />;
 
   const ids = draft.media.map((m) => m.id);
   const count = draft.media.length + upload.items.length;
@@ -42,9 +35,6 @@ export function MediaStep({
   return (
     <View className="gap-5">
       <View className="gap-2">
-        <Text variant="overline" tone="brand">
-          1 · Médias
-        </Text>
         <Text variant="title" role="heading">
           Tes photos et vidéos
         </Text>

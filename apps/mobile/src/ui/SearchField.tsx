@@ -12,11 +12,18 @@ export interface SearchFieldProps {
   onChangeText: (text: string) => void;
   /** Also read by screen readers. */
   placeholder: string;
+  autoFocus?: boolean;
   className?: string;
 }
 
 /** A compact search input with a clear button, for filtering a list. */
-export function SearchField({ value, onChangeText, placeholder, className }: SearchFieldProps) {
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+  autoFocus,
+  className,
+}: SearchFieldProps) {
   return (
     <View
       className={cn(
@@ -35,6 +42,7 @@ export function SearchField({ value, onChangeText, placeholder, className }: Sea
         placeholderTextColor={colors.ink.muted}
         cursorColor={colors.brand}
         selectionColor={colors.brand}
+        autoFocus={autoFocus}
         autoCorrect={false}
         returnKeyType="search"
         className="min-h-12 flex-1 font-sans text-body text-ink"

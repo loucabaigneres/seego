@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { PHOTON_LANGS, searchAddresses } from '../../lib/photon.js';
+import { PHOTON_LANGS, PHOTON_SCOPES, searchAddresses } from '../../lib/photon.js';
 import { createTRPCRouter, creatorProcedure, rateLimited } from '../init.js';
 
 export const geoRouter = createTRPCRouter({
@@ -11,11 +11,12 @@ export const geoRouter = createTRPCRouter({
       z.object({
         q: z.string().trim().min(3).max(200),
         lang: z.enum(PHOTON_LANGS).default('fr'),
+        scope: z.enum(PHOTON_SCOPES).default('address'),
       }),
     )
     .query(async ({ input }) => {
       try {
-        return await searchAddresses(input.q, input.lang);
+        return await searchAddresses(input.q, input.lang, input.scope);
       } catch (err) {
         console.error('[geo.autocomplete] Photon failed:', err);
         throw new TRPCError({

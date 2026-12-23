@@ -261,3 +261,5 @@ export function useMediaUpload(
 
   return { items, refusals, pick, retry, cancel };
 }
+
+export type MediaUpload = ReturnType<typeof useMediaUpload>;
