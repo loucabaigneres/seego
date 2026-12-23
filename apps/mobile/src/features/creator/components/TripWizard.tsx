@@ -14,13 +14,14 @@ import {
   Screen,
   Text,
 } from '@/ui';
-import { MapTrifoldIcon, XIcon } from '@/ui/icons';
+import { LockSimpleIcon, XIcon } from '@/ui/icons';
 
 import { useCreatorTripDraft, type CreatorTripDraft } from '../hooks/useCreatorTripDraft';
 import { useMediaUpload } from '../hooks/useMediaUpload';
 import { leaveWizard, useTripWizard } from '../hooks/useTripWizard';
 import { LAST_STEP, WIZARD_STEPS } from '../lib/wizard';
 import { InfosStep } from './InfosStep';
+import { ItineraryStep } from './ItineraryStep';
 import { MediaStep } from './MediaStep';
 
 /** Publishing wizard of a creator trip, opened on the step where the draft was left. */
@@ -126,12 +127,21 @@ function LoadedWizard({
       {step === 2 && (
         <InfosStep form={wizard.form} errors={wizard.errors} change={wizard.change} />
       )}
-      {/* Replaced by the itinerary step in T-949. */}
       {step === 3 && (
+        <ItineraryStep
+          tripId={trip.id}
+          days={trip.days}
+          isAddingDay={draft.isSaving}
+          onAddDay={wizard.addDay}
+          scrollableRef={scrollRef}
+        />
+      )}
+      {/* Replaced by the free part and price step in T-950. */}
+      {step === 4 && (
         <EmptyState
-          icon={MapTrifoldIcon}
-          title="L’itinéraire arrive bientôt"
-          description="Ton brouillon est enregistré. Tu pourras bientôt construire ton voyage jour par jour."
+          icon={LockSimpleIcon}
+          title="La partie offerte arrive bientôt"
+          description="Ton brouillon est enregistré. Tu pourras bientôt choisir les jours offerts et publier ton voyage."
         />
       )}
     </Screen>

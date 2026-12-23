@@ -2,7 +2,7 @@ import { schema } from '@seego/database';
 import { and, eq, inArray, like, or, sql } from 'drizzle-orm';
 import type { db as appDb } from '../db.js';
 
-const { activity, placeDetails, places, swipes, verification } = schema;
+const { activity, creatorTripStop, placeDetails, places, swipes, verification } = schema;
 
 type Database = typeof appDb;
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -33,9 +33,9 @@ export function anonymizedUser(userId: string, now: Date = new Date()) {
 }
 
 /**
- * Places the user imported from inspirations are private to them: deleted, except those another
- * user's trip or swipe still points to, which are detached instead (they stay inactive, out of
- * the catalogue) so nobody else's itinerary breaks.
+ * Places the user imported from inspirations, or added as a creator, are private to them:
+ * deleted, except those a trip, a creator trip or a swipe still points to, which are detached
+ * instead (they stay inactive, out of the catalogue) so no itinerary breaks.
  */
 export async function deleteOwnedPlaces(tx: Transaction, userId: string) {
   const owned = await tx
@@ -53,16 +53,23 @@ export async function deleteOwnedPlaces(tx: Transaction, userId: string) {
     .selectDistinct({ id: swipes.discoveryContentId })
     .from(swipes)
     .where(inArray(swipes.discoveryContentId, ownedIds));
+  // Their foreign key forbids the deletion: it would roll back the whole erasure.
+  const usedByCreatorStops = await tx
+    .selectDistinct({ id: creatorTripStop.placeId })
+    .from(creatorTripStop)
+    .where(inArray(creatorTripStop.placeId, ownedIds));
   const stillUsed = new Set(
-    [...usedByActivities, ...usedBySwipes].map((row) => row.id).filter((id) => id !== null),
+    [...usedByActivities, ...usedBySwipes, ...usedByCreatorStops]
+      .map((row) => row.id)
+      .filter((id) => id !== null),
   );
 
   const toDelete = ownedIds.filter((id) => !stillUsed.has(id));
   if (toDelete.length > 0) await tx.delete(places).where(inArray(places.id, toDelete));
   if (stillUsed.size > 0) {
     const kept = [...stillUsed];
-    // Nothing left that points to the user: the owner, the source URL (`imported:<userId>:<key>`,
-    // see importedPlaces.ts) and the owner and URL of the migrated original row.
+    // Nothing left that points to the user: the owner, the source URL (`imported:<userId>:<key>`
+    // or `creator:<userId>:<key>`) and the owner and URL of the migrated original row.
     await tx
       .update(places)
       .set({ ownerUserId: null, sourceUrl: sql`'deleted-import:' || ${places.id}` })

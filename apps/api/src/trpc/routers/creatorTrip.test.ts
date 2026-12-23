@@ -49,7 +49,7 @@ function fakeDb(selects: unknown[][]) {
     insert: () => ({
       values: (v: unknown) => {
         inserts.push(v);
-        return { returning: async () => [{ id: MEDIA_ID }] };
+        return { returning: async () => [{ id: MEDIA_ID }], onConflictDoNothing: async () => [] };
       },
     }),
     transaction: (fn: (tx: unknown) => unknown) => fn(db),
@@ -127,19 +127,26 @@ describe('creatorTrip.media.requestUpload', () => {
   });
 });
 
-/** Update stand-in: records what is set and resolves to the rows it matched. */
-function fakeUpdateDb(matched: { id: string }[]) {
+/** The locked trip and the reads after it, in order; records what is updated and deleted. */
+function fakeTripDb(selects: unknown[][]) {
+  const { db, inserts } = fakeDb(selects);
   const updates: Record<string, unknown>[] = [];
-  const db = {
+  const deletes: unknown[] = [];
+  Object.assign(db, {
     update: () => ({
       set: (values: Record<string, unknown>) => {
         updates.push(values);
-        return { where: () => ({ returning: async () => matched }) };
+        return { where: async () => [] };
       },
     }),
-  };
-  return { db, updates };
+    delete: (table: unknown) => {
+      deletes.push(table);
+      return { where: async () => [] };
+    },
+  });
+  return { db, inserts, updates, deletes };
 }
+const draftTrip = { id: TRIP_ID, status: 'draft', durationDays: 7 };
 
 describe('creatorTrip.saveDraft', () => {
   const infos = {
@@ -169,7 +176,7 @@ describe('creatorTrip.saveDraft', () => {
     ['more than 30 days', { durationDays: 31 }],
     ['a negative budget', { budgetPerPersonCents: -1 }],
   ])('rejects %s', async (_, change) => {
-    const { db, updates } = fakeUpdateDb([{ id: TRIP_ID }]);
+    const { db, updates } = fakeTripDb([[draftTrip]]);
     await expect(
       save('creator', { ...draft, infos: { ...infos, ...change } }, db),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
@@ -177,7 +184,7 @@ describe('creatorTrip.saveDraft', () => {
   });
 
   it('accepts an incomplete draft and stores emptied fields as null', async () => {
-    const { db, updates } = fakeUpdateDb([{ id: TRIP_ID }]);
+    const { db, updates } = fakeTripDb([[draftTrip]]);
     await save('creator', { ...draft, infos }, db);
     expect(updates[0]).toMatchObject({
       ...infos,
@@ -189,13 +196,114 @@ describe('creatorTrip.saveDraft', () => {
   });
 
   it('leaves the infos alone when only the step is saved', async () => {
-    const { db, updates } = fakeUpdateDb([{ id: TRIP_ID }]);
+    const { db, updates } = fakeTripDb([[draftTrip]]);
     await save('creator', draft, db);
     expect(Object.keys(updates[0]).sort()).toEqual(['draftStep', 'updatedAt']);
   });
 
   it('answers not found when no draft of the creator matches', async () => {
-    const { db } = fakeUpdateDb([]);
+    const { db } = fakeTripDb([[]]);
     await expect(save('creator', draft, db)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('refuses to shorten the trip over a day with stops', async () => {
+    const { db, updates, deletes } = fakeTripDb([[draftTrip], [{ dayNumber: 6 }]]);
+    await expect(
+      save('creator', { ...draft, infos: { ...infos, durationDays: 5 } }, db),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: expect.stringMatching(/jour 6/) });
+    expect(updates).toHaveLength(0);
+    expect(deletes).toHaveLength(0);
+  });
+
+  it('drops the empty days when the trip gets shorter', async () => {
+    const { db, updates, deletes } = fakeTripDb([[draftTrip], []]);
+    await save('creator', { ...draft, infos: { ...infos, durationDays: 5 } }, db);
+    expect(deletes).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ durationDays: 5 });
+  });
+
+  it('does not write a published trip', async () => {
+    const { db, updates } = fakeTripDb([[{ ...draftTrip, status: 'published' }]]);
+    await expect(save('creator', draft, db)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(updates).toHaveLength(0);
+  });
+});
+
+describe('creatorTrip.itinerary', () => {
+  const STOP_ID = '00000000-0000-4000-8000-000000000003';
+  const stop = {
+    tripId: TRIP_ID,
+    dayNumber: 1,
+    type: 'restaurant',
+    name: 'Sorbillo',
+    location: {
+      address: 'Via dei Tribunali 32',
+      city: 'Naples',
+      country: 'Italie',
+      lat: 40.85,
+      lng: 14.25,
+    },
+    startTime: '13:00',
+    durationMin: 60,
+    priceCents: 1000,
+    tip: null,
+    features: ['vegan'],
+    photoMediaId: null,
+    links: [],
+  };
+  const saveStop = (role: string, input: object, db: unknown = {}) =>
+    callerAs(role, db).creatorTrip.itinerary.saveStop(input as never);
+
+  it('is for creators only', async () => {
+    await expect(saveStop('traveler', stop)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it.each([
+    ['a feature of another type', { features: ['parking'] }],
+    ['an impossible time', { startTime: '25:00' }],
+    [
+      'a link that is not a web address',
+      { links: [{ url: 'javascript:alert(1)', type: 'website', isAffiliate: false }] },
+    ],
+    ['a missing name', { name: '  ' }],
+  ])('rejects %s', async (_, change) => {
+    await expect(saveStop('creator', { ...stop, ...change })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it("refuses another creator's trip", async () => {
+    const { db } = fakeTripDb([[]]);
+    await expect(saveStop('creator', stop, db)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('refuses a day past the end of the trip', async () => {
+    const { db } = fakeTripDb([[draftTrip]]);
+    await expect(saveStop('creator', { ...stop, dayNumber: 8 }, db)).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it('refuses a photo that is not in the trip', async () => {
+    const { db } = fakeTripDb([[draftTrip], [{ id: 'day' }], []]);
+    await expect(
+      saveStop('creator', { ...stop, photoMediaId: MEDIA_ID }, db),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: expect.stringMatching(/photo/) });
+  });
+
+  it('refuses an order that misses a stop', async () => {
+    const { db, updates } = fakeTripDb([
+      [draftTrip],
+      [{ id: 'day' }],
+      [{ id: STOP_ID }, { id: MEDIA_ID }],
+    ]);
+    await expect(
+      callerAs('creator', db).creatorTrip.itinerary.reorderStops({
+        tripId: TRIP_ID,
+        dayNumber: 1,
+        stopIds: [STOP_ID],
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(updates).toHaveLength(0);
   });
 });

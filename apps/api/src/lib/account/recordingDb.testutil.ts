@@ -15,6 +15,7 @@ export function recordingDb(selects: unknown[][]) {
   const tx = {
     execute: () => Promise.resolve(),
     select: () => chain(queue.shift() ?? []),
+    selectDistinct: () => chain(queue.shift() ?? []),
     update: (table: unknown) => ({
       set: (values: unknown) => {
         writes.push({ op: 'update', table, values });
