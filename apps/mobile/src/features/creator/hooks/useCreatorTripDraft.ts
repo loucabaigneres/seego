@@ -2,21 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { trpc, type RouterInputs } from '@/lib/trpc';
 
+import { saveErrorMessage } from '../lib/errors';
+import { resizeDays } from '../lib/itinerary';
 import { makeCover } from '../lib/media';
 
 type SaveInput = Omit<RouterInputs['creatorTrip']['saveDraft'], 'tripId'>;
-
-/** The API's own message when it refuses (role, rate limit…); without an answer, the connection. */
-const saveErrorMessage = ({
-  data,
-  message,
-}: {
-  data?: { httpStatus: number } | null;
-  message: string;
-}) =>
-  data && data.httpStatus < 500
-    ? message
-    : 'Impossible d’enregistrer ton brouillon. Vérifie ta connexion et réessaie.';
 
 /** A creator trip draft: its saved fields, and its ready media (the first is the cover). */
 export function useCreatorTripDraft(tripId: string) {
@@ -36,7 +26,14 @@ export function useCreatorTripDraft(tripId: string) {
       onSuccess: (_, { infos, draftStep }) => {
         // At once in the cache: the wizard starts from it when reopened.
         queryClient.setQueryData(queryOptions.queryKey, (old) =>
-          old ? { ...old, ...infos, draftStep } : old,
+          old
+            ? {
+                ...old,
+                ...infos,
+                draftStep,
+                days: resizeDays(old.days, infos?.durationDays ?? old.durationDays),
+              }
+            : old,
         );
         void refresh();
         void queryClient.invalidateQueries(trpc.creatorTrip.listDrafts.queryFilter());
@@ -74,7 +71,9 @@ export function useCreatorTripDraft(tripId: string) {
     save: (input: SaveInput, onSuccess: () => void) =>
       saving.mutate({ tripId, ...input }, { onSuccess }),
     isSaving: saving.isPending,
-    saveError: saving.error ? saveErrorMessage(saving.error) : null,
+    saveError: saving.error
+      ? saveErrorMessage(saving.error, 'Impossible d’enregistrer ton brouillon.')
+      : null,
     error:
       (remove.error ?? reorder.error) ? 'Impossible d’enregistrer ce changement. Réessaie.' : null,
   };

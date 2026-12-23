@@ -1,6 +1,6 @@
 import { schema } from '@seego/database';
 import { describe, expect, it } from 'vitest';
-import { ACCOUNT_DELETED_REASON, anonymizedUser } from './anonymize.js';
+import { ACCOUNT_DELETED_REASON, anonymizedUser, deleteOwnedPlaces } from './anonymize.js';
 import { deleteAccount, isSessionFresh } from './deleteAccount.js';
 import { recordingDb } from './recordingDb.testutil.js';
 import { planOwnedTrips } from './trips.js';
@@ -63,6 +63,15 @@ describe('anonymizedUser', () => {
 
   it('gives each account its own e-mail, which stays unique', () => {
     expect(anonymizedUser('a').email).not.toBe(anonymizedUser('b').email);
+  });
+});
+
+describe('deleteOwnedPlaces', () => {
+  it('detaches a place a creator trip uses: its foreign key forbids the deletion', async () => {
+    const { tx, writes } = recordingDb([[{ id: 'used' }], [], [], [{ id: 'used' }]]);
+    await deleteOwnedPlaces(tx, 'u1');
+    expect(writes.filter((w) => w.op === 'delete')).toEqual([]);
+    expect(writes[0]).toMatchObject({ op: 'update', table: schema.places });
   });
 });
 

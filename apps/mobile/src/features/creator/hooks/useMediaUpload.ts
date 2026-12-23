@@ -136,7 +136,7 @@ function errorMessage(err: unknown) {
 export function useMediaUpload(
   tripId: string,
   ready: { total: number; videos: number },
-  onUploaded: () => Promise<unknown>,
+  onUploaded: (mediaId: string) => Promise<unknown>,
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [refusals, setRefusals] = useState<string[]>([]);
@@ -199,7 +199,7 @@ export function useMediaUpload(
       if (await cancelled()) return;
       await trpcClient.creatorTrip.media.confirm.mutate({ mediaId: upload.mediaId });
       job.mediaId = undefined;
-      await onUploaded();
+      await onUploaded(upload.mediaId);
       drop(id);
     } catch (err) {
       if (!(await cancelled())) patch(id, { status: 'error', error: errorMessage(err) });
@@ -212,16 +212,16 @@ export function useMediaUpload(
     queue.current = queue.current.then(() => run(id));
   };
 
-  const pick = async () => {
+  const pick = async ({ onePhoto = false } = {}) => {
     const inFlight = {
       total: ready.total + items.length,
       videos: ready.videos + items.filter((item) => item.type === 'video').length,
     };
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'],
-      allowsMultipleSelection: true,
+      mediaTypes: onePhoto ? ['images'] : ['images', 'videos'],
+      allowsMultipleSelection: !onePhoto,
       orderedSelection: true,
-      selectionLimit: Math.max(MAX_MEDIA_PER_TRIP - inFlight.total, 1),
+      selectionLimit: onePhoto ? 1 : Math.max(MAX_MEDIA_PER_TRIP - inFlight.total, 1),
       quality: 1,
     });
     if (result.canceled) return;

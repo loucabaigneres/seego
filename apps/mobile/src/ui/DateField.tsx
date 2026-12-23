@@ -7,15 +7,20 @@ import { colors } from '@seego/ui';
 
 import { Button } from './Button';
 import { cn } from './cn';
-import { CalendarIcon } from './icons';
+import { IconButton } from './IconButton';
+import { CalendarIcon, ClockIcon, XIcon } from './icons';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
 export interface DateFieldProps {
   label: string;
-  /** `YYYY-MM-DD`, null when empty. */
+  /** `date` (default) or `time` of the day. */
+  mode?: 'date' | 'time';
+  /** `YYYY-MM-DD`, or `HH:MM` for a time; null when empty. */
   value: string | null;
   onChange: (value: string) => void;
+  /** Lets the value be emptied. */
+  onClear?: () => void;
   placeholder?: string;
   minimumDate?: Date;
   maximumDate?: Date;
@@ -23,20 +28,36 @@ export interface DateFieldProps {
   className?: string;
 }
 
-/** A field that opens the system date picker: a dialog on Android, a sheet on iOS. */
+/** Today at `HH:MM`, local time. */
+function parseTime(value: string) {
+  const [hours, minutes] = value.split(':').map(Number);
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date;
+}
+const toTime = (date: Date) =>
+  [date.getHours(), date.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+
+/** A field that opens the system date or time picker: a dialog on Android, a sheet on iOS. */
 export function DateField({
   label,
+  mode = 'date',
   value,
   onChange,
-  placeholder = 'Choisir une date',
+  onClear,
+  placeholder = mode === 'time' ? 'Choisir une heure' : 'Choisir une date',
   minimumDate,
   maximumDate,
   error,
   className,
 }: DateFieldProps) {
   const [draft, setDraft] = useState<Date | null>(null);
-  const current = value ? parseIsoDate(value) : (minimumDate ?? new Date());
-  const display = value ? formatDate(current, 'long') : placeholder;
+  const isTime = mode === 'time';
+  const empty = isTime ? parseTime('12:00') : (minimumDate ?? new Date());
+  const current = value ? (isTime ? parseTime(value) : parseIsoDate(value)) : empty;
+  const display = value ? (isTime ? value : formatDate(current, 'long')) : placeholder;
+  const change = (date: Date) => onChange(isTime ? toTime(date) : toIsoDate(date));
+  const Icon = isTime ? ClockIcon : CalendarIcon;
 
   const open = () => {
     if (Platform.OS !== 'android') {
@@ -44,11 +65,12 @@ export function DateField({
       return;
     }
     DateTimePickerAndroid.open({
-      mode: 'date',
+      mode,
+      is24Hour: true,
       value: current,
       minimumDate,
       maximumDate,
-      onValueChange: (_, date) => onChange(toIsoDate(date)),
+      onValueChange: (_, date) => change(date),
     });
   };
 
@@ -67,10 +89,13 @@ export function DateField({
           error ? 'border-brand' : 'border-line-strong',
         )}
       >
-        <CalendarIcon size={20} color={colors.brand} />
+        <Icon size={20} color={colors.brand} />
         <Text tone={value ? 'default' : 'muted'} className="flex-1">
           {display}
         </Text>
+        {value && onClear && (
+          <IconButton label={`Effacer : ${label}`} icon={XIcon} onPress={onClear} className="-mr-3" />
+        )}
       </Pressable>
       {error && (
         <Text variant="caption" tone="brand">
@@ -82,8 +107,9 @@ export function DateField({
         <Sheet visible={draft !== null} onClose={() => setDraft(null)} title={label}>
           {draft && (
             <DateTimePicker
-              mode="date"
-              display="inline"
+              mode={mode}
+              display={isTime ? 'spinner' : 'inline'}
+              is24Hour
               value={draft}
               minimumDate={minimumDate}
               maximumDate={maximumDate}
@@ -97,7 +123,7 @@ export function DateField({
             label="Valider"
             className="mt-4"
             onPress={() => {
-              if (draft) onChange(toIsoDate(draft));
+              if (draft) change(draft);
               setDraft(null);
             }}
           />

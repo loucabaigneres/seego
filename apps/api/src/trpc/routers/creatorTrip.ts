@@ -1,9 +1,7 @@
 import { creatorTrip, creatorTripMedia } from '@seego/database';
-import { TRPCError } from '@trpc/server';
 import { and, asc, count, desc, eq, isNull, max, sql } from 'drizzle-orm';
 import { mediaRefusal } from '../../lib/creatorMedia.js';
 import { deleteObject, headObject, mediaUrl, presignPut } from '../../lib/storage.js';
-import type { Context } from '../context.js';
 import { createTRPCRouter, creatorProcedure, rateLimited } from '../init.js';
 import {
   mediaIdSchema,
@@ -12,38 +10,17 @@ import {
   saveDraftSchema,
   tripIdSchema,
 } from '../schemas/creatorTrip.js';
+import { dropDaysAfter, itineraryRouter, loadDays } from './creatorTripItinerary.js';
+import {
+  badRequest,
+  lockOwnDraft,
+  lockOwnTrip,
+  notFound,
+  TRIP_NOT_FOUND,
+  type Db,
+} from './creatorTripLock.js';
 
-type Db = Context['db'];
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
-
-const notFound = (message: string): never => {
-  throw new TRPCError({ code: 'NOT_FOUND', message });
-};
-const badRequest = (message: string): never => {
-  throw new TRPCError({ code: 'BAD_REQUEST', message });
-};
-
-const TRIP_NOT_FOUND = 'Voyage introuvable.';
 const MEDIA_NOT_FOUND = 'Média introuvable.';
-
-/**
- * The caller's live trip, locked until the transaction ends: media writes of one trip run one
- * after the other, so the quota and the single cover hold.
- */
-async function lockOwnTrip(tx: Tx, userId: string, tripId: string) {
-  const [trip] = await tx
-    .select({ id: creatorTrip.id })
-    .from(creatorTrip)
-    .where(
-      and(
-        eq(creatorTrip.id, tripId),
-        eq(creatorTrip.creatorId, userId),
-        isNull(creatorTrip.deletedAt),
-      ),
-    )
-    .for('update');
-  return trip ?? notFound(TRIP_NOT_FOUND);
-}
 
 /** A media of one of the caller's live trips. */
 async function findOwnMedia(db: Db, userId: string, mediaId: string) {
@@ -107,19 +84,16 @@ export const creatorTripRouter = createTRPCRouter({
     .use(rateLimited('creatorTripSave', 60))
     .input(saveDraftSchema)
     .mutation(async ({ ctx, input }) => {
-      const [saved] = await ctx.db
-        .update(creatorTrip)
-        .set({ ...input.infos, draftStep: input.draftStep, updatedAt: new Date() })
-        .where(
-          and(
-            eq(creatorTrip.id, input.tripId),
-            eq(creatorTrip.creatorId, ctx.user.id),
-            eq(creatorTrip.status, 'draft'),
-            isNull(creatorTrip.deletedAt),
-          ),
-        )
-        .returning({ id: creatorTrip.id });
-      return saved ?? notFound(TRIP_NOT_FOUND);
+      await ctx.db.transaction(async (tx) => {
+        const trip = await lockOwnDraft(tx, ctx.user.id, input.tripId);
+        if (input.infos && input.infos.durationDays < trip.durationDays)
+          await dropDaysAfter(tx, trip.id, input.infos.durationDays);
+        await tx
+          .update(creatorTrip)
+          .set({ ...input.infos, draftStep: input.draftStep, updatedAt: new Date() })
+          .where(eq(creatorTrip.id, trip.id));
+      });
+      return { id: input.tripId };
     }),
 
   get: creatorProcedure.input(tripIdSchema).query(async ({ ctx, input }) => {
@@ -167,6 +141,7 @@ export const creatorTripRouter = createTRPCRouter({
 
     return {
       ...trip,
+      days: await loadDays(ctx.db, trip),
       media: media.map(({ objectKey, thumbnailKey, ...m }) => ({
         ...m,
         url: mediaUrl(objectKey),
@@ -174,6 +149,8 @@ export const creatorTripRouter = createTRPCRouter({
       })),
     };
   }),
+
+  itinerary: itineraryRouter,
 
   media: createTRPCRouter({
     /** Checks the file and the trip's quota, then signs the PUT(s) the phone sends to the bucket. */

@@ -50,7 +50,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
  * Ville du lieu : une ligne `cities` quand on connaît la ville et le pays, sinon ce qu'on
  * sait gardé dans `place_details.details.location` (rien n'est perdu).
  */
-async function resolveLocation(
+export async function resolveLocation(
   tx: Tx,
   city: string | null,
   country: string | null,

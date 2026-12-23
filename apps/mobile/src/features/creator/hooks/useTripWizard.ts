@@ -61,10 +61,10 @@ export function useTripWizard(
     setStep(next);
   };
 
-  const save = (draftStep: number, onSaved: () => void) => {
+  const save = (draftStep: number, onSaved: () => void, infos = form) => {
     setRefusal(null);
-    draft.save({ draftStep, infos: toInput(form) }, () => {
-      setSaved(form);
+    draft.save({ draftStep, infos: toInput(infos) }, () => {
+      setSaved(infos);
       onSaved();
     });
   };
@@ -90,6 +90,10 @@ export function useTripWizard(
         return next;
       });
     },
+    addDay: () => {
+      const longer = { ...form, durationDays: form.durationDays + 1 };
+      save(step, () => setForm(longer), longer);
+    },
     back: () => goTo(step - 1),
     next: () => {
       if (step === 1 && draft.media.length === 0)
@@ -100,6 +104,8 @@ export function useTripWizard(
         if (Object.keys(found).length > 0)
           return setRefusal('Il manque des infos : complète les champs signalés.');
       }
+      if (step === 3 && trip.days.every((day) => day.stops.length === 0))
+        return setRefusal('Ajoute au moins une étape à ton voyage.');
       save(step + 1, () => goTo(step + 1));
     },
     /** « Brouillon »: saves as is, complete or not, then leaves. */

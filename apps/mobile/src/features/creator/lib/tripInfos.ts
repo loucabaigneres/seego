@@ -75,7 +75,9 @@ export function toDestination({ name, country }: { name: string; country: string
 export const destinationLabel = (country: string, region: string) =>
   [country, region].filter(Boolean).join(' · ');
 
-export function toForm(trip: Omit<Trip, 'id' | 'status' | 'draftStep' | 'media'>): TripInfosForm {
+export function toForm(
+  trip: Omit<Trip, 'id' | 'status' | 'draftStep' | 'days' | 'media'>,
+): TripInfosForm {
   return {
     title: trip.title ?? '',
     country: trip.country ?? '',
