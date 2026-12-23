@@ -14,6 +14,7 @@ import { createTRPCRouter, protectedProcedure, publicProcedure, rateLimited } fr
 import { adminRouter } from './routers/admin.js';
 import { contactRouter } from './routers/contact.js';
 import { discoveryRouter } from './routers/discovery.js';
+import { geoRouter } from './routers/geo.js';
 import { groupRouter } from './routers/group.js';
 import { inspirationRouter } from './routers/inspiration.js';
 import { itineraryRouter } from './routers/itinerary.js';
@@ -216,6 +217,7 @@ export const appRouter = createTRPCRouter({
   waitlist: waitlistRouter,
   creator: creatorRouter,
   creatorTrip: creatorTripRouter,
+  geo: geoRouter,
   referral: referralRouter,
   contact: contactRouter,
   admin: adminRouter,
