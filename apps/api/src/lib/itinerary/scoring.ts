@@ -1,4 +1,5 @@
 import {
+  DIET_MATCH_BONUS,
   INTEREST_BONUS,
   INTEREST_KEYWORDS,
   LIKED_BONUS,
@@ -25,7 +26,7 @@ export function pricePenalty(price: string | null, targetRank: number): number {
 // ─── Interest matching ────────────────────────────────────────────────────────
 
 /** Lowercase and strip diacritics so "musée" and "musee" match the same keyword. */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 }
 
@@ -62,7 +63,8 @@ function scoreItem(item: ItinItem, anchor: GeoPoint, ctx: ScoreContext): number 
     geoDistItem(item, anchor) +
     pricePenalty(item.price, ctx.targetPriceRank) -
     interestBonus(item, ctx.interests) -
-    (item.liked ? LIKED_BONUS : 0)
+    (item.liked ? LIKED_BONUS : 0) -
+    (item.dietMatch ? DIET_MATCH_BONUS : 0)
   );
 }
 
