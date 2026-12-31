@@ -57,6 +57,13 @@ const CASES: Case[] = [
     places: [],
   },
   {
+    title: 'une marque à côté d’un vrai lieu',
+    input: {
+      caption: 'Valise @samsonite bouclée, direction le Museo del Prado à Madrid 🎨',
+    },
+    places: ['prado'],
+  },
+  {
     title: 'lieux nommés seulement dans la transcription',
     input: {
       caption: 'Un week-end parfait à Lisbonne 🇵🇹',

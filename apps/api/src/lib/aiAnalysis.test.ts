@@ -6,10 +6,12 @@ import { analyzeInspiration, type InspirationAnalysis } from './aiAnalysis.js';
 // CI has no .env: aiProvider.ts loads env.ts, which would exit. Each test passes its own model.
 vi.mock('./aiProvider.js', () => ({ getAnalysisModel: vi.fn() }));
 
-type Place = InspirationAnalysis['places'][number];
+type Place = InspirationAnalysis['places'][number] & { quote: string | null; role: string };
 
 const place = (name: string, city: string | null, country: string | null = null): Place => ({
   name,
+  quote: null,
+  role: 'lieu à visiter',
   city,
   country,
   address: null,
@@ -17,8 +19,8 @@ const place = (name: string, city: string | null, country: string | null = null)
   category: null,
 });
 
-const analyze = async (places: Place[]) => {
-  const answer = { summary: 'Résumé.', type: null, city: null, places, tags: ['#Plage', 'plage'] };
+const analyze = async (places: Place[], city: string | null = null) => {
+  const answer = { summary: 'Résumé.', type: null, city, places, tags: ['#Plage', 'plage'] };
   const model = new MockLanguageModelV4({
     doGenerate: {
       content: [{ type: 'text', text: JSON.stringify(answer) }],
@@ -52,6 +54,40 @@ describe('analyzeInspiration', () => {
   ])('keeps the real name « %s »', async (name, city) => {
     const { places } = await analyze([place(name, city)]);
     expect(places.map((p) => p.name)).toEqual([name]);
+  });
+
+  it('drops the city of the post, but keeps the towns of a list', async () => {
+    const alone = await analyze([place('Mykonos', 'Mykonos', 'Grèce')], 'Mykonos');
+    expect(alone.places).toEqual([]);
+
+    const list = await analyze([place('Annecy', 'Annecy'), place('Colmar', 'Colmar')]);
+    expect(list.places.map((p) => p.name)).toEqual(['Annecy', 'Colmar']);
+  });
+
+  it('drops a description made of an emoji only', async () => {
+    const { places } = await analyze([
+      { ...place('Le Vieux Belleville', 'Paris'), description: '🎶' },
+      { ...place('Casimir', 'Paris'), description: ' Bonne viande. ' },
+    ]);
+    expect(places.map((p) => p.description)).toEqual([null, 'Bonne viande.']);
+  });
+
+  it('drops brands and people, and keeps the internal fields out of the result', async () => {
+    const { places } = await analyze([
+      { ...place('Bouffe Box', 'Paris'), role: 'marque ou service' },
+      { ...place('Lola', null), role: 'personne' },
+      place('Altro Frenchie', 'Paris'),
+    ]);
+    expect(places).toEqual([
+      {
+        name: 'Altro Frenchie',
+        address: null,
+        city: 'Paris',
+        country: null,
+        description: null,
+        category: null,
+      },
+    ]);
   });
 
   it('cleans the tags', async () => {
