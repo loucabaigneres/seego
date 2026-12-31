@@ -5,6 +5,12 @@ import type { AveragePrice, Intensity } from './types.js';
 /** `budget` -> `€`, `mid` -> `€€`, `premium` -> `€€€€` (the catalog goes up to 4 tiers). */
 export const PRICE_TARGET_RANK: Record<AveragePrice, number> = { budget: 1, mid: 2, premium: 4 };
 
+/** Most expensive level a trip's budget allows. */
+export const MAX_PRICE_LEVEL: Record<AveragePrice, number> = { budget: 2, mid: 3, premium: 4 };
+
+/** Restaurants of a day: lunch and dinner. */
+export const RESTAURANTS_PER_DAY = 2;
+
 /** How many activities a day holds, per trip pace. */
 export const INTENSITY_ACTS_PER_DAY: Record<Intensity, number> = {
   chill: 1,
@@ -27,6 +33,9 @@ export const MAX_COUNTED_INTERESTS = 2;
 
 /** Km-equivalent bonus for a place the user liked during the swipe flow. */
 export const LIKED_BONUS = 25;
+
+/** Km-equivalent bonus for a restaurant that says it suits the diet: first in most of a city. */
+export const DIET_MATCH_BONUS = 25;
 
 export const MAX_ALTERNATIVE_HOTELS = 3;
 /** Alternatives must be this far apart, otherwise they are the same offer twice. */

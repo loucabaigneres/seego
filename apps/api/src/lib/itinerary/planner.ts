@@ -7,6 +7,7 @@
  * lays out one day plan per day of the trip.
  *
  * Planning pipeline:
+ * 0. Places the diet or the budget rules out leave the pools: scores only rank what is left.
  * 1. A single main hotel is chosen for the whole stay, close to where the
  *    user will actually spend their days, plus a few alternatives.
  * 2. The best activities are picked, then grouped into geographic sectors
@@ -18,14 +19,24 @@
  * distance, budget fit and interest match can be summed on the same scale.
  */
 
-import { INTENSITY_ACTS_PER_DAY, PRICE_TARGET_RANK } from './constants.js';
+import { filterByBudget } from './budget.js';
+import {
+  INTENSITY_ACTS_PER_DAY,
+  MAX_ALTERNATIVE_HOTELS,
+  PRICE_TARGET_RANK,
+  RESTAURANTS_PER_DAY,
+  REUSE_COOLDOWN_DAYS,
+} from './constants.js';
+import { filterByDiet } from './diet.js';
 import { centroid } from './geo.js';
 import { byScore } from './scoring.js';
 import { chainFromAnchor, createPicker, groupIntoSectors, selectHotels } from './selection.js';
 import type { AveragePrice, GeoPoint, Intensity, ItinItem, ScoreContext } from './types.js';
 
 export type { AveragePrice, GeoPoint, Intensity, ItinItem } from './types.js';
-export { geoDistItem, parseWkt } from './geo.js';
+export { centroid, geoDistItem, parseWkt } from './geo.js';
+export { budgetLevel, filterByBudget } from './budget.js';
+export { filterByDiet } from './diet.js';
 export { rankReplacements } from './replacements.js';
 
 export interface PlannerInput {
@@ -33,6 +44,8 @@ export interface PlannerInput {
   intensity: Intensity | null;
   averagePrice: AveragePrice | null;
   interests: string[];
+  /** The trip's answer: option ids and free text. */
+  dietaryRestrictions?: string | null;
   /** Fallback anchor used before a hotel is known, and when no hotel is found. */
   center: GeoPoint;
   hotels: ItinItem[];
@@ -54,13 +67,35 @@ export function calcNumDays(durationDays: number | null): number {
 }
 
 export function planItinerary(input: PlannerInput): PlannerOutput {
-  const { numDays, center, hotels, activities, restaurants, interests } = input;
+  const { numDays, center, interests, averagePrice } = input;
   const ctx: ScoreContext = {
     targetPriceRank: PRICE_TARGET_RANK[input.averagePrice ?? 'mid'],
     interests,
   };
   const actsPerDay = INTENSITY_ACTS_PER_DAY[input.intensity ?? 'balanced'];
   const totalActivitySlots = numDays * actsPerDay;
+
+  // 0. Hard filters. An activity above the budget is only planned rather than the same one twice;
+  //    a restaurant may come back after a few days, so two are enough to never need one.
+  const hotels = filterByBudget(input.hotels, averagePrice, {
+    center,
+    needed: 1,
+    wanted: 1 + MAX_ALTERNATIVE_HOTELS,
+  });
+  const activities = filterByBudget(input.activities, averagePrice, {
+    center,
+    needed: totalActivitySlots,
+    wanted: totalActivitySlots,
+  });
+  const restaurants = filterByBudget(
+    filterByDiet(input.restaurants, input.dietaryRestrictions),
+    averagePrice,
+    {
+      center,
+      needed: RESTAURANTS_PER_DAY,
+      wanted: RESTAURANTS_PER_DAY * Math.min(numDays, REUSE_COOLDOWN_DAYS),
+    },
+  );
 
   // 1. Anchor the hotel on where the days will actually happen, not on the
   //    geometric centre of the catalog.

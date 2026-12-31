@@ -7,12 +7,17 @@ import type { Context } from '../context.js';
 
 import type { AveragePrice, GeoPoint, Intensity, ItinItem } from '../../lib/itinerary/planner.js';
 import {
+  budgetLevel,
   calcNumDays,
+  centroid,
+  filterByBudget,
+  filterByDiet,
   geoDistItem,
   parseWkt,
   planItinerary,
   rankReplacements,
 } from '../../lib/itinerary/planner.js';
+import { DEFAULT_REPLACEMENT_LIMIT } from '../../lib/itinerary/constants.js';
 import { activity, discoveryContent, trip, tripDay } from '../../lib/tables.js';
 import { getAccessibleTrip } from '../../lib/tripAccess.js';
 import { publicProcedure, rateLimited } from '../init.js';
@@ -50,6 +55,7 @@ async function fetchCityItems(
       description: discoveryContent.description,
       mainMediaUrl: discoveryContent.mainMediaUrl,
       coordinates: discoveryContent.coordinates,
+      url: discoveryContent.url,
       price: sql<string | null>`${discoveryContent.tags}->>'price'`,
       subcategory: sql<string[] | null>`${discoveryContent.tags}->'subcategory'`,
     })
@@ -71,11 +77,13 @@ async function fetchCityItems(
       description: string | null;
       mainMediaUrl: string | null;
       coordinates: string | null;
+      url: string | null;
       price: string | null;
       subcategory: string[] | null;
     }>
   ).map((r) => {
     const coords = parseWkt(r.coordinates);
+    const subcategory = Array.isArray(r.subcategory) ? r.subcategory : null;
     return {
       activityId: `db:${r.id}`,
       discoveryContentId: r.id,
@@ -88,8 +96,9 @@ async function fetchCityItems(
       mainMediaUrl: r.mainMediaUrl,
       category,
       price: r.price,
-      subcategory: Array.isArray(r.subcategory) ? r.subcategory : null,
+      subcategory,
       liked: false,
+      budgetLevel: budgetLevel({ category, price: r.price, subcategory, url: r.url }),
     };
   });
 }
@@ -137,6 +146,7 @@ async function fetchImportedPlaces(
       price: null,
       subcategory: null,
       liked: false,
+      imported: true,
     };
   });
 }
@@ -308,9 +318,24 @@ async function rankCandidates(
       .map((i) => ({ ...i, liked: alternatives.has(i.discoveryContentId ?? '') }));
 
   const importedRanked = rankReplacements(anchor, prepare(importedPool), { ...opts, limit: 50 });
+  const catalogItems = filterByDiet(
+    prepare(catalogPool.filter((i) => !ruledOut.has(i.discoveryContentId ?? ''))),
+    tripRow.dietaryRestrictions,
+  );
+  // The alternatives (a place the user liked) stay on offer whatever their price.
+  const inBudget = new Set(
+    filterByBudget(catalogItems, opts.averagePrice, {
+      center:
+        anchor.lat != null && anchor.lng != null
+          ? { lat: anchor.lat, lng: anchor.lng }
+          : (fallback ?? centroid(catalogItems, { lat: 0, lng: 0 })),
+      needed: 1,
+      wanted: DEFAULT_REPLACEMENT_LIMIT,
+    }),
+  );
   const catalogRanked = rankReplacements(
     anchor,
-    prepare(catalogPool.filter((i) => !ruledOut.has(i.discoveryContentId ?? ''))),
+    catalogItems.filter((i) => i.liked || inBudget.has(i)),
     opts,
   );
 
@@ -392,7 +417,10 @@ function buildPool(
   return [
     ...likedItems,
     ...dbItems.filter((a) => !likedContentIds.has(a.discoveryContentId)),
-    ...catalogItems.filter((i) => !dbTitles.has(i.title.toLowerCase().trim())),
+    ...catalogItems.filter(
+      (i) =>
+        !likedContentIds.has(i.discoveryContentId) && !dbTitles.has(i.title.toLowerCase().trim()),
+    ),
   ];
 }
 
@@ -532,6 +560,8 @@ export const itineraryRouter = {
               description: activity.description,
               coordinates: activity.coordinates,
               mainMediaUrl: discoveryContent.mainMediaUrl,
+              url: discoveryContent.url,
+              ownerUserId: discoveryContent.ownerUserId,
               dbCategory: sql<string | null>`${discoveryContent.tags}->>'category'`,
               dbPrice: sql<string | null>`${discoveryContent.tags}->>'price'`,
               dbSubcategory: sql<string[] | null>`${discoveryContent.tags}->'subcategory'`,
@@ -576,6 +606,12 @@ export const itineraryRouter = {
           price: (i.tags.price as string | undefined) ?? null,
           subcategory: i.tags.subcategory ?? null,
           liked: false,
+          budgetLevel: budgetLevel({
+            category: i.tags.category,
+            price: (i.tags.price as string | undefined) ?? null,
+            subcategory: i.tags.subcategory ?? null,
+            url: i.url,
+          }),
         });
         catalogByCategory.set(i.tags.category, bucket);
       }
@@ -585,6 +621,8 @@ export const itineraryRouter = {
         .filter((r) => !ruledOut.has(r.discoveryContentId ?? ''))
         .map((r) => {
           const coords = parseWkt(r.coordinates);
+          const category = r.dbCategory ?? catByCoords.get(r.coordinates ?? '') ?? 'activité';
+          const subcategory = Array.isArray(r.dbSubcategory) ? r.dbSubcategory : null;
           return {
             activityId: r.activityId,
             discoveryContentId: r.discoveryContentId,
@@ -595,10 +633,12 @@ export const itineraryRouter = {
             lat: coords?.lat ?? null,
             lng: coords?.lng ?? null,
             mainMediaUrl: r.mainMediaUrl,
-            category: r.dbCategory ?? catByCoords.get(r.coordinates ?? '') ?? 'activité',
+            category,
             price: r.dbPrice,
-            subcategory: Array.isArray(r.dbSubcategory) ? r.dbSubcategory : null,
+            subcategory,
             liked: true,
+            budgetLevel: budgetLevel({ category, price: r.dbPrice, subcategory, url: r.url }),
+            imported: r.ownerUserId != null,
           };
         });
 
@@ -663,6 +703,7 @@ export const itineraryRouter = {
         intensity: (tripRow.intensity as Intensity | null) ?? null,
         averagePrice: (tripRow.averagePrice as AveragePrice | null) ?? null,
         interests: Array.isArray(tripRow.interests) ? (tripRow.interests as string[]) : [],
+        dietaryRestrictions: tripRow.dietaryRestrictions,
         center,
         hotels: allHotels,
         activities: allActivities,
