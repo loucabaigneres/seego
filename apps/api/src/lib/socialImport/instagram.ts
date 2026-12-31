@@ -2,14 +2,17 @@ import { CRAWLER_USER_AGENT, FETCH_TIMEOUT_MS } from './http.js';
 import { extractOpenGraphDescription, extractOpenGraphImage } from './openGraph.js';
 import { EMPTY_MEDIA, type CaptionResult, type MediaResult } from './types.js';
 
-// L'og:description Instagram est préfixée par les stats d'engagement et l'auteur,
-// p.ex. « 728 likes, 53 comments - auteur on December 29, 2024: "<légende>" ».
-// On retire le compteur de likes/comments ; si le format ne correspond pas (autre
-// langue), on garde la description telle quelle.
+// L'og:description Instagram est préfixée par les stats d'engagement, l'auteur et la date,
+// p.ex. « 728 likes, 53 comments - auteur on December 29, 2024: "<légende>". » (« le » au lieu
+// de « on » en français). On ne garde que la légende ; si le format ne correspond pas (autre
+// langue), on laisse la description telle quelle.
 const stripInstagramOgPrefix = (caption: string | null): string | null => {
   if (!caption) return null;
-  const cleaned = caption.replace(/^[\d.,\s]+likes?,\s*[\d.,\s]+comments?\s*-\s*/i, '').trim();
-  return cleaned || null;
+  const withoutStats = caption
+    .replace(/^[\d.,\s]+[KM]?\s*likes?,\s*[\d.,\s]+[KM]?\s*comments?\s*-\s*/i, '')
+    .trim();
+  const quoted = withoutStats.match(/^[\w.]+ (?:on|le) [^:"\n]{6,30}:\s*"([\s\S]*)"\.?$/);
+  return (quoted?.[1] ?? withoutStats).trim() || null;
 };
 
 /**

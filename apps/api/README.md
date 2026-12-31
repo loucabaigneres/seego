@@ -47,6 +47,8 @@ Validated with Zod in `src/env.ts`: the process exits if a variable is missing o
 | `AI_MODEL`, `MISTRAL_API_KEY`              | `mistral:<model>`: post analysis and "Pourquoi {ville}" texts (without a key, a text built by code) |
 | `RESEND_API_KEY`                           | Required, must start with `re_`                                                                     |
 
+After changing the analysis prompt (`src/lib/aiAnalysis.ts`) or `AI_MODEL`, run `pnpm --filter @seego/api eval:inspirations`: it checks the analysis on sample posts with the real model (needs `MISTRAL_API_KEY`). Pass TikTok or Instagram URLs to print their analysis instead.
+
 ## HTTP surface (`src/index.ts`)
 
 | Route                 | What                                                                            |

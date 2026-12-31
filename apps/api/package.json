@@ -17,7 +17,8 @@
     "start": "node --import ./dist/instrument.js dist/index.js",
     "test": "vitest run",
     "apply-erasures": "tsx src/scripts/apply-erasures.ts",
-    "anonymize-trips": "tsx src/scripts/anonymize-trips.ts"
+    "anonymize-trips": "tsx src/scripts/anonymize-trips.ts",
+    "eval:inspirations": "tsx src/scripts/eval-inspirations.ts"
   },
   "keywords": [],
   "author": "",

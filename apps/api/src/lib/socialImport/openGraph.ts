@@ -17,24 +17,22 @@ const decodeHtmlEntities = (value: string): string =>
       (entity, name: string) => HTML_ENTITIES[name.toLowerCase()] ?? entity,
     );
 
-export const extractOpenGraphDescription = (html: string): string | null => {
-  const match =
-    html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)["']/i) ??
-    html.match(/<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:description["']/i);
+/** Une balise `<meta>` entière, même si une valeur entre guillemets contient `>`. */
+const META_TAG = /<meta\b(?:"[^"]*"|'[^']*'|[^"'>])*>/gi;
 
-  const raw = match?.[1];
-  if (!raw) return null;
+/**
+ * Contenu de la balise `<meta>` d'une propriété, quel que soit l'ordre des attributs. La valeur
+ * s'arrête au guillemet qui l'a ouverte : l'apostrophe de `content="J'ai testé"` en fait partie.
+ */
+const extractMeta = (html: string, property: string): string | null => {
+  const isProperty = new RegExp(`\\sproperty=["']${property}["']`, 'i');
+  const tag = html.match(META_TAG)?.find((meta) => isProperty.test(meta));
+  const content = tag?.match(/\scontent=(["'])([\s\S]*?)\1/i)?.[2];
 
-  return decodeHtmlEntities(raw).trim() || null;
+  return content ? decodeHtmlEntities(content).trim() || null : null;
 };
 
-export const extractOpenGraphImage = (html: string): string | null => {
-  const match =
-    html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']*)["']/i) ??
-    html.match(/<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:image["']/i);
+export const extractOpenGraphDescription = (html: string): string | null =>
+  extractMeta(html, 'og:description');
 
-  const raw = match?.[1];
-  if (!raw) return null;
-
-  return decodeHtmlEntities(raw).trim() || null;
-};
+export const extractOpenGraphImage = (html: string): string | null => extractMeta(html, 'og:image');
