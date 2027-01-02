@@ -33,7 +33,7 @@ export type StopErrors = Partial<Record<'type' | 'location' | 'name', string>>;
 // Same bounds as the API.
 export const STOP_MAX_LENGTH = { name: 200, tip: 1000, price: 5 } as const;
 
-const FEATURE_LABELS: Record<StopFeature, string> = {
+export const FEATURE_LABELS: Record<StopFeature, string> = {
   vegan: 'Végan',
   vegetarian: 'Végétarien',
   halal: 'Halal',

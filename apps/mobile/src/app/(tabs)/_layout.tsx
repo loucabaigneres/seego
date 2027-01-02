@@ -1,7 +1,13 @@
 import { Tabs } from 'expo-router';
 
 import { colors, fonts } from '@seego/ui';
-import { CompassIcon, SuitcaseRollingIcon, UserCircleIcon, type AppIcon } from '@/ui/icons';
+import {
+  CompassIcon,
+  SuitcaseRollingIcon,
+  UserCircleIcon,
+  VideoCameraIcon,
+  type AppIcon,
+} from '@/ui/icons';
 
 const ACTIVE_COLOR = colors.brand;
 const INACTIVE_COLOR = colors.ink.muted;
@@ -27,13 +33,17 @@ export default function TabsLayout() {
         tabBarActiveTintColor: ACTIVE_COLOR,
         tabBarInactiveTintColor: INACTIVE_COLOR,
         tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.line.DEFAULT },
-        // Like the native iOS tab bar: fixed labels, a 3-tab bar has no room to grow.
+        // Like the native iOS tab bar: fixed labels, a 4-tab bar has no room to grow.
         tabBarAllowFontScaling: false,
         tabBarLabelStyle: { fontFamily: fonts['sans-medium'], fontSize: 12 },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Découvrir', tabBarIcon: tabIcon(CompassIcon) }} />
+      <Tabs.Screen
+        name="creators"
+        options={{ title: 'Créateurs', tabBarIcon: tabIcon(VideoCameraIcon) }}
+      />
       <Tabs.Screen
         name="trips"
         options={{ title: 'Voyages', tabBarIcon: tabIcon(SuitcaseRollingIcon) }}

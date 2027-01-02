@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { useWindowDimensions, View } from 'react-native';
 
 import { Button, Sheet } from '@/ui';
@@ -7,12 +6,7 @@ import { confirmDestructive } from '@/ui/confirm';
 import { StarIcon, TrashIcon } from '@/ui/icons';
 
 import type { ReadyMedia } from './MediaTiles';
-
-function Video({ url, width, height }: { url: string; width: number; height: number }) {
-  // No autoplay: the creator starts it with the native controls.
-  const player = useVideoPlayer(url);
-  return <VideoView player={player} nativeControls contentFit="contain" style={{ width, height }} />;
-}
+import { Video } from './Video';
 
 /** The media full width, with its actions (reordering is a long press in the grid). */
 export function MediaPreview({
@@ -49,7 +43,7 @@ export function MediaPreview({
     <Sheet visible={media !== null} onClose={onClose} title="Aperçu">
       <View className="gap-4">
         {media?.type === 'video' ? (
-          <Video url={media.url} width={boxWidth} height={boxHeight} />
+          <Video url={media.url} style={{ width: boxWidth, height: boxHeight }} />
         ) : media ? (
           <Image
             source={media.url}
