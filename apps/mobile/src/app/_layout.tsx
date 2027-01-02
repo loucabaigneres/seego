@@ -51,6 +51,8 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="onboarding" />
               <Stack.Screen name="discovery" options={{ gestureEnabled: false }} />
+              <Stack.Screen name="creators/[handle]" />
+              <Stack.Screen name="creators/trip/[tripId]" />
               <Stack.Screen name="trip/configure" />
               <Stack.Screen name="trip/[tripId]/index" />
               <Stack.Screen name="trip/[tripId]/participants" />

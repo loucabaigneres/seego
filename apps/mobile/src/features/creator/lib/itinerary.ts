@@ -4,7 +4,7 @@ import type { TripDay } from './stopForm';
 export function resizeDays(days: TripDay[], durationDays: number): TripDay[] {
   return Array.from(
     { length: durationDays },
-    (_, i) => days[i] ?? { dayNumber: i + 1, title: null, stops: [] },
+    (_, i) => days[i] ?? { dayNumber: i + 1, title: null, isFree: false, stops: [] },
   );
 }
 

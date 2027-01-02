@@ -103,6 +103,8 @@ export const creatorTrip = pgTable(
     featuresNote: varchar('features_note', { length: 200 }),
     shortDescription: varchar('short_description', { length: 200 }),
     priceCents: integer('price_cents'),
+    likeCount: integer('like_count').notNull().default(0),
+    copyCount: integer('copy_count').notNull().default(0),
     status: creatorTripStatusEnum('status').notNull().default('draft'),
     draftStep: smallint('draft_step').notNull().default(1), // wizard screen to resume on
     firstPublishedAt: timestamp('first_published_at', { withTimezone: true }),
@@ -117,6 +119,7 @@ export const creatorTrip = pgTable(
     check('creator_trip_draft_step_check', sql`${t.draftStep} BETWEEN 1 AND 5`),
     check('creator_trip_budget_check', sql`${t.budgetPerPersonCents} >= 0`),
     check('creator_trip_price_check', sql`${t.priceCents} >= 0`),
+    check('creator_trip_counts_check', sql`${t.likeCount} >= 0 AND ${t.copyCount} >= 0`),
     index('creator_trip_creator_idx')
       .on(t.creatorId, t.updatedAt.desc())
       .where(sql`${t.deletedAt} IS NULL`),

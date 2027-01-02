@@ -26,7 +26,11 @@ type Trip = { id: string; durationDays: number };
 export async function loadDays(db: Db, trip: Trip) {
   const [rows, stops, links] = await Promise.all([
     db
-      .select({ dayNumber: creatorTripDay.dayNumber, title: creatorTripDay.title })
+      .select({
+        dayNumber: creatorTripDay.dayNumber,
+        title: creatorTripDay.title,
+        isFree: creatorTripDay.isFree,
+      })
       .from(creatorTripDay)
       .where(eq(creatorTripDay.tripId, trip.id)),
     db
@@ -72,9 +76,11 @@ export async function loadDays(db: Db, trip: Trip) {
 
   return Array.from({ length: trip.durationDays }, (_, i) => {
     const dayNumber = i + 1;
+    const row = rows.find((day) => day.dayNumber === dayNumber);
     return {
       dayNumber,
-      title: rows.find((row) => row.dayNumber === dayNumber)?.title ?? null,
+      title: row?.title ?? null,
+      isFree: row?.isFree ?? false,
       stops: stops
         .filter((stop) => stop.dayNumber === dayNumber)
         .map(({ ownerUserId, address, lat, lng, city, country, details, startTime, ...stop }) => ({
