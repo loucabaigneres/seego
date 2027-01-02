@@ -17,11 +17,11 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.8",
     "@tanstack/react-router": "^1.171.0",
-    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-table": "^9.3.8",
     "@trpc/client": "^11.36.13",
     "@trpc/server": "^11.36.13",
     "@trpc/tanstack-react-query": "^11.36.13",
-    "better-auth": "^1.7.30",
+    "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^0.577.0",
@@ -37,13 +37,13 @@
     "@seego/database": "workspace:*",
     "@seego/eslint-config": "workspace:*",
     "@sentry/vite-plugin": "^11.23.0",
-    "@tanstack/router-plugin": "^1.170.1",
+    "@tanstack/router-plugin": "^1.170.3",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.6.0",
     "typescript": "~6.0.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }
